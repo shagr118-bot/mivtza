@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>חיילים בצבאות ה' — המשחק</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#13213f;--blue:#2f5a9e;--sky:#4a7fc8;--gold:#f2b84b;--gold2:#ffd56b;--red:#e05a4f;--paper:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fc8ff;font-family:Rubik,Arial,sans-serif;color:var(--navy);user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ttl{font-family:"Secular One",Rubik,sans-serif;font-weight:400}
+button{font:inherit;cursor:pointer}
+.screen{position:fixed;inset:0;display:none;z-index:20;overflow:auto}
+.screen.on{display:flex}
+/* title */
+#title{flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 30%,#ffffff 0,#cfe5ff 40%,#8fc8ff 100%)}
+#title .duo{display:flex;align-items:flex-end;gap:0}
+#title .duo img{height:min(46vh,360px);filter:drop-shadow(0 10px 14px rgba(0,0,0,.25));animation:bob 2.4s ease-in-out infinite}
+#title .duo img+img{margin-inline-start:-30px;animation-delay:.4s}
+#title h1{font-size:clamp(40px,6vw,72px);margin:0;color:var(--navy);text-shadow:0 4px 0 #fff}
+#title p{margin:0;font-size:22px;color:var(--blue);font-weight:600}
+.big{border:0;border-radius:22px;background:var(--gold);color:#2a1c00;font-size:30px;font-weight:800;padding:14px 46px;box-shadow:0 7px 0 #c98914;transition:transform .1s}
+.big:active{transform:translateY(5px);box-shadow:0 2px 0 #c98914}
+@keyframes bob{50%{transform:translateY(-10px)}}
+/* players */
+#players{flex-direction:column;align-items:center;padding:30px 20px;background:linear-gradient(#cfe5ff,#8fc8ff)}
+#players h2{font-size:44px;margin:6px 0 20px}
+.cards{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;max-width:1100px}
+.pcard{width:200px;background:#fff;border-radius:24px;padding:14px;text-align:center;border:4px solid #fff;box-shadow:0 8px 0 #2f5a9e33,0 10px 24px rgba(0,0,0,.15);transition:transform .12s;position:relative}
+.pcard:hover{transform:translateY(-6px) scale(1.03);border-color:var(--gold)}
+.pcard img{height:150px}
+.pcard b{display:block;font-size:26px}
+.pcard small{display:block;color:#5b6b8b;font-size:15px}
+.pcard .st{display:inline-block;margin-top:6px;background:var(--navy);color:var(--gold2);border-radius:99px;padding:2px 12px;font-weight:800}
+.pcard .del{position:absolute;top:8px;left:8px;border:0;background:none;color:#aab;font-size:18px}
+.pcard.new{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.6);border:4px dashed #fff;min-height:250px}
+.pcard.new span{font-size:70px;line-height:1;color:var(--blue)}
+/* form */
+#newp{align-items:center;justify-content:center;background:rgba(19,33,63,.55)}
+.form{background:#fff;border-radius:28px;padding:24px 28px;width:min(94vw,560px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.form h3{font-size:34px;margin:0 0 12px}
+.form label{display:block;font-weight:600;margin:12px 0 6px;color:#3a4a6a}
+.form input,.form select{width:100%;font:inherit;font-size:22px;padding:10px 14px;border-radius:14px;border:3px solid #d7e1f2}
+.form input:focus,.form select:focus{outline:none;border-color:var(--gold)}
+.pick{display:flex;gap:14px}
+.pick button{flex:1;border:4px solid #e3eaf6;background:#f5f8fe;border-radius:20px;padding:8px;font-size:20px;font-weight:700}
+.pick button img{height:120px;display:block;margin:0 auto 4px}
+.pick button.sel{border-color:var(--gold);background:#fff6dc}
+.row{display:flex;gap:12px;margin-top:20px}
+.ghost{border:0;background:#eef2fa;border-radius:16px;padding:12px 22px;font-size:20px;font-weight:700;color:#3a4a6a}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#hud.on{display:block}
+.chip{pointer-events:auto}
+#me{position:absolute;top:14px;right:14px;background:#fff;border-radius:22px;padding:8px 16px 8px 10px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 0 var(--blue),0 10px 24px rgba(0,0,0,.25);border:3px solid var(--blue)}
+#me img{height:60px;width:60px;object-fit:cover;object-position:top;border-radius:50%;background:#dbe9ff;border:3px solid var(--gold)}
+#me b{display:block;font-size:24px;line-height:1.1}#me span{font-size:15px;color:#8a5a0e;background:#ffe7ab;border-radius:99px;padding:1px 10px;font-weight:700}
+#stars{position:absolute;top:16px;left:16px;background:var(--navy);color:var(--gold2);border-radius:99px;padding:6px 20px 6px 14px;font-size:32px;font-weight:800;display:flex;align-items:center;gap:8px;border:3px solid var(--gold2);transition:transform .15s}
+#stars.pulse{transform:scale(1.25)}
+#stars svg{width:30px;height:30px}
+#book{position:absolute;top:104px;right:14px;width:290px;background:rgba(255,255,255,.95);border-radius:20px;padding:10px 14px 12px;border:3px solid var(--gold);box-shadow:0 8px 20px rgba(0,0,0,.18)}
+#book h4{margin:0 0 6px;font-size:18px;color:#b07a10;display:flex;justify-content:space-between}
+#book h4 small{color:#8a96b0;font-weight:400;font-size:13px}
+#book ul{list-style:none;margin:0;padding:0}
+#book li{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:17px;font-weight:600;border-top:1px dashed #e3e8f2}
+#book li:first-child{border-top:0}
+#book li i{width:34px;height:34px;flex:none;border-radius:10px;background:#eef3fc;display:grid;place-items:center}
+#book li i svg{width:24px;height:24px}
+#book li em{margin-inline-start:auto;font-style:normal;font-size:14px;color:#8a96b0;white-space:nowrap}
+#book li.done{color:#8a96b0;text-decoration:line-through}
+#book li.done i{background:var(--gold)}
+#book.min ul{display:none}
+#prompt{position:absolute;bottom:70px;left:50%;transform:translateX(-50%) scale(.8);opacity:0;background:#fff;border:3px solid var(--navy);border-radius:18px;padding:10px 20px;font-size:24px;font-weight:700;transition:.15s;display:flex;align-items:center;gap:12px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+#prompt.on{opacity:1;transform:translateX(-50%) scale(1)}
+#prompt kbd{background:var(--navy);color:#fff;border-radius:8px;padding:2px 10px;font:inherit;font-size:18px}
+#keys{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(19,33,63,.75);color:#fff;border-radius:99px;padding:7px 22px;font-size:16px;font-weight:600;white-space:nowrap;transition:opacity .6s}
+#room{position:absolute;top:18px;left:50%;transform:translateX(-50%) translateY(-80px);background:rgba(19,33,63,.85);color:#fff;border-radius:16px;padding:8px 24px;font-size:24px;transition:transform .35s cubic-bezier(.3,1.5,.6,1)}
+#room.on{transform:translateX(-50%) translateY(0)}
+#tools{position:absolute;bottom:14px;left:14px;display:flex;gap:8px}
+#tools button{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.92);box-shadow:0 4px 0 #2f5a9e55;display:grid;place-items:center}
+#tools button svg{width:26px;height:26px}
+#tools button.off{opacity:.45}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#fff;border:3px solid var(--navy);border-radius:18px;padding:8px 14px;font-size:19px;font-weight:700;max-width:260px;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.bub:after{content:"";position:absolute;top:100%;left:50%;margin-left:-10px;border:10px solid transparent;border-top-color:var(--navy)}
+.bub .who{display:block;font-size:13px;color:#8a5a0e}
+.plus{position:absolute;transform:translate(-50%,-50%);font-size:34px;font-weight:800;color:var(--gold2);text-shadow:0 3px 0 #a8770f,0 0 10px #fff;animation:up 1.2s ease-out forwards;direction:ltr;white-space:nowrap}
+@keyframes up{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-200%) scale(1)}}
+#toast{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1c00;border-radius:18px;padding:10px 22px;font-size:22px;font-weight:800;opacity:0;transition:opacity .3s;box-shadow:0 6px 0 #c98914}
+#toast.on{opacity:1}
+/* mini-game */
+#mg{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:none;gap:14px}
+#mg.on{display:flex}
+#mg div{background:var(--navy);color:#fff;border-radius:18px;padding:6px 20px;font-size:30px;font-weight:800;border:3px solid var(--gold2)}
+#mg div.warn{background:var(--red)}
+#hands{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);display:none;gap:40px;pointer-events:auto}
+#hands.on{display:flex}
+#hands button{width:150px;height:150px;border-radius:30px;border:5px solid #fff;background:#ffffffcc;font-size:24px;font-weight:800;color:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 8px 0 #2f5a9e55}
+#hands button svg{width:70px;height:70px}
+#hands button.next{border-color:var(--gold);background:#fff6dc;animation:glow 0.8s ease-in-out infinite alternate}
+#hands button.ok{background:#bfe6ff}
+#hands .dots{position:absolute;top:-34px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#hands .dots i{width:16px;height:16px;border-radius:50%;background:#fff8;border:2px solid #fff}
+#hands .dots i.on{background:#7cc6ff}
+@keyframes glow{to{box-shadow:0 8px 0 #c98914,0 0 30px #ffd56b}}
+/* results */
+#res{align-items:center;justify-content:center;background:rgba(19,33,63,.55)}
+#res .form{text-align:center}
+#res .s3{display:flex;justify-content:center;gap:10px;margin:10px 0}
+#res .s3 svg{width:80px;height:80px;opacity:.2;transform:scale(.4);transition:.35s cubic-bezier(.3,1.6,.6,1)}
+#res .s3 svg.on{opacity:1;transform:scale(1)}
+#res p{font-size:22px;margin:6px 0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfe5ff;z-index:40;font-size:28px;font-weight:800}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">טוען…</div>
+
+<section class="screen" id="title">
+  <div class="duo"><img src="img/girl.png" alt=""><img src="img/boy.png" alt=""></div>
+  <h1 class="ttl">חיילים בצבאות ה׳</h1>
+  <p>המשחק — בית של מצוות</p>
+  <button class="big" id="startBtn">התחלה</button>
+</section>
+
+<section class="screen" id="players">
+  <h2 class="ttl">מי משחק?</h2>
+  <div class="cards" id="plist"></div>
+</section>
+
+<section class="screen" id="newp">
+  <form class="form" id="pform">
+    <h3 class="ttl">שחקן חדש</h3>
+    <label for="fName">שם</label><input id="fName" maxlength="20" autocomplete="off" required>
+    <label for="fAge">גיל</label><select id="fAge"></select>
+    <label>דמות</label>
+    <div class="pick" id="fKind"><button type="button" data-k="boy"><img src="img/boy.png" alt="">חייל</button><button type="button" data-k="girl"><img src="img/girl.png" alt="">חיילת</button></div>
+    <label for="fMiv">רשום/ה במבצע?</label><select id="fMiv"></select>
+    <div class="row"><button class="big" style="font-size:24px;padding:10px 30px">שמירה</button><button type="button" class="ghost" id="fCancel">ביטול</button></div>
+  </form>
+</section>
+
+<section class="screen" id="res"><div class="form"><h3 class="ttl" id="resT"></h3><div class="s3" id="resS"></div><p id="resP"></p><div class="row" style="justify-content:center"><button class="big" id="resOk" style="font-size:24px;padding:10px 40px">המשך</button></div></div></section>
+
+<div id="hud">
+  <div id="me" class="chip"><img id="meImg" alt=""><div><b id="meName"></b><span id="meRank"></span></div></div>
+  <div id="stars"></div>
+  <div id="book" class="chip"><h4><span>המשימות של היום</span><small>M — לפתוח/לסגור</small></h4><ul id="blist"></ul></div>
+  <div id="room"></div>
+  <div id="toast"></div>
+  <div id="mg"><div id="mgTime"></div><div id="mgScore"></div></div>
+  <div id="hands"><div class="dots" id="hdots"></div><button id="hR" data-h="R"></button><button id="hL" data-h="L"></button></div>
+  <div id="prompt"><kbd>רווח</kbd><span id="promptT"></span></div>
+  <div id="keys">חיצים — הליכה · רווח — פעולה · עכבר — לסובב את המצלמה · גלגלת — זום</div>
+  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button></div>
+  <div id="bubs"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
