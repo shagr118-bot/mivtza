@@ -82,7 +82,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const fx = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultColor: [0.16, 0.11, 0.14] });
 const scene = new THREE.Scene();
-{ const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#7fbfff'); g.addColorStop(1, '#e6f4ff'); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+{ const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#8fb3ea'); g.addColorStop(1, '#eaf1ff'); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
 scene.add(new THREE.HemisphereLight('#ffffff', '#e8c9a0', 1.5));
 const sun = new THREE.DirectionalLight('#fff1d6', 2.4); sun.position.set(6, 14, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(sun);
@@ -93,14 +93,26 @@ addEventListener('resize', resize); resize();
 const W = buildWorld(scene);
 
 // NPCs
-const ima = new Char('ima'); ima.root.position.set(2.4, 0, -4.3); ima.heading = 0.4; scene.add(ima.root);
-const abba = new Char('abba'); abba.root.position.set(-1.0, 0, 4.9); abba.heading = 0; scene.add(abba.root);
-const meir = new Char('meir'); meir.root.position.set(-1.9, 0, 3.9); meir.heading = 0.6; scene.add(meir.root);
-const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.heading = 0; scene.add(baby.root);
+const ima = new Char('ima'); ima.root.position.set(5.55, 0, -1.75); ima.heading = Math.PI; ima.root.rotation.y = Math.PI; scene.add(ima.root); // at the stove
+const abba = new Char('abba'); abba.root.position.set(-4.65, 0, -1.6); abba.heading = 0; abba.sit = true; abba.sitDrop = 0.36; scene.add(abba.root); // in his armchair
+const meir = new Char('meir'); meir.root.position.set(-7.4, 0, 2.4); meir.heading = 0.5; scene.add(meir.root); // playing on the rug
+const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.heading = 0; scene.add(baby.root); // in the crib
 const book = rbox(0.34, 0.44, 0.08, '#1f3f78', 0, 0, 0); abba.arms[1].userData.hand.add(book); book.position.set(-0.12, 0, 0.1);
-const npcs = [{ c: ima, name: 'אמא', spot: { x: 2.4, z: -3.4, r: 1.2 } }, { c: meir, name: 'מאיר', spot: { x: -1.9, z: 3.0, r: 1.1 } }, { c: abba, name: 'אבא', spot: { x: -1.0, z: 4.0, r: 1.1 } }];
-W.spots.push({ id: 'ima', x: 2.4, z: -3.3, r: 1.2, label: 'לדבר עם אמא' }, { id: 'meir', x: -1.9, z: 3.0, r: 1.1, label: 'לדבר עם מאיר' }, { id: 'abba', x: -1.0, z: 4.0, r: 1.1, label: 'לדבר עם אבא' });
-for (const n of npcs) { const s = n.c.root.position; W.obstacles.push({ x0: s.x - 0.32, z0: s.z - 0.32, x1: s.x + 0.32, z1: s.z + 0.32 }); }
+const npcs = [{ c: ima, name: 'אמא', room: 'kitchen' }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
+W.spots.push({ id: 'ima', x: 5.55, z: -0.95, r: 1.2, label: 'לדבר עם אמא', room: 'kitchen' }, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living' });
+for (const c of [ima, meir]) { const s = c.root.position; W.obstacles.push({ x0: s.x - 0.32, z0: s.z - 0.32, x1: s.x + 0.32, z1: s.z + 0.32 }); }
+const K = () => W.deco.kids[P && P.kind === 'girl' ? 'girl' : 'boy']; // the player's own room
+const NIGHTS = ['', 'נר אחד', 'שני נרות', 'שלושה נרות', 'ארבעה נרות', 'חמישה נרות', 'שישה נרות', 'שבעה נרות', 'שמונה נרות'];
+let curRoom = null;
+const fade = document.createElement('div'); fade.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5'; document.body.append(fade);
+function enterRoom(id, quiet) {
+  curRoom = id; W.setRoom(id);
+  for (const n of npcs) n.c.root.visible = n.room === id;
+  if (quiet) return;
+  fade.style.transition = 'none'; fade.style.opacity = '0.5'; requestAnimationFrame(() => { fade.style.transition = 'opacity .3s'; fade.style.opacity = '0'; });
+  const r = $('#room'); r.textContent = W.rooms.find(q => q.id === id).name; r.classList.add('on'); clearTimeout(r._t); r._t = setTimeout(() => r.classList.remove('on'), 1800);
+}
+function showHouse() { curRoom = null; W.setRoom(null); for (const n of npcs) n.c.root.visible = false; } // the menu screens cover the scene
 
 // carried items
 function makeBottle() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.28, 16), T('#ffffff'))); g.add(mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 16), T('#fdf3d6'), 0, -0.05, 0)); g.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.06, 12), T('#ffd56b'), 0, 0.17, 0)); g.add(mesh(new THREE.SphereGeometry(0.045, 10, 8), T('#f2a3a3'), 0, 0.23, 0, { s: [1, 1.4, 1] })); return g; }
@@ -126,8 +138,9 @@ const goldMat = new THREE.MeshToonMaterial({ color: '#ffd24a', emissive: '#c88a1
 /* ---------- state ---------- */
 let P = null; // current player data
 let me = null; // player Char
-const keys = {}; let yaw = 0.35, pitch = 0.78, dist = 8, camTarget = new THREE.Vector3();
+const keys = {}; let yaw = 0.35, pitch = 0.8, dist = 9.5, camTarget = new THREE.Vector3();
 let mode = 'menu'; // menu | play | toys | negel | dialog
+let camOverride = null; // test hook: [[x,y,z],[x,y,z]]
 let carry = null, carryMesh = null, nearSpot = null, lastRoom = '', mg = null, bubbles = [];
 const clock = new THREE.Clock();
 
@@ -175,7 +188,7 @@ $('#book').onclick = () => $('#book').classList.toggle('min');
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res'); }
 function showPlayers() {
-  mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry();
+  mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry(); showHouse();
   const kidsLeft = players.length;
   $('#plist').innerHTML = players.map(p => `<div class="pcard" data-id="${esc(p.id)}"><button class="del" data-del="${esc(p.id)}" title="מחיקה">✕</button><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><b>${esc(p.name)}</b><small>בן/בת ${esc(p.age)} · ${esc(rankName(p))}</small><span class="st">★ ${p.stars || 0}</span></div>`).join('') + `<div class="pcard new" id="addP"><span>+</span><b>שחקן חדש</b></div>`;
   $$('.pcard[data-id]').forEach(c => c.onclick = e => { if (e.target.dataset.del) return; startGame(players.find(p => p.id === c.dataset.id)); });
@@ -203,14 +216,15 @@ $('#startBtn').onclick = () => { sfx.pop(); setMusic(lsGet('game-music') !== '0'
 function startGame(p) {
   P = p; resetDay(); savePlayer(P);
   if (me) scene.remove(me.root);
-  me = new Char(P.kind === 'girl' ? 'girl' : 'boy'); me.root.position.set(-3.2, 0, -2.0); me.heading = 0.3; scene.add(me.root);
+  const k = K(); me = new Char(P.kind === 'girl' ? 'girl' : 'boy'); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; scene.add(me.root);
   me.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   camTarget.copy(me.root.position); mode = 'play'; show(null); hud(); tools(); lastRoom = '';
-  // the room is already tidy if the toys game was done today
-  W.deco.mess.forEach(m => m.visible = !P.done.toys);
+  enterRoom(k.room);
+  // the room is already tidy if the toys game was done today (the other kids' room stays as it is)
+  for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = g !== (P.kind === 'girl' ? 'girl' : 'boy') || !P.done.toys);
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
-  setTimeout(() => say(ima, 'אמא', first ? `שלום ${P.name}! ברוך הבא הביתה. יש לנו משימות היום — הן כתובות בפנקס למעלה` : `שלום ${P.name}! טוב שבאת`, 4200), 600);
+  setTimeout(() => say(ima, 'אמא (מהמטבח)', first ? `שלום ${P.name}! ברוך הבא הביתה. יש לנו משימות היום — הן כתובות בפנקס למעלה` : `שלום ${P.name}! טוב שבאת`, 4200), 600);
   $('#keys').style.opacity = 1; setTimeout(() => $('#keys').style.opacity = 0.0, 14000);
 }
 
@@ -250,10 +264,10 @@ function interact() {
   switch (s.id) {
     case 'pushka':
       me.setPose('give', 1.0); sfx.coin();
-      { const coin = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16), T('#ffd56b'), 0, 0, 0, { rx: Math.PI / 2 }); scene.add(coin); const from = me.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)), to = W.deco.pushka.position.clone().add(new THREE.Vector3(0, 0.2, 0)); fly(coin, from, to, 0.55, () => { scene.remove(coin); sparkle(to, 12); sfx.coin(); if (!P.done.tzedakah) completeMission('tzedakah', 2); else toast('צדקה זה תמיד טוב!'); }); }
+      { const coin = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16), T('#ffd56b'), 0, 0, 0, { rx: Math.PI / 2 }); scene.add(coin); const from = me.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)), to = s.mesh.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)); fly(coin, from, to, 0.55, () => { scene.remove(coin); sparkle(to, 12); sfx.coin(); if (!P.done.tzedakah) completeMission('tzedakah', 2); else toast('צדקה זה תמיד טוב!'); }); }
       break;
-    case 'fridge': takeItem('bottle'); say(ima, 'אמא', 'תודה! תביא את הבקבוק לשמוליק בסלון', 3000); break;
-    case 'shoes': takeItem('shoes'); toast('יש לך את הנעליים של מאיר — מאיר בסלון'); break;
+    case 'fridge': takeItem('bottle'); say(ima, 'אמא', 'תודה! תביא את הבקבוק לשמוליק — הוא בעריסה בחדר ההורים', 3200); break;
+    case 'shoes': takeItem('shoes'); toast('יש לך את הנעליים של מאיר — מאיר משחק בסלון'); break;
     case 'baby':
       if (carry === 'bottle') { dropCarry(); me.setPose('give', 1); baby.bounce(); baby.sleepy = true; sfx.baby(); sparkle(baby.root.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 24, '#ffb3c7'); say(baby, 'שמוליק', 'מממ... 😊', 2200); completeMission('bottle', 3); }
       else if (P.done.bottle) say(baby, 'שמוליק', 'זזז... (שמוליק ישן)', 2200);
@@ -262,10 +276,10 @@ function interact() {
     case 'meir':
       if (carry === 'shoes') { dropCarry(); me.setPose('give', 1); meir.setPose('cheer', 1.4); sfx.pop(); say(meir, 'מאיר', 'תודה! עכשיו אני יכול ללכת לגינה!', 3000); completeMission('shoes', 3); }
       else if (P.done.shoes) { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'תשחק איתי בקוביות?', 2500); }
-      else { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'אני רוצה לצאת לגינה, אבל אין לי נעליים... הן ליד הדלת', 3400); }
+      else { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'אני רוצה לצאת לגינה, אבל אין לי נעליים... הן על המדף בכניסה', 3400); }
       break;
-    case 'abba': abba.setPose('wave', 1.4); say(abba, 'אבא', ['אני לומד עכשיו. תזכור — כשנכנסים לחדר מנשקים את המזוזה!', `${P.name}, אני גאה בך!`, 'מי שעוזר בבית — שמח בבית!'][Math.floor(Math.random() * 3)], 3500); break;
-    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id]); const hint = { mezuzah: 'יש מזוזה על כל משקוף — תנשק שלוש מזוזות', tzedakah: 'קופת הצדקה בכניסה, ליד הדלת', toys: 'החדר שלך מבולגן... ארגז הצעצועים מחכה!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה בחדר', bottle: 'שמוליק רעב! הבקבוק במקרר', shoes: 'מאיר מחפש את הנעליים שלו — הן ליד הדלת' }; say(ima, 'אמא', next ? hint[next.id] : 'סיימת הכול היום! איזה חייל/חיילת!', 3600); break; }
+    case 'abba': { abba.setPose('wave', 1.4); const n = W.deco.chanukahNight; const lines = ['אני לומד עכשיו. תזכור — כשנכנסים לחדר מנשקים את המזוזה!', `${P.name}, אני גאה בך!`, 'מי שעוזר בבית — שמח בבית!']; if (n) lines.push(`חנוכה שמח! ראית את החנוכייה ליד הדלת? הערב מדליקים ${NIGHTS[n]}`, `חנוכה שמח! ראית את החנוכייה ליד הדלת? הערב מדליקים ${NIGHTS[n]}`); say(abba, 'אבא', lines[Math.floor(Math.random() * lines.length)], 3600); break; }
+    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id]); const hint = { mezuzah: 'יש מזוזה על כל משקוף בבית (חוץ מחדר הרחצה) — תנשק שלוש מזוזות', tzedakah: 'יש קופת צדקה בכניסה, במסדרון, כאן במטבח, וגם בחדר שלך', toys: 'החדר שלך מבולגן... ארגז הצעצועים מחכה!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה שלך', bottle: 'שמוליק רעב! הבקבוק כאן, במקרר', shoes: 'מאיר בסלון מחפש את הנעליים שלו — הן על המדף בכניסה' }; say(ima, 'אמא', next ? hint[next.id] : 'סיימת הכול היום! איזה חייל/חיילת!', 3600); break; }
     case 'toys': startToys(); break;
     case 'negel': startNegel(); break;
     case 'door': sfx.boop(); { const need = P.mivtza ? `נפתח בדרגת ${P.kind === 'girl' ? 'חסידית' : 'חסיד'} במבצע` : `נפתח ב-${STREET_STARS} כוכבים`; toast(streetOpen(P) ? 'הרחוב, המכולת והחיידר — בשלב הבא של המשחק!' : `הרחוב ${need}`, 3200); } break;
@@ -278,8 +292,8 @@ function fly(obj, from, to, dur, done) { obj.position.copy(from); flying.push({ 
 /* ---------- mini-game: tidy the room ---------- */
 const toyColors = ['#e05a4f', '#4a7fc8', '#38b07a', '#a568c9', '#f0b941', '#ff8fb1'];
 function freePoint() {
-  for (let k = 0; k < 40; k++) { const x = -7.4 + Math.random() * 7, z = -5.0 + Math.random() * 4.6; const p = { x, z }; let ok = !W.obstacles.some(b => x > b.x0 - 0.35 && x < b.x1 + 0.35 && z > b.z0 - 0.35 && z < b.z1 + 0.35); if (ok && Math.hypot(x - me.root.position.x, z - me.root.position.z) > 1.2) return p; }
-  return { x: -3.5, z: -2.5 };
+  const [ax0, az0, ax1, az1] = K().area; for (let k = 0; k < 40; k++) { const x = ax0 + Math.random() * (ax1 - ax0), z = az0 + Math.random() * (az1 - az0); const p = { x, z }; let ok = !W.obstacles.some(b => x > b.x0 - 0.35 && x < b.x1 + 0.35 && z > b.z0 - 0.35 && z < b.z1 + 0.35); if (ok && Math.hypot(x - me.root.position.x, z - me.root.position.z) > 1.2) return p; }
+  return { x: (ax0 + ax1) / 2, z: (az0 + az1) / 2 };
 }
 function spawnToy() {
   const p = freePoint(), c = toyColors[Math.floor(Math.random() * toyColors.length)], t = Math.random();
@@ -289,7 +303,7 @@ function spawnToy() {
 function startToys() {
   mode = 'toys'; const young = P.age < 7;
   mg = { kind: 'toys', time: 60, score: 0, toys: [], spawnT: 0, goals: young ? [4, 7, 10] : [6, 10, 15] };
-  W.deco.mess.forEach(m => m.visible = false);
+  K().mess.forEach(m => m.visible = false);
   for (let i = 0; i < 8; i++) spawnToy();
   $('#mg').classList.add('on'); $('#prompt').classList.remove('on');
   say(me, '', 'מסדרים! הולכים לכל צעצוע והוא קופץ לארגז', 2600); sfx.whoosh();
@@ -302,8 +316,8 @@ function updateToys(dt) {
   for (let i = mg.toys.length - 1; i >= 0; i--) {
     const t = mg.toys[i]; if (Math.hypot(t.m.position.x - p.x, t.m.position.z - p.z) < 0.65) {
       mg.toys.splice(i, 1); mg.score++; sfx.pop(); plusAt(t.m.position.clone().add(new THREE.Vector3(0, 0.5, 0)), '+1');
-      const to = W.deco.toyBox.position.clone().add(new THREE.Vector3(0, 0.6, 0));
-      fly(t.m, t.m.position.clone(), to, 0.5, () => { scene.remove(t.m); sparkle(to, 8); W.deco.toyBox.scale.set(1.1, 0.9, 1.1); setTimeout(() => W.deco.toyBox.scale.set(1, 1, 1), 120); });
+      const tb = K().toyBox, to = tb.position.clone().add(new THREE.Vector3(0, 0.6, 0));
+      fly(t.m, t.m.position.clone(), to, 0.5, () => { scene.remove(t.m); sparkle(to, 8); tb.scale.set(1.1, 0.9, 1.1); setTimeout(() => tb.scale.set(1, 1, 1), 120); });
     }
   }
   const tl = Math.max(0, Math.ceil(mg.time));
@@ -316,8 +330,8 @@ function updateToys(dt) {
 const SEQ = ['R', 'L', 'R', 'L', 'R', 'L'];
 function startNegel() {
   mode = 'negel'; mg = { kind: 'negel', i: 0, mistakes: 0, step: 'wash', t0: performance.now() };
-  me.root.position.set(-6.0, 0, -2.3); me.heading = Math.PI / 2; // face the camera (inside the room) so the hands show
-  const cup = makeCupMesh(); me.arms[0].userData.hand.add(cup); mg.cup = cup; W.deco.cup.visible = false;
+  const k = K(); dropCarry(); me.root.position.set(k.stand.x, 0, k.stand.z); me.heading = Math.PI / 2; me.root.rotation.y = Math.PI / 2; // face the camera so the hands show
+  const cup = makeCupMesh(); me.arms[0].userData.hand.add(cup); mg.cup = cup; k.cup.visible = false;
   $('#hR').innerHTML = ICON.hand + 'יד ימין'; $('#hL').innerHTML = `<span style="transform:scaleX(-1);display:block">${ICON.hand}</span>יד שמאל`;
   $('#hdots').innerHTML = SEQ.map(() => '<i></i>').join(''); $('#hands').classList.add('on'); $('#prompt').classList.remove('on');
   $('#mg').classList.add('on'); $('#mgTime').textContent = 'נעגל וואסער'; $('#mgScore').textContent = 'ימין, שמאל — 3 פעמים';
@@ -336,16 +350,16 @@ function negelPress(h) {
   if (mg.i >= SEQ.length) { mg.step = 'pour'; $('#hR').classList.remove('next'); $('#hL').classList.remove('next'); $('#mgScore').textContent = 'עכשיו — רווח: לשפוך את המים'; say(me, '', 'ידיים טהורות! עכשיו שופכים את המים', 2600); }
   else negelHint();
 }
-function negelPour() { sfx.water(); sfx.whoosh(); sparkle(W.deco.basin.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 16, '#7cc6ff', 1.5); mg.step = 'done'; setTimeout(() => endMini(), 900); }
+function negelPour() { sfx.water(); sfx.whoosh(); sparkle(K().basin.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 16, '#7cc6ff', 1.5); mg.step = 'done'; setTimeout(() => endMini(), 900); }
 
 function endMini(quit) {
   const g = mg; mg = null; $('#mg').classList.remove('on'); $('#hands').classList.remove('on');
   if (g && g.kind === 'toys') g.toys.forEach(t => scene.remove(t.m));
-  if (g && g.kind === 'negel') { if (g.cup) g.cup.parent.remove(g.cup); W.deco.cup.visible = true; }
+  if (g && g.kind === 'negel') { if (g.cup) g.cup.parent.remove(g.cup); K().cup.visible = true; }
   mode = 'play';
-  if (quit || !g) { if (!P.done.toys) W.deco.mess.forEach(m => m.visible = true); return; }
+  if (quit || !g) { if (!P.done.toys) K().mess.forEach(m => m.visible = true); return; }
   let stars = 0, text = '';
-  if (g.kind === 'toys') { stars = g.score >= g.goals[2] ? 3 : g.score >= g.goals[1] ? 2 : g.score >= g.goals[0] ? 1 : 0; text = `סידרת ${g.score} צעצועים!`; P.best.toys = Math.max(P.best.toys || 0, g.score); if (!stars) W.deco.mess.forEach(m => m.visible = !P.done.toys); }
+  if (g.kind === 'toys') { stars = g.score >= g.goals[2] ? 3 : g.score >= g.goals[1] ? 2 : g.score >= g.goals[0] ? 1 : 0; text = `סידרת ${g.score} צעצועים!`; P.best.toys = Math.max(P.best.toys || 0, g.score); if (!stars) K().mess.forEach(m => m.visible = !P.done.toys); }
   if (g.kind === 'negel') { stars = g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1; text = g.mistakes === 0 ? 'בלי אף טעות!' : `${g.mistakes} טעויות — בפעם הבאה יותר טוב`; }
   const first = !P.done[g.kind] && stars > 0;
   results(stars ? 'כל הכבוד!' : 'כמעט!', stars, text + (stars ? '' : ` צריך לפחות ${g.goals[0]}`), () => {
@@ -381,31 +395,35 @@ function update(dt) {
   // smooth turning
   for (const c of [me, ima, abba, meir, baby]) { if (!c) continue; let d = c.heading - c.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); c.root.rotation.y += d * Math.min(1, dt * 10); c.update(dt); }
   // NPC life: look at the player when near, wave sometimes
-  if (me) for (const n of npcs) { const d = n.c.root.position.distanceTo(me.root.position); if (d < 3.2) { const t = new THREE.Vector3().subVectors(me.root.position, n.c.root.position); n.c.heading = Math.atan2(t.x, t.z); if (!n.waved) { n.waved = true; n.c.setPose('wave', 1.2); } } else if (d > 5) n.waved = false; }
+  if (me) for (const n of npcs) { if (n.fixed || n.room !== curRoom) continue; const d = n.c.root.position.distanceTo(me.root.position); if (d < 3.2) { const t = new THREE.Vector3().subVectors(me.root.position, n.c.root.position); n.c.heading = Math.atan2(t.x, t.z); if (!n.waved) { n.waved = true; n.c.setPose('wave', 1.2); } } else if (d > 5) n.waved = false; }
   abba.carry = true; // holding his book
   // camera
   if (me) {
     const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : me.root.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+    if (mode !== 'negel' && curRoom) { const r = W.rooms.find(q => q.id === curRoom); if (r.x1 - r.x0 < 10) tgt.x += ((r.x0 + r.x1) / 2 - tgt.x) * 0.45; if (r.z1 - r.z0 < 10) tgt.z += ((r.z0 + r.z1) / 2 - tgt.z) * 0.45; } // keep the room framed
     camTarget.lerp(tgt, Math.min(1, dt * 6));
     const dd = mode === 'negel' ? 4.0 : dist, pp = mode === 'negel' ? 0.5 : pitch, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     camera.lookAt(camTarget);
-  } else { const t = performance.now() / 9000; camera.position.set(Math.sin(t) * 16, 11, Math.cos(t) * 16); camera.lookAt(0, 0, 0); }
+  } else { const t = performance.now() / 12000; camera.position.set(-0.5 + Math.sin(t) * 21, 19, -1.5 + Math.cos(t) * 21); camera.lookAt(-0.5, 0, -1.5); }
+  if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
+  W.update(dt, camera.position);
   // nearest interactive spot
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
-    for (const s of W.spots) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    const myG = P.kind === 'girl' ? 'girl' : 'boy';
+    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
-    const room = roomAt(W.rooms, p.x, p.z); if (room && room !== lastRoom) { lastRoom = room; const r = $('#room'); r.textContent = room; r.classList.add('on'); clearTimeout(r._t); r._t = setTimeout(() => r.classList.remove('on'), 1800); }
   }
+  if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
   // flying objects
   for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); f.obj.position.lerpVectors(f.from, f.to, k); f.obj.position.y += Math.sin(k * Math.PI) * 1.0; f.obj.rotation.x += dt * 8; if (k >= 1) { flying.splice(i, 1); f.done && f.done(); } }
   // particles
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.t += dt; q.s.position.addScaledVector(q.v, dt); q.v.y -= (q.g ? 6 : 4) * dt; q.s.material.opacity = Math.max(0, 1 - q.t / q.life); if (q.t > q.life) { scene.remove(q.s); q.s.material.dispose(); parts.splice(i, 1); } }
   // bubbles follow their speaker
-  for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; const head = b.c.root.position.clone(); head.y += (b.c.height || 2) + 0.4; const v = head.project(camera); b.el.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; b.el.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px'; if (b.t < 0) { b.el.remove(); bubbles.splice(i, 1); } }
+  for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.c.root.visible) { const head = b.c.root.position.clone(); head.y += (b.c.height || 2) + 0.4 - (b.c.sit ? 0.4 : 0); const v = head.project(camera); b.el.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; b.el.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px'; } else { b.el.style.left = '50%'; b.el.style.top = '22%'; } if (b.t < 0) { b.el.remove(); bubbles.splice(i, 1); } }
   // the toy box breathes a little, the mezuzot glint
   sun.position.set(camTarget.x + 6, 14, camTarget.z + 9); sun.target.position.copy(camTarget); sun.target.updateMatrixWorld();
 }
@@ -417,4 +435,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await Promise.all([loadPlayers(), loadMivtza()]);
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
