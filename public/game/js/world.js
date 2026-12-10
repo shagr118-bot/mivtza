@@ -34,6 +34,13 @@ function textTex(lines, { w = 512, h = 256, bg = '#ffffff', fg = '#1f3f78', size
 }
 const star = (x, cx, cy, r, c) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); };
 const TEX = {
+  night: (ch) => canvasTex(256, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#0d1634'); g.addColorStop(1, '#2b3f73'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    let q = 3; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { x.globalAlpha = 0.4 + rr() * 0.6; x.fillRect(rr() * 256, rr() * 130, 2, 2); } x.globalAlpha = 1;
+    x.fillStyle = '#fff6cf'; x.beginPath(); x.arc(196, 52, 20, 0, 7); x.fill(); x.fillStyle = '#16224a'; x.beginPath(); x.arc(186, 46, 18, 0, 7); x.fill();
+    for (const [bx, bw, bh] of [[0, 70, 110], [74, 60, 140], [138, 64, 96], [206, 50, 124]]) { x.fillStyle = '#1b2547'; x.fillRect(bx, 256 - bh, bw, bh);
+      for (let wy = 256 - bh + 14; wy < 240; wy += 30) for (let wx = bx + 8; wx < bx + bw - 14; wx += 22) { const lit = rr() > 0.4; x.fillStyle = lit ? '#ffd56b' : '#33406b'; x.fillRect(wx, wy, 14, 16);
+        if (lit && ch && rr() > 0.45) { x.fillStyle = '#7a5a20'; x.fillRect(wx + 1, wy + 13, 12, 2); for (let k = 0; k <= Math.min(ch, 8); k++) { x.fillStyle = '#ff9a1f'; x.fillRect(wx + 1 + k * 1.4, wy + (k === 0 ? 7 : 9), 1.2, 3); } } } } }),
   sky: () => canvasTex(128, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#79bdf5'); g.addColorStop(1, '#dff1ff'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.fillStyle = '#fff'; for (const [a, b, r] of [[34, 34, 12], [48, 30, 15], [62, 36, 11]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } x.fillStyle = '#86c96a'; x.beginPath(); x.ellipse(40, 140, 90, 40, 0, 0, 7); x.fill(); x.fillStyle = '#6db35a'; x.beginPath(); x.ellipse(120, 135, 70, 30, 0, 0, 7); x.fill(); x.fillStyle = '#5a9e4c'; x.beginPath(); x.arc(98, 92, 14, 0, 7); x.fill(); }),
   landscape: () => canvasTex(256, 180, (x) => { x.fillStyle = '#bfe3ff'; x.fillRect(0, 0, 256, 180); x.fillStyle = '#ffd56b'; x.beginPath(); x.arc(200, 45, 22, 0, 7); x.fill(); x.fillStyle = '#7fbf6a'; x.beginPath(); x.moveTo(0, 130); x.quadraticCurveTo(70, 70, 140, 120); x.quadraticCurveTo(200, 90, 256, 115); x.lineTo(256, 180); x.lineTo(0, 180); x.fill(); x.fillStyle = '#5c9e54'; x.beginPath(); x.moveTo(0, 160); x.quadraticCurveTo(120, 120, 256, 160); x.lineTo(256, 180); x.lineTo(0, 180); x.fill(); x.fillStyle = '#e8f4ff'; x.fillRect(150, 120, 3, 3); }),
   jerusalem: () => canvasTex(256, 180, (x) => { x.fillStyle = '#ffe9c2'; x.fillRect(0, 0, 256, 180); x.fillStyle = '#e8c88f'; for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) { x.fillStyle = (r + c) % 2 ? '#e3c38a' : '#d9b77c'; x.fillRect(c * 30 - (r % 2) * 15, 70 + r * 18, 28, 16); } x.fillStyle = '#7fbf6a'; x.beginPath(); x.ellipse(40, 72, 26, 8, 0, 0, 7); x.fill(); x.fillStyle = '#1f3f78'; x.font = 'bold 34px Arial'; x.textAlign = 'center'; x.direction = 'rtl'; x.fillText('ירושלים', 128, 44); }),
@@ -42,6 +49,7 @@ const TEX = {
   alefbet: () => canvasTex(360, 260, (x) => { x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 360, 260); const L = 'אבגדהוזחטיכלמנסעפצקרשת'; const col = ['#e05a4f', '#2f5a9e', '#38b07a', '#a568c9', '#f0a030']; x.font = 'bold 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < L.length; i++) { const r = Math.floor(i / 6), c = 5 - (i % 6); x.fillStyle = col[i % 5]; x.fillText(L[i], 35 + c * 58, 38 + r * 60); } }),
   bracha: () => textTex(['ברכת הבית', 'שלום · ברכה · שמחה'], { w: 400, h: 260, bg: '#fbf3df', fg: '#7a4a1e', size: 62, border: '#c9a35a' }),
   shabbos: () => textTex('שבת שלום', { w: 512, h: 160, bg: '#1f3f78', fg: '#ffd56b', size: 92 }),
+  sign: (t) => textTex(t, { w: 512, h: 146, bg: '#fffaf0', fg: '#1f3f78', size: 72, border: '#c9a35a' }),
   welcome: () => textTex('ברוכים הבאים', { w: 512, h: 160, bg: '#fff6e0', fg: '#2f5a9e', size: 80, border: '#e05a4f' }),
   tzedaka: () => textTex('צדקה', { w: 128, h: 96, bg: '#2f5a9e', fg: '#ffffff', size: 52 }),
   milk: () => textTex('חלבי', { w: 256, h: 120, bg: '#dcecff', fg: '#2f5a9e', size: 76 }),
@@ -94,6 +102,7 @@ export function chanukahNight(now = new Date()) {
 
 export function buildWorld(scene) {
   const obstacles = [], spots = [], deco = { kids: {}, flames: [] };
+  const hour = new Date().getHours(), NIGHT = hour >= 17 || hour < 7, CH = chanukahNight(); deco.night = NIGHT;
   const solid = (x0, z0, x1, z1) => obstacles.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) });
   const R = {}; ROOMS.forEach(r => { R[r.id] = r; r.g = new THREE.Group(); r.g.visible = false; scene.add(r.g); });
 
@@ -231,7 +240,8 @@ export function buildWorld(scene) {
   }
   function windowOn(r, side, along, w = 1.2, h = 1.0, y = 1.55, curtain = '#f6d585') {
     const g = onWall(r, side, along, y);
-    PL(g, w, h, basic(tex('sky')), 0, 0, 0.004);
+    PL(g, w, h, basic(NIGHT ? tex('night', CH) : tex('sky')), 0, 0, 0.004);
+    { const n = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[side], p = g.position; spots.push({ id: 'window', kind: 'window', x: p.x + n[0] * 1.0, z: p.z + n[1] * 1.0, r: 1.0, label: 'להסתכל מהחלון', room: r.id, look: { x: p.x, y: p.y, z: p.z, nx: n[0], nz: n[1], w } }); }
     for (const s of [-1, 1]) { B(g, 0.07, h + 0.1, 0.08, WHITE, s * (w / 2 + 0.01), 0, 0.03); B(g, w + 0.12, 0.07, 0.08, WHITE, 0, s * (h / 2 + 0.01), 0.03); }
     BX(g, 0.035, h, 0.03, WHITE, 0, 0, 0.02, { noline: true }); BX(g, w, 0.035, 0.03, WHITE, 0, 0, 0.02, { noline: true });
     B(g, w + 0.3, 0.06, 0.2, WHITE, 0, -h / 2 - 0.07, 0.08); // sill
@@ -241,6 +251,16 @@ export function buildWorld(scene) {
   }
   function clock(r, side, along, y) { const g = onWall(r, side, along, y); CY(g, 0.22, 0.22, 0.05, '#ffffff', 0, 0, 0.03, { rx: Math.PI / 2, seg: 28 }); mesh(new THREE.TorusGeometry(0.22, 0.025, 8, 28), T('#2f5a9e'), 0, 0, 0.05, { p: g }); BX(g, 0.02, 0.14, 0.01, '#222', 0, 0.06, 0.06, { noline: true }); BX(g, 0.1, 0.02, 0.01, '#222', 0.04, 0, 0.06, { noline: true }); }
   function shelfOnWall(r, side, along, y, w, items) { const g = onWall(r, side, along, y); B(g, w, 0.05, 0.26, LWOOD, 0, 0, 0.13); items(g); return g; }
+  // a glass display cabinet for the trophies a child has earned; 9 slots on 3 shelves
+  function trophyCab(p, back) {
+    for (const sx of [-1, 1]) B(p, 0.06, 1.75, 0.42, LWOOD, sx * 0.42, 0.875, -0.02); B(p, 0.9, 0.08, 0.44, LWOOD, 0, 1.73, -0.02); B(p, 0.9, 0.1, 0.42, LWOOD, 0, 0.05, -0.02); BX(p, 0.8, 1.62, 0.03, back, 0, 0.88, -0.2, { noline: true });
+    for (const y of [0.12, 0.55, 1.0, 1.45]) B(p, 0.84, 0.04, 0.36, LWOOD, 0, y, 0.0);
+    const glass = new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.18, depthWrite: false });
+    PL(p, 0.8, 1.6, glass, 0, 0.9, 0.2); B(p, 0.04, 0.12, 0.03, '#f0b941', 0.33, 0.9, 0.22);
+    PL(p, 0.5, 0.14, basic(tex('sign', 'הארון שלי')), 0, 1.69, 0.2);
+    const slots = []; for (const y of [1.47, 1.02, 0.57]) for (const x of [-0.27, 0, 0.27]) slots.push(new THREE.Vector3(x, y, 0.0));
+    return { g: p, slots, items: {} };
+  }
   function toyBoxAt(p) { B(p, 1.0, 0.56, 0.62, '#ffc95c', 0, 0.3, 0); B(p, 1.06, 0.08, 0.68, '#e8a63a', 0, 0.62, 0); for (const [x, c] of [[-0.25, '#e05a4f'], [0, '#4a7fc8'], [0.25, '#38b07a']]) B(p, 0.16, 0.16, 0.02, c, x, 0.32, 0.32); }
   function teddy(p, x, y, z, c = '#c98d5a') { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); SP(g, 0.13, c, 0, 0.12, 0, { s: [1, 1.1, 0.9] }); SP(g, 0.1, c, 0, 0.3, 0.01); for (const s of [-1, 1]) { SP(g, 0.04, c, s * 0.07, 0.38, 0); SP(g, 0.05, c, s * 0.11, 0.05, 0.06); } SP(g, 0.035, '#f3dcc4', 0, 0.28, 0.09); return g; }
   function negelSet(p, x, z) { const basin = CY(p, 0.26, 0.19, 0.15, '#e3ebf4', x, 0.075, z); const cup = new THREE.Group(); cup.position.set(x, 0.26, z); p.add(cup); CY(cup, 0.1, 0.08, 0.22, '#cdd8e6', 0, 0, 0); for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 12), T('#cdd8e6'), s * 0.11, 0, 0, { p: cup, ry: Math.PI / 2 }); return { basin, cup }; }
@@ -264,6 +284,13 @@ export function buildWorld(scene) {
     const fm = T('#9a6542', { transparent: true }); o.fm = fm; o.frame = [];
     for (const al of [o.a - 0.07, o.b + 0.07]) { const [x, z] = P(al, across); o.frame.push(BX(g, H ? 0.14 : depth, DH + 0.14, H ? depth : 0.14, fm, x, (DH + 0.14) / 2, z, { cast: false })); }
     { const [x, z] = P((o.a + o.b) / 2, across); o.frame.push(BX(g, H ? o.b - o.a + 0.28 : depth, 0.14, H ? depth : o.b - o.a + 0.28, fm, x, DH + 0.07, z, { cast: false })); BX(g, H ? o.b - o.a : depth, 0.01, H ? depth : o.b - o.a, '#c99a66', x, 0.015, z, { noline: true, cast: false }); }
+    o.signs = [];
+    for (const rid of (one ? [o.rooms[0]] : o.rooms)) { // a sign facing each room, naming where the door leads
+      const ri = R[rid], other = one ? null : R[o.rooms.find(q => q !== rid)], label = other ? other.name : 'החוצה';
+      const ric = H ? (ri.z0 + ri.z1) / 2 : (ri.x0 + ri.x1) / 2, dir = ric > o.c ? 1 : -1, off = (one ? TH / 2 : TH) + 0.012;
+      const [x, z] = P((o.a + o.b) / 2, o.c + dir * off), sg = PL(g, 1.05, 0.3, basic(tex('sign', label)), x, DH + 0.38, z, { ry: H ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2) });
+      o.signs.push(sg);
+    }
     if (o.front) { // the front door stays closed for now
       const [x, z] = P((o.a + o.b) / 2, across); const d = new THREE.Group(); g.add(d); BX(d, H ? o.b - o.a : 0.08, DH, H ? 0.08 : o.b - o.a, '#b5653a', x, DH / 2, z);
       BX(d, 0.5, 0.6, 0.02, '#a8dcff', x, 1.5, z - 0.05, { noline: true }); SP(d, 0.05, '#f0b941', x + (o.b - o.a) / 2 - 0.15, 1.05, z - 0.07);
@@ -307,7 +334,10 @@ export function buildWorld(scene) {
     shelfOnWall(r, 'e', -10.6, 1.45, 1.2, g => { B(g, 0.2, 0.2, 0.2, '#e05a4f', -0.4, 0.12, 0.12); SP(g, 0.1, '#4a7fc8', -0.1, 0.12, 0.12); B(g, 0.3, 0.14, 0.14, '#38b07a', 0.25, 0.1, 0.12); });
     const ns = negelSet(r.g, -10.42, -8.85); negelSet(r.g, -8.35, -10.75);
     const mess = [['#e05a4f', -9.1, -6.9, 0], ['#4a7fc8', -7.5, -8.7, 1], ['#38b07a', -9.8, -8.0, 0], ['#a568c9', -7.3, -6.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
-    kidsRoom(r, 'boy', { mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -10.97, z: -8.85 }, spawn: { x: -8.6, z: -7.0 }, area: [-11.5, -9.3, -6.6, -5.6] });
+    const cab = trophyCab(put(r, -11.6, -5.85, Math.PI / 2, [0.9, 0.45]), '#cfe0f0');
+    spots.push({ id: 'cabinet', kind: 'cabinet', gender: 'boy', x: -10.85, z: -5.85, r: 0.9, label: 'הארון האישי שלי', room: 'boys', at: new THREE.Vector3(-11.6, 1.1, -5.85) });
+    spots.push({ id: 'wardrobe', kind: 'wardrobe', gender: 'boy', x: -6.75, z: -9.1, r: 0.9, label: 'ארון הבגדים — להחליף בגדים', room: 'boys', at: new THREE.Vector3(-5.97, 1.1, -9.1) });
+    kidsRoom(r, 'boy', { cab, dests: { toy: { x: -6.65, z: -6.9, mark: [-6.0, 1.25, -6.9] }, book: { x: -6.55, z: -10.4, mark: [-6.55, 1.45, -11.47] }, clothes: { x: -6.65, z: -9.1, mark: [-5.97, 2.35, -9.1] } }, mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -10.97, z: -8.85 }, spawn: { x: -8.6, z: -7.0 }, area: [-11.5, -9.3, -6.6, -5.6] });
     spots.push({ id: 'toys', kind: 'toys', gender: 'boy', x: -6.9, z: -6.9, r: 1.0, label: 'לסדר את החדר — משחקון', room: 'boys' });
     spots.push({ id: 'negel', kind: 'negel', gender: 'boy', x: -10.6, z: -8.4, r: 0.9, label: 'נעגל וואסער — משחקון', room: 'boys' });
   }
@@ -321,7 +351,7 @@ export function buildWorld(scene) {
     bookcase(put(r, -0.4, -11.62, 0, [1.2, 0.4], 'n'), 1.2, 1.8, 0.4, '#e9dcc6', KIDBOOKS, 0.8);
     desk(put(r, 0.5, -8.6, -Math.PI / 2, [1.3, 0.66]), 1.3, 0.66, '#e9dcc6'); chair(put(r, -0.15, -8.6, Math.PI / 2, [0.46, 0.46]), '#ff8fb1');
     const pk = pushka(r.g, 0.55, 0.77, -8.15, -Math.PI / 2);
-    spots.push({ id: 'pushka', kind: 'pushka', x: -0.5, z: -7.7, r: 0.9, label: 'לשים מטבע בקופת הצדקה', mesh: pk, room: 'girls' });
+    spots.push({ id: 'pushka', kind: 'pushka', x: -0.6, z: -8.25, r: 0.9, label: 'לשים מטבע בקופת הצדקה', mesh: pk, room: 'girls' });
     for (let i = 0; i < 3; i++) B(r.g, 0.26, 0.06, 0.2, KIDBOOKS[i + 3], 0.5, 0.8 + i * 0.06, -9.0, { ry: i * 0.3 });
     wardrobe(put(r, -5.03, -7.3, Math.PI / 2, [1.6, 0.6], 'w'), 1.6, 2.0, 0.6, '#f3d9e8', '#a568c9');
     const tb = put(r, -4.95, -5.85, Math.PI / 2, [1.06, 0.7]); toyBoxAt(tb);
@@ -333,7 +363,10 @@ export function buildWorld(scene) {
     shelfOnWall(r, 's', -0.4, 1.5, 1.0, g => { teddy(g, -0.25, 0.02, 0.12, '#ff8fb1'); B(g, 0.2, 0.2, 0.2, '#ffd56b', 0.15, 0.12, 0.12); });
     const ns = negelSet(r.g, -4.15, -9.35);
     const mess = [['#ff8fb1', -3.3, -7.0, 0], ['#ffd56b', -1.5, -8.0, 1], ['#a568c9', -2.0, -6.2, 0], ['#38b07a', -3.9, -8.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
-    kidsRoom(r, 'girl', { mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -4.7, z: -9.35 }, spawn: { x: -2.6, z: -7.0 }, area: [-4.9, -9.2, -0.7, -5.6] });
+    const cab = trophyCab(put(r, 0.6, -7.25, -Math.PI / 2, [0.9, 0.45]), '#f3d9e8');
+    spots.push({ id: 'cabinet', kind: 'cabinet', gender: 'girl', x: -0.15, z: -7.1, r: 0.8, label: 'הארון האישי שלי', room: 'girls', at: new THREE.Vector3(0.6, 1.1, -7.25) });
+    spots.push({ id: 'wardrobe', kind: 'wardrobe', gender: 'girl', x: -4.25, z: -7.3, r: 0.9, label: 'ארון הבגדים — להחליף בגדים', room: 'girls', at: new THREE.Vector3(-5.03, 1.1, -7.3) });
+    kidsRoom(r, 'girl', { cab, dests: { toy: { x: -4.3, z: -5.85, mark: [-4.95, 1.25, -5.85] }, book: { x: -0.4, z: -10.95, mark: [-0.4, 2.2, -11.62] }, clothes: { x: -4.4, z: -7.3, mark: [-5.03, 2.35, -7.3] } }, mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -4.7, z: -9.35 }, spawn: { x: -2.6, z: -7.0 }, area: [-4.9, -9.2, -0.7, -5.6] });
     spots.push({ id: 'toys', kind: 'toys', gender: 'girl', x: -4.15, z: -5.85, r: 1.0, label: 'לסדר את החדר — משחקון', room: 'girls' });
     spots.push({ id: 'negel', kind: 'negel', gender: 'girl', x: -4.5, z: -8.95, r: 0.9, label: 'נעגל וואסער — משחקון', room: 'girls' });
   }
@@ -443,7 +476,7 @@ export function buildWorld(scene) {
     chair(put(r, -1.55, 1.0, Math.PI / 2, [0.46, 0.46]), '#7a4f3a', '#b0453a'); chair(put(r, 2.55, 1.0, -Math.PI / 2, [0.46, 0.46]), '#7a4f3a', '#b0453a');
     for (const [x, w] of [[-1.75, 1.9], [2.75, 1.8]]) { const p = put(r, x, -2.58, 0, [w, 0.5], 'n'); B(p, w, 0.85, 0.5, '#6b4630', 0, 0.43, 0); B(p, w - 0.1, 1.15, 0.36, '#6b4630', 0, 1.45, -0.05); BX(p, w - 0.3, 0.95, 0.01, '#cfe6f6', 0, 1.45, 0.135, { noline: true });
       for (let i = 0; i < 4; i++) { CY(p, 0.05, 0.04, 0.16, '#d7dee8', -w / 2 + 0.3 + i * (w - 0.6) / 3, 1.18, 0); CY(p, 0.03, 0.05, 0.14, '#d7dee8', -w / 2 + 0.35 + i * (w - 0.6) / 3, 1.62, 0); } B(p, w + 0.04, 0.06, 0.4, '#6b4630', 0, 2.05, -0.05); }
-    { const g = onWall(r, 'n', 0.7, 2.47); PL(g, 1.3, 0.4, basic(tex('shabbos')), 0, 0, 0.02); }
+    { const g = onWall(r, 'w', -1.6, 2.3); PL(g, 1.1, 0.34, basic(tex('shabbos')), 0, 0, 0.02); }
     { const p = put(r, 2.4, 4.58, Math.PI, [1.6, 0.48]); B(p, 1.6, 0.8, 0.46, '#6b4630', 0, 0.4, 0); CY(p, 0.09, 0.07, 0.24, '#7cc6ff', 0.4, 0.92, 0); for (const [x, z, c] of [[0.4, 0, '#ff8fb1'], [0.33, 0.06, '#ffd56b'], [0.47, -0.04, '#ffffff']]) SP(p, 0.06, c, x, 1.08, z); }
     windowOn(r, 's', 3.0, 0.9, 0.9, 1.6, '#e3c79d');
     picture(r, 'w', -1.6, 1.6, 0.8, 0.55, tex('landscape')); picture(r, 'w', 3.6, 1.6, 0.6, 0.72, tex('flowers'));
@@ -496,7 +529,7 @@ export function buildWorld(scene) {
     const pk = pushka(r.g, 1.62, 0.88, 6.45, -Math.PI / 2);
     spots.push({ id: 'pushka', kind: 'pushka', x: 0.85, z: 6.45, r: 0.9, label: 'לשים מטבע בקופת הצדקה', mesh: pk, room: 'entrance' });
     { const g = onWall(r, 'e', 6.6, 1.65); B(g, 0.6, 0.9, 0.05, '#b8864e', 0, 0, 0.02); PL(g, 0.5, 0.8, new THREE.MeshBasicMaterial({ color: '#cfe6f6' }), 0, 0, 0.05); }
-    { const g = onWall(r, 'n', -0.3, 2.47); PL(g, 1.25, 0.39, basic(tex('welcome')), 0, 0, 0.02); }
+    { const g = onWall(r, 'e', 7.9, 1.75); PL(g, 1.0, 0.31, basic(tex('welcome')), 0, 0, 0.02); }
     BX(r.g, 1.2, 0.025, 0.7, '#8a5a3c', 0.3, 0.02, 8.4, { noline: true, cast: false }); BX(r.g, 1.0, 0.027, 0.5, '#a8743c', 0.3, 0.02, 8.4, { noline: true, cast: false });
     { const p = put(r, 1.5, 8.45, 0, [0.35, 0.35]); CY(p, 0.14, 0.12, 0.5, '#2f5a9e', 0, 0.25, 0); for (const [x, c] of [[-0.04, '#e05a4f'], [0.05, '#1d1d22']]) CY(p, 0.015, 0.015, 0.8, c, x, 0.5, 0, { rz: x }); }
     plant(put(r, 1.45, 5.55, 0, [0.45, 0.45]), 1.0);
@@ -523,13 +556,15 @@ export function buildWorld(scene) {
         if (!o.g.visible) continue;
         const side = o.line === 'z' ? (o.c === r.z0 ? 'n' : o.c === r.z1 ? 's' : null) : (o.c === r.x0 ? 'w' : o.c === r.x1 ? 'e' : null);
         const ghost = !!(side && r.sides[side].cut);
-        if (o.ghost !== ghost) { o.ghost = ghost; o.fm.opacity = ghost ? 0.18 : 1; o.fm.depthWrite = !ghost; for (const m of o.frame) m.userData.outlineParameters = { visible: !ghost }; if (o.front) deco.frontDoor.visible = !ghost; }
+        if (o.ghost !== ghost) { o.ghost = ghost; o.fm.opacity = ghost ? 0.18 : 1; o.fm.depthWrite = !ghost; for (const m of o.frame) m.userData.outlineParameters = { visible: !ghost }; if (o.front) deco.frontDoor.visible = !ghost; for (const sg of o.signs) sg.visible = !ghost; }
       }
     }
     for (let i = 0; i < deco.flames.length; i++) { const f = deco.flames[i], k = 1 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 29 + i) * 0.06; f.scale.set(0.8 * (2 - k) * 0.9, 1.7 * k, 0.8); f.rotation.z = Math.sin(t * 7 + i) * 0.08; }
     if (deco.mobile) deco.mobile.rotation.y += dt * 0.5;
     if (deco.duck) { deco.duck.position.y = 0.53 + Math.sin(t * 2) * 0.012; deco.duck.rotation.y = Math.sin(t * 0.7) * 0.4; }
   }
+  // window spots must not sit inside furniture
+  for (const s of spots) if (s.kind === 'window') for (let k = 0; k < 10 && obstacles.some(b => s.x > b.x0 - 0.3 && s.x < b.x1 + 0.3 && s.z > b.z0 - 0.3 && s.z < b.z1 + 0.3); k++) { s.x += s.look.nx * 0.2; s.z += s.look.nz * 0.2; s.r += 0.15; }
   const rooms = ROOMS.map(r => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 }));
   return { obstacles, spots, rooms, deco, R, setRoom, showAll, update, get current() { return current && current.id; } };
 }

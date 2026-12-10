@@ -62,6 +62,27 @@ function faceTex(kind, closed) {
   faceCache.set(key, t); return t;
 }
 
+// ---------- outfits for the player (the wardrobe) ----------
+export const OUTFITS = {
+  boy: [
+    { id: 'weekday', name: 'בגדי יום חול', top: '#cfe3f7', bottom: '#2c3550', shoe: '#1d1d22', collar: '#ffffff' },
+    { id: 'shabbos', name: 'בגדי שבת', top: '#ffffff', bottom: '#1d1d22', shoe: '#111116', vest: '#1d1d22', collar: '#ffffff' },
+    { id: 'sweater', name: 'סוודר', top: '#3f7d62', bottom: '#4a4f5a', shoe: '#3b2b25', collar: '#ffffff' },
+    { id: 'uniform', name: 'מדי צבאות ה׳', top: '#4a7fc8', bottom: '#4a7fc8', shoe: '#7c5337', uniform: true },
+  ],
+  girl: [
+    { id: 'school', name: 'בגדי בית ספר', top: '#dcecff', bottom: '#2c3550', legs: '#2c3550', shoe: '#1d1d22', collar: '#ffffff', band: '#2f5a9e' },
+    { id: 'shabbos', name: 'בגדי שבת', top: '#ffffff', bottom: '#6b1f3b', legs: '#efe9df', shoe: '#1d1d22', collar: '#ffffff', band: '#6b1f3b' },
+    { id: 'sweater', name: 'סוודר', top: '#8a6cc0', bottom: '#5a5f6a', legs: '#3a3f4a', shoe: '#3b2b25', collar: '#ffffff', band: '#8a6cc0' },
+    { id: 'uniform', name: 'מדי צבאות ה׳', top: '#4a7fc8', bottom: '#4a7fc8', legs: '#24467f', shoe: '#7c5337', uniform: true },
+  ],
+};
+export const outfitOf = (kind, id) => { const L = OUTFITS[kind === 'girl' ? 'girl' : 'boy']; return L.find(o => o.id === id) || L[0]; };
+
+// a payah: a thin curl spiralling down
+class Helix extends THREE.Curve { getPoint(t, v = new THREE.Vector3()) { const a = t * Math.PI * 2 * 1.75; return v.set(Math.cos(a) * 0.028 * (0.6 + t * 0.6), -t * 0.3, Math.sin(a) * 0.028 * (0.6 + t * 0.6)); } }
+const peyahGeo = new THREE.TubeGeometry(new Helix(), 48, 0.024, 8, false);
+
 // ---------- a rigged character ----------
 // kind: 'boy' | 'girl' (soldiers), 'ima', 'abba', 'meir', 'baby'
 export class Char {
@@ -74,7 +95,9 @@ export class Char {
     const p = this.body;
     const SK = '#fde3d3';
     let top, bottom, shoe, hair;
-    if (kind === 'boy' || kind === 'girl') { top = '#4a7fc8'; bottom = '#4a7fc8'; shoe = '#7c5337'; hair = kind === 'girl' ? '#a06c45' : '#6b4630'; }
+    let OF = null;
+    if (kind === 'boy' || kind === 'girl') { OF = outfitOf(kind, opt.outfit); this.outfit = OF.id; top = OF.top; bottom = OF.bottom; shoe = OF.shoe; hair = kind === 'girl' ? '#a06c45' : '#6b4630'; }
+    const uni = !!(OF && OF.uniform);
     if (kind === 'ima') { top = '#8fb8de'; bottom = '#34507a'; shoe = '#3b2b35'; hair = '#5b3f2a'; }
     if (kind === 'abba') { top = '#ffffff'; bottom = '#22252d'; shoe = '#1d1d22'; hair = '#5a3a28'; }
     if (kind === 'meir') { top = '#9fd0f5'; bottom = '#2c3550'; shoe = '#2c3550'; hair = '#d9a35a'; }
@@ -87,14 +110,14 @@ export class Char {
       const leg = new THREE.Group(); leg.position.set(s * 0.14, hipY, 0); p.add(leg); this.legs.push(leg);
       const skirtLong = kind === 'ima';
       if (!skirtLong) {
-        if (kind === 'girl') mesh(new THREE.CapsuleGeometry(0.07, legLen * 0.55, 4, 10), T(SK), 0, -legLen * 0.45, 0, { p: leg });
+        if (kind === 'girl') mesh(new THREE.CapsuleGeometry(0.075, legLen * 0.55, 4, 10), T(OF.legs), 0, -legLen * 0.45, 0, { p: leg }); // tights
         else mesh(new THREE.CapsuleGeometry(isAdult ? 0.12 : 0.11, legLen * 0.75, 4, 12), T(bottom), 0, -legLen * 0.45, 0, { p: leg });
       }
       rbox(0.24, 0.26, 0.36, shoe, 0, -hipY + 0.13, 0.04, { p: leg });
     }
     // torso / skirt
     let prof;
-    if (kind === 'girl') prof = [[0, .42], [.36, .42], [.30, .62], [.27, .72], [.30, .98], [.27, 1.08], [0, 1.1]];
+    if (kind === 'girl') prof = [[0, .7], [.27, .7], [.30, .98], [.27, 1.08], [0, 1.1]];
     else if (kind === 'ima') prof = [[0, .2], [.45, .2], [.37, .6], [.29, .98], [0, 1.0]];
     else if (kind === 'abba') prof = [[0, .76], [.29, .76], [.3, .95], [.32, 1.4], [.28, 1.56], [0, 1.58]];
     else if (kind === 'baby') prof = [[0, .3], [.34, .32], [.36, .6], [.3, .95], [.25, 1.06], [0, 1.08]];
@@ -103,6 +126,15 @@ export class Char {
     this.torsoTop = torsoTop;
     const torsoMat = kind === 'ima' ? T(bottom) : T(top);
     mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 36), torsoMat, 0, 0, 0, { p });
+    if (kind === 'girl') { // long skirt
+      mesh(new THREE.LatheGeometry([[0, .32], [.38, .32], [.33, .5], [.28, .72], [0, .76]].map(([a, b]) => new THREE.Vector2(a, b)), 36), T(bottom), 0, 0, 0, { p });
+    }
+    if (OF && !uni) { // collar, buttons
+      for (const sd of [-1, 1]) mesh(new THREE.BoxGeometry(0.15, 0.03, 0.1), T(OF.collar), sd * 0.08, 1.07, 0.2, { p, ry: sd * 0.5, rx: 0.3 });
+      if (kind === 'boy' && OF.id !== 'sweater') for (const y of [0.8, 0.9, 1.0]) mesh(new THREE.SphereGeometry(0.018, 8, 6), T('#dfe6ee'), 0, y, 0.29, { p });
+      if (OF.vest) mesh(new THREE.LatheGeometry([[0, .56], [.3, .56], [.31, .74], [.33, .98], [.29, 1.07], [.1, 1.1]].map(([a, b]) => new THREE.Vector2(a, b)), 32, 0.45, Math.PI * 2 - 0.9), T(OF.vest, { side: THREE.DoubleSide }), 0, 0, 0, { p });
+      if (kind === 'boy') for (const sd of [-1, 1]) for (const k of [0, 1]) mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), T('#ffffff'), sd * (0.24 + k * 0.035), 0.46, 0.1, { p }); // tzitzis
+    }
     if (kind === 'ima') { // blouse over skirt
       mesh(new THREE.LatheGeometry([[0, .9], [.31, .92], [.33, 1.32], [.28, 1.54], [0, 1.58]].map(([a, b]) => new THREE.Vector2(a, b)), 36), T(top), 0, 0, 0, { p });
       mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 32), T('#f6efe2'), 0, 0.98, 0, { p, rx: Math.PI / 2 });
@@ -110,7 +142,7 @@ export class Char {
       rbox(0.16, 0.12, 0.03, '#e05a4f', 0.08, 0.66, 0.38, { p, rx: -0.12 });
     }
     const beltY = kind === 'abba' ? 0.98 : kind === 'ima' ? 1.0 : 0.74;
-    if (kind === 'boy' || kind === 'girl') {
+    if (uni) {
       mesh(new THREE.TorusGeometry(0.282, 0.035, 8, 32), T('#2f5a9e'), 0, beltY, 0, { p, rx: Math.PI / 2 });
       rbox(0.12, 0.1, 0.06, '#24467f', 0, beltY, 0.28, { p });
       for (const y of [0.84, 0.94, 1.03]) mesh(new THREE.SphereGeometry(0.028, 8, 6), T('#f0b941'), 0, y, 0.285, { p });
@@ -144,16 +176,21 @@ export class Char {
     if (kind === 'girl') {
       mesh(new THREE.SphereGeometry(0.47, 32, 20, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.18, Math.PI * 0.2), T(hair), 0, 0.02, 0, { p: head, ry: Math.PI });
       for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.085 - i * 0.006, 12, 8), T(hair), s * 0.42, -0.22 - i * 0.14, -0.06, { p: head }); mesh(new THREE.SphereGeometry(0.05, 8, 6), T('#d8473e'), s * 0.42, -0.73, -0.06, { p: head }); }
-      const cap = new THREE.Group(); cap.position.set(0.04, 0.47, 0.03); cap.rotation.z = -0.18; cap.rotation.x = -0.1; head.add(cap);
+      if (!uni) mesh(new THREE.TorusGeometry(0.495, 0.035, 8, 40, Math.PI), T(OF.band), 0, 0.0, -0.02, { p: head, rx: -0.4 }); // hairband
+      if (uni) { const cap = new THREE.Group(); cap.position.set(0.04, 0.47, 0.03); cap.rotation.z = -0.18; cap.rotation.x = -0.1; head.add(cap);
       rbox(0.66, 0.2, 0.32, '#4a7fc8', 0, 0, 0, { p: cap }); mesh(new THREE.BoxGeometry(0.67, 0.035, 0.33), T('#f0b941'), 0, -0.085, 0, { p: cap });
-      rbox(0.12, 0.14, 0.03, '#ffffff', 0.14, 0, 0.165, { p: cap }); mesh(new THREE.BoxGeometry(0.12, 0.05, 0.035), T('#d8473e'), 0.14, 0.04, 0.17, { p: cap });
+      rbox(0.12, 0.14, 0.03, '#ffffff', 0.14, 0, 0.165, { p: cap }); mesh(new THREE.BoxGeometry(0.12, 0.05, 0.035), T('#d8473e'), 0.14, 0.04, 0.17, { p: cap }); }
     }
     if (kind === 'boy') {
       mesh(new THREE.SphereGeometry(0.47, 32, 20, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.3, Math.PI * 0.12), T(hair), 0, 0, 0, { p: head, ry: Math.PI });
-      const cap = new THREE.Group(); cap.position.set(0, 0.36, 0); cap.rotation.x = -0.08; head.add(cap);
+      if (!uni) mesh(new THREE.SphereGeometry(hr + 0.04, 28, 8, 0, Math.PI * 2, 0, Math.PI * 0.2), T('#1d1d22'), 0, 0.02, -0.03, { p: head, rx: -0.42 }); // kippah
+      if (uni) { const cap = new THREE.Group(); cap.position.set(0, 0.36, 0); cap.rotation.x = -0.08; head.add(cap);
       mesh(new THREE.CylinderGeometry(0.47, 0.42, 0.2, 32), T('#4a7fc8'), 0, 0.05, 0, { p: cap }); mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.07, 32), T('#f0b941'), 0, -0.07, 0, { p: cap });
       mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 24, 1, false, -Math.PI / 2, Math.PI), T('#2b4f8c'), 0, -0.1, 0.22, { p: cap, rx: 0.18 });
-      rbox(0.13, 0.15, 0.03, '#ffffff', 0, 0.04, 0.45, { p: cap }); mesh(new THREE.BoxGeometry(0.13, 0.05, 0.035), T('#d8473e'), 0, 0.09, 0.455, { p: cap });
+      rbox(0.13, 0.15, 0.03, '#ffffff', 0, 0.04, 0.45, { p: cap }); mesh(new THREE.BoxGeometry(0.13, 0.05, 0.035), T('#d8473e'), 0, 0.09, 0.455, { p: cap }); }
+    }
+    if (kind === 'boy' || kind === 'meir') { // peyos: a neat curl in front of each ear
+      for (const sd of [-1, 1]) mesh(peyahGeo, T(hair), sd * hr * 0.9, -0.04, 0.12, { p: head, ry: sd * 0.4 });
     }
     if (kind === 'ima') { // tichel: wrapped head scarf, knot and tails at the back
       const SC = '#a8559b', SD = '#8a3f80';
