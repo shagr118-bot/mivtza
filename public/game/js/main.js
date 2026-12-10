@@ -31,8 +31,8 @@ const MISSIONS = [
   { id: 'tzedakah', title: 'צדקה מהכסף שלי', icon: 'coin', target: 1, stars: 2 },
   { id: 'toys', title: 'לסדר את החדר', icon: 'toy', game: true },
   { id: 'negel', title: 'נעגל וואסער', icon: 'cup', game: true },
-  { id: 'bottle', title: 'בקבוק לשמוליק', icon: 'bottle', target: 1, stars: 3 },
-  { id: 'shoes', title: 'נעליים למאיר', icon: 'shoe', target: 1, stars: 3 },
+  { id: 'bottle', title: 'בקבוק לשמוליק', icon: 'bottle', target: 1, stars: 3, req: true },
+  { id: 'shoes', title: 'נעליים למאיר', icon: 'shoe', target: 1, stars: 3, req: true },
 ];
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffd56b" stroke="#c98914" stroke-width="1.6"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#e0a42a" stroke-width="1.3"/></svg>';
 const CUPSVG = c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="${c}" stroke="#8a5a0e" stroke-width="1"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="${c}" stroke-width="1.8"/><rect x="11" y="12.5" width="2" height="4" fill="${c}"/><rect x="7.5" y="16.5" width="9" height="3.5" rx="1" fill="#6b4630"/></svg>`;
@@ -113,16 +113,19 @@ const abba = new Char('abba'); abba.root.position.set(-4.65, 0, -1.6); abba.head
 const meir = new Char('meir'); meir.root.position.set(-7.4, 0, 2.4); meir.heading = 0.5; scene.add(meir.root); // playing on the rug
 const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.heading = 0; scene.add(baby.root); // in the crib
 const book = rbox(0.34, 0.44, 0.08, '#1f3f78', 0, 0, 0); abba.arms[1].userData.hand.add(book); book.position.set(-0.12, 0, 0.1);
-const npcs = [{ c: ima, name: 'אמא', room: 'kitchen' }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
-W.spots.push({ id: 'ima', x: 5.55, z: -0.95, r: 1.2, label: 'לדבר עם אמא', room: 'kitchen' }, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living' });
-for (const c of [ima, meir]) { const s = c.root.position; W.obstacles.push({ x0: s.x - 0.32, z0: s.z - 0.32, x1: s.x + 0.32, z1: s.z + 0.32 }); }
+const npcs = [{ c: ima, name: 'אמא', room: 'kitchen', present: false }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true, present: false }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
+const NPC = { ima: npcs[0], abba: npcs[2] };
+const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם אמא', room: 'kitchen', npc: 'ima' };
+W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
+W.spots.find(s => s.id === 'fridge').req = 'bottle'; W.spots.find(s => s.id === 'shoes').req = 'shoes'; // only when Ima asked
+for (const c of [meir]) { const s = c.root.position; W.obstacles.push({ x0: s.x - 0.32, z0: s.z - 0.32, x1: s.x + 0.32, z1: s.z + 0.32 }); }
 const K = () => W.deco.kids[P && P.kind === 'girl' ? 'girl' : 'boy']; // the player's own room
 const NIGHTS = ['', 'נר אחד', 'שני נרות', 'שלושה נרות', 'ארבעה נרות', 'חמישה נרות', 'שישה נרות', 'שבעה נרות', 'שמונה נרות'];
 let curRoom = null;
 const fade = document.createElement('div'); fade.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5'; document.body.append(fade);
 function enterRoom(id, quiet) {
   curRoom = id; W.setRoom(id);
-  for (const n of npcs) n.c.root.visible = n.room === id;
+  for (const n of npcs) n.c.root.visible = n.room === id && n.present !== false;
   if (quiet) return;
   fade.style.transition = 'none'; fade.style.opacity = '0.5'; requestAnimationFrame(() => { fade.style.transition = 'opacity .3s'; fade.style.opacity = '0'; });
   const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === id).name)}`; r.classList.add('on'); r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
@@ -159,7 +162,7 @@ let camOverride = null; // test hook: [[x,y,z],[x,y,z]]
 let carry = null, carryMesh = null, nearSpot = null, lastRoom = '', mg = null, bubbles = [];
 const clock = new THREE.Clock();
 
-function resetDay() { if (P.day !== today()) { P.day = today(); P.done = {}; P.prog = {}; P.kissed = {}; P.gave = false; } P.done ||= {}; P.prog ||= {}; P.kissed ||= {}; P.best ||= {}; P.ach ||= {}; P.coins ||= 0; P.total = Object.assign({ given: 0, kisses: 0, tidy: 0, negel: 0, help: 0, alldays: 0 }, P.total || {}); }
+function resetDay() { if (P.day !== today()) { P.day = today(); P.done = {}; P.prog = {}; P.kissed = {}; P.gave = false; } P.done ||= {}; P.prog ||= {}; P.kissed ||= {}; if (P.reqDay !== today()) { P.reqDay = today(); P.req = {}; P.treats = 0; } P.best ||= {}; P.ach ||= {}; P.coins ||= 0; P.total = Object.assign({ given: 0, kisses: 0, tidy: 0, negel: 0, help: 0, alldays: 0 }, P.total || {}); }
 function voiceOn() { return P && (P.voice ?? P.age < 8); }
 function say(c, who, text, ms = 3200) {
   sfx.talk(); const el = document.createElement('div'); el.className = 'bub'; el.innerHTML = (who ? `<span class="who">${esc(who)}</span>` : '') + esc(text); $('#bubs').append(el);
@@ -174,11 +177,12 @@ function giveStars(n, pos) {
 function completeMission(id, stars) {
   if (P.done[id]) return false; P.done[id] = true; giveStars(stars); me.setPose('cheer', 1.2); me.bounce(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 30);
   const m = MISSIONS.find(x => x.id === id); toast(`כל הכבוד! ${m.title} ✓`); sfx.fanfare(); hud(); savePlayer(P);
+  if (P.req && P.req[id]) setTimeout(() => notify('ima', ['תודה רבה! עזרת לי מאוד', `${P.name}, איזה ${G('עוזר', 'עוזרת')} ${G('טוב', 'טובה')}!`, 'תודה! ככה בית שמח'][Math.floor(Math.random() * 3)]), 2200);
   allDoneCheck(); return true;
 }
 function allDoneCheck() {
   if (!P.alldone && MISSIONS.every(x => P.done[x.id])) { P.alldone = today(); }
-  if (P.alldone === today() && !P.done._all) { P.done._all = true; P.total.alldays++; savePlayer(P); setTimeout(() => { say(ima, 'אמא', `וואו ${P.name}! סיימת את כל המשימות של היום!`, 4000); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 60); }, 1500); }
+  if (P.alldone === today() && !P.done._all) { P.done._all = true; P.total.alldays++; savePlayer(P); setTimeout(() => { notify('ima', `וואו ${P.name}! סיימת את כל המשימות של היום!`); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 60); }, 1500); }
   checkAch();
 }
 /* ---------- wallet ---------- */
@@ -239,6 +243,7 @@ function hud() {
   $('#stars').innerHTML = STAR + (P.stars || 0);
   $('#blist').innerHTML = MISSIONS.map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
+    if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>מחכה לבקשה של אמא</em></li>`;
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
@@ -257,6 +262,7 @@ $('#book').onclick = () => $('#book').classList.toggle('min');
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res' || id === 'panel'); }
 function showPlayers() {
+  story.call = null; $('#call').classList.remove('on'); $('#notes').innerHTML = '';
   mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry(); showHouse();
   const kidsLeft = players.length;
   $('#plist').innerHTML = players.map(p => `<div class="pcard" data-id="${esc(p.id)}"><button class="del" data-del="${esc(p.id)}" title="מחיקה">✕</button><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><b>${esc(p.name)}</b><small>בן/בת ${esc(p.age)} · ${esc(rankName(p))}</small><span class="st">★ ${p.stars || 0}</span></div>`).join('') + `<div class="pcard new" id="addP"><span>+</span><b>שחקן חדש</b></div>`;
@@ -293,7 +299,10 @@ function startGame(p) {
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = g !== (P.kind === 'girl' ? 'girl' : 'boy') || !P.done.toys);
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
-  setTimeout(() => say(ima, 'אמא (מהמטבח)', first ? `שלום ${P.name}! ברוך הבא הביתה. יש לנו משימות היום — הן כתובות בפנקס למעלה` : `שלום ${P.name}! טוב שבאת`, 4200), 600);
+  NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
+  story = { nextT: 35 + Math.random() * 15, call: null, leaveT: 0 };
+  setTimeout(() => notify('ima', first ? `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} הביתה. המשימות של היום כתובות בפנקס. במשך היום אבקש ממך עוד דברים — תקשיב${G('', 'י')} כשאני קוראת!` : `שלום ${P.name}! טוב ש${G('באת', 'באת')}`), 600);
+  if (P.allowDay !== today()) { P.allowDay = today(); savePlayer(P); setTimeout(() => { notify('both', `קיבלת דמי כיס מאבא ואמא: ${ALLOWANCE} מטבעות. זה הכסף שלך — ואפשר לתת ממנו גם צדקה!`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 3200); }
   $('#keys').style.opacity = 1; setTimeout(() => $('#keys').style.opacity = 0.0, 14000);
 }
 
@@ -348,7 +357,7 @@ function interact() {
   }
   switch (s.id) {
     case 'pushka': {
-      if (!(P.coins > 0)) { say(me, '', 'אין לי מטבעות בארנק... אבא בסלון נותן דמי כיס', 3400); break; }
+      if (!(P.coins > 0)) { say(me, '', 'אין לי מטבעות בארנק... אפשר להרוויח: סידור החדר, וכל יום דמי כיס מאבא ואמא', 3800); break; }
       const opts = [1, 2, 3, 5, 10].filter(n => n <= P.coins); if (!opts.includes(P.coins) && P.coins <= 20) opts.push(P.coins);
       openPanel('כמה מטבעות לתת לצדקה?', `<div class="wal"><span>יש לי בארנק: ${COIN} ${P.coins}</span></div><div class="opts">${opts.map(n => `<button class="opt" data-n="${n}">${coinRow(n)}<span>${n === P.coins && n > 1 ? `הכול (${n})` : n}</span></button>`).join('')}</div>`,
         b => b.querySelectorAll('[data-n]').forEach(btn => btn.onclick = () => { closePanel(); giveTzedakah(s, +btn.dataset.n); }));
@@ -359,27 +368,22 @@ function interact() {
     case 'baby':
       if (carry === 'bottle') { dropCarry(); me.setPose('give', 1); baby.bounce(); baby.sleepy = true; sfx.baby(); closeUp(baby.root.position.clone().add(new THREE.Vector3(0, 0.55, 0)), { dist: 1.5, h: 0.5, face: 0.3, dur: 2.4 }); sparkle(baby.root.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 24, '#ffb3c7'); say(baby, 'שמוליק', 'מממ... 😊', 2200); P.total.help++; completeMission('bottle', 3); }
       else if (P.done.bottle) say(baby, 'שמוליק', 'זזז... (שמוליק ישן)', 2200);
-      else { sfx.baby(); say(baby, 'שמוליק', 'ווא! ווא! (שמוליק רעב — הבקבוק במקרר במטבח)', 3200); }
+      else if (P.req.bottle) { sfx.baby(); say(baby, 'שמוליק', 'ווא! ווא! (שמוליק רעב — הבקבוק במקרר במטבח)', 3200); }
+      else { baby.bounce(); say(baby, 'שמוליק', 'גוּ גוּ! (שמוליק משחק בעריסה)', 2400); }
       break;
     case 'meir':
       if (carry === 'shoes') { dropCarry(); me.setPose('give', 1); meir.setPose('cheer', 1.4); sfx.pop(); closeUp(meir.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), { dist: 1.9, h: 0.5, face: meir.heading + 0.5, dur: 2.2 }); say(meir, 'מאיר', 'תודה! עכשיו אני יכול ללכת לגינה!', 3000); P.total.help++; completeMission('shoes', 3); }
       else if (P.done.shoes) { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'תשחק איתי בקוביות?', 2500); }
-      else { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'אני רוצה לצאת לגינה, אבל אין לי נעליים... הן על המדף בכניסה', 3400); }
+      else if (P.req.shoes) { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'אני רוצה לצאת לגינה, אבל אין לי נעליים... הן על המדף בכניסה', 3400); }
+      else { meir.setPose('wave', 1.5); say(meir, 'מאיר', 'בוא נבנה מגדל מקוביות!', 2500); }
       break;
     case 'abba': {
       abba.setPose('wave', 1.4);
-      if (P.allowDay !== today()) { // daily pocket money
-        P.allowDay = today(); closeUp(abba.root.position.clone().add(new THREE.Vector3(0, 0.9, 0)), { dist: 2.0, h: 0.35, face: 0.35, dur: 2.8 });
-        say(abba, 'אבא', `${P.name}, הנה דמי הכיס שלך להיום — ${ALLOWANCE} מטבעות. זה הכסף שלך, ואפשר לתת ממנו גם צדקה!`, 4600);
-        const from = abba.root.position.clone().add(new THREE.Vector3(0, 0.8, 0.3));
-        for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { const c = coinMesh(); scene.add(c); fly(c, from, me.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.45, () => { scene.remove(c); sfx.coin(); addCoins(1, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); }); }, 600 + i * 240);
-        break;
-      }
-      const n = W.deco.chanukahNight; const lines = ['אני לומד עכשיו. תזכור — כשנכנסים לחדר מנשקים את המזוזה!', `${P.name}, אני גאה בך!`, 'מי שעוזר בבית — שמח בבית!', 'את דמי הכיס של היום כבר קיבלת. מחר עוד!'];
+      const n = W.deco.chanukahNight; const lines = ['אני לומד עכשיו. תזכור — כשנכנסים לחדר מנשקים את המזוזה!', `${P.name}, אני גאה בך!`, 'מי שעוזר בבית — שמח בבית!', 'כשאמא קוראת — באים מהר. זה כיבוד הורים!'];
       if (n) lines.push(`חנוכה שמח! ראית את החנוכייה ליד הדלת? הערב מדליקים ${NIGHTS[n]}`, `חנוכה שמח! הערב מדליקים ${NIGHTS[n]}`);
       say(abba, 'אבא', lines[Math.floor(Math.random() * lines.length)], 3600); break;
     }
-    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id]); const hint = { mezuzah: 'יש מזוזה על כל משקוף בבית (חוץ מחדר הרחצה) — תנשק שלוש מזוזות', tzedakah: (P.coins || 0) > 0 ? 'יש לך מטבעות בארנק — אפשר לתת מהם צדקה. יש קופה בכל מקום בבית!' : 'כדי לתת צדקה צריך כסף — אבא בסלון נותן דמי כיס', toys: 'החדר שלך מבולגן... צעצועים לארגז, ספרים למדף, בגדים לארון!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה שלך', bottle: 'שמוליק רעב! הבקבוק כאן, במקרר', shoes: 'מאיר בסלון מחפש את הנעליים שלו — הן על המדף בכניסה' }; say(ima, 'אמא', next ? hint[next.id] : 'סיימת הכול היום! איזה חייל/חיילת!', 3800); break; }
+    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id] && (!m.req || P.req[m.id])); const hint = { mezuzah: 'יש מזוזה על כל משקוף בבית (חוץ מחדר הרחצה) — תנשק שלוש מזוזות', tzedakah: 'יש לך מטבעות בארנק — אפשר לתת מהם צדקה. יש קופה כמעט בכל חדר!', toys: 'החדר שלך מבולגן... צעצועים לארגז, ספרים למדף, בגדים לארון!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה שלך', bottle: 'שמוליק רעב! הבקבוק כאן, במקרר', shoes: 'מאיר בסלון מחפש את הנעליים שלו — הן על המדף בכניסה' }; say(ima, 'אמא', next ? hint[next.id] : 'סיימת הכול היום! איזה חייל/חיילת!', 3800); break; }
     case 'toys': startToys(); break;
     case 'negel': startNegel(); break;
     case 'window': {
@@ -530,7 +534,7 @@ function endMini(quit) {
   const first = !P.done[g.kind] && stars > 0;
   results(stars ? 'כל הכבוד!' : 'כמעט!', stars, text + (stars ? '' : ` צריך לפחות ${g.goals[0]}`), () => {
     if (first) { P.done[g.kind] = true; giveStars(stars); me.setPose('cheer', 1.2); sfx.fanfare(); hud(); savePlayer(P);
-      if (g.kind === 'toys') setTimeout(() => { say(ima, 'אמא', `תודה על החדר המסודר! הנה ${stars} ${stars === 1 ? 'מטבע' : 'מטבעות'} בשבילך`, 3400); addCoins(stars, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); sfx.coin(); }, 900);
+      if (g.kind === 'toys') setTimeout(() => { notify('ima', `תודה על החדר המסודר! הנה ${stars} ${stars === 1 ? 'מטבע' : 'מטבעות'} בשבילך`); addCoins(stars, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); sfx.coin(); }, 900);
       allDoneCheck(); }
     else if (stars) toast('כבר קיבלת כוכבים על זה היום — אבל זה היה כיף!');
     checkAch(); savePlayer(P);
@@ -544,6 +548,75 @@ function results(title, stars, text, after) {
   $('#resOk').onclick = () => { show(null); mode = 'play'; after && after(); };
 }
 
+/* ---------- messages from Ima and Abba, and Ima calling ---------- */
+const G = (m, f) => P && P.kind === 'girl' ? f : m;
+const FACE = {
+  ima: '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="#f3e4f1"/><circle cx="30" cy="34" r="16" fill="#fde3d3"/><path d="M13 32c0-14 8-20 17-20s17 6 17 20c-3-6-9-9-17-9s-14 3-17 9z" fill="#a8559b"/><circle cx="24" cy="35" r="2" fill="#5a3a28"/><circle cx="36" cy="35" r="2" fill="#5a3a28"/><path d="M25 42q5 4 10 0" stroke="#b5443e" stroke-width="2" fill="none"/><circle cx="20" cy="40" r="3" fill="#f7b3a3"/><circle cx="40" cy="40" r="3" fill="#f7b3a3"/></svg>',
+  abba: '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="#e7ebf2"/><circle cx="30" cy="31" r="15" fill="#fde3d3"/><path d="M17 36c2 14 24 14 26 0-4 4-8 5-13 5s-9-1-13-5z" fill="#5a3a28"/><rect x="10" y="17" width="40" height="3" rx="1.5" fill="#1d1d22"/><path d="M17 18c0-8 5-11 13-11s13 3 13 11z" fill="#1d1d22"/><circle cx="24" cy="30" r="2" fill="#3a2a20"/><circle cx="36" cy="30" r="2" fill="#3a2a20"/></svg>',
+};
+FACE.both = `<svg viewBox="0 0 60 60"><g transform="translate(-2 4) scale(.62)">${FACE.abba.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g><g transform="translate(23 4) scale(.62)">${FACE.ima.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></svg>`;
+const WHO = { ima: 'הודעה מאמא', abba: 'הודעה מאבא', both: 'מאבא ואמא' };
+function notify(who, text, ms = 6500) {
+  const el = document.createElement('div'); el.className = 'note ' + who; el.innerHTML = `${FACE[who]}<div><b>${WHO[who]}</b>${esc(text)}</div>`;
+  $('#notes').append(el); sfx.talk(); speak(text, voiceOn());
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
+}
+// Ima's requests during the day; she sometimes calls you to come to her
+let story = { nextT: 40, call: null, leaveT: 0 };
+const IMA_AT = { kitchen: [5.55, -1.75, Math.PI], living: [-10.0, 3.0, 0.6], parents: [5.3, -10.9, 0.3], entrance: [-0.9, 6.6, 0], boys: [-8.0, -8.6, 0.3], girls: [-2.4, -8.4, 0.3], hall: [2.0, -4.0, 0], dining: [-1.9, 3.5, 0.3] };
+const REQS = {
+  bottle: { rooms: ['parents', 'kitchen'], say: () => `שמוליק רעב! ${G('תביא', 'תביאי')} לו בבקשה בקבוק חלב מהמקרר במטבח. הוא בעריסה בחדר ההורים` },
+  shoes: { rooms: ['living', 'entrance'], say: () => `מאיר רוצה לצאת לגינה. ${G('תביא', 'תביאי')} לו בבקשה את הנעליים שלו מהמדף בכניסה — הוא בסלון` },
+  toys: { rooms: ['own'], say: () => `החדר שלך מבולגן... ${G('תסדר', 'תסדרי')} אותו בבקשה: צעצועים לארגז, ספרים למדף, בגדים לארון` },
+};
+function imaGoTo(room) {
+  const [x, z, h] = IMA_AT[room]; ima.root.position.set(x, 0, z); ima.heading = h; ima.root.rotation.y = h;
+  NPC.ima.room = room; NPC.ima.present = true; imaSpot.room = room; imaSpot.x = x + Math.sin(h) * 0.9; imaSpot.z = z + Math.cos(h) * 0.9;
+  ima.root.visible = curRoom === room;
+}
+function nextRequest() { return ['bottle', 'shoes', 'toys'].find(id => !P.req[id] && !P.done[id]); }
+function storyTick(dt) {
+  if (mode !== 'play' || cine || !me) return;
+  const c = story.call;
+  if (c) {
+    c.t += dt; const pct = Math.max(0, 1 - c.t / c.limit); $('#callTm').style.width = pct * 100 + '%';
+    const near = curRoom === c.room && ima.root.position.distanceTo(me.root.position) < 3.6;
+    if (near) arrived(c);
+    else if (c.t > c.limit + 35) { // never came: Ima says it by message
+      story.call = null; $('#call').classList.remove('on'); NPC.ima.present = false; ima.root.visible = false;
+      if (c.req) { P.req[c.req] = true; hud(); savePlayer(P); notify('ima', `קראתי לך ולא באת... ${REQS[c.req].say()}`); }
+      story.nextT = 70 + Math.random() * 40;
+    }
+    return;
+  }
+  if (NPC.ima.present && story.leaveT > 0) { story.leaveT -= dt; if (story.leaveT <= 0 && curRoom !== NPC.ima.room) { NPC.ima.present = false; ima.root.visible = false; } else if (story.leaveT <= 0) story.leaveT = 3; }
+  story.nextT -= dt; if (story.nextT > 0) return;
+  const req = nextRequest();
+  if (!req && (P.treats || 0) >= 2) { story.nextT = 9999; return; }
+  if (req && Math.random() < 0.35) { P.req[req] = true; hud(); savePlayer(P); notify('ima', REQS[req].say()); story.nextT = 80 + Math.random() * 50; return; }
+  // Ima calls you to come to her
+  let room = req ? REQS[req].rooms[Math.floor(Math.random() * REQS[req].rooms.length)] : 'kitchen';
+  if (room === 'own') room = K().room;
+  if (room === curRoom) room = req === 'toys' ? 'hall' : room === 'kitchen' ? 'dining' : 'kitchen'; // she calls you from another room
+  imaGoTo(room); story.leaveT = 0;
+  const name = W.rooms.find(r => r.id === room).name, limit = P.age < 8 ? 40 : 28;
+  story.call = { room, req, t: 0, limit };
+  $('#call').innerHTML = `${FACE.ima}<div>אמא קוראת לך!<div style="font-size:17px;font-weight:600">${esc(P.name)}, ${G('בוא', 'בואי')} בבקשה ל${esc(name.replace(/^ה/, ''))}</div></div><div class="tm"><i id="callTm"></i></div>`;
+  $('#call').classList.add('on'); sfx.boop(); setTimeout(() => sfx.boop(), 250);
+  speak(`${P.name}! ${G('בוא', 'בואי')} בבקשה ל${name.replace(/^ה/, '')}`, sound.on);
+}
+function arrived(c) {
+  story.call = null; $('#call').classList.remove('on'); story.leaveT = 14;
+  const fast = c.t <= c.limit; ima.heading = Math.atan2(me.root.position.x - ima.root.position.x, me.root.position.z - ima.root.position.z); ima.setPose('wave', 1.2);
+  closeUp(ima.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)), { dist: 2.3, h: 0.2, face: ima.heading, dur: 2.6 });
+  P.total.came = (P.total.came || 0) + 1;
+  if (fast) { giveStars(1, ima.root.position.clone().add(new THREE.Vector3(0, 2.6, 0))); toast(`${G('באת', 'באת')} מהר כשאמא קראה — כיבוד אם! ★`, 2600); }
+  const hello = fast ? `תודה ש${G('באת', 'באת')} כל כך מהר!` : `יופי ש${G('באת', 'באת')}. בפעם הבאה — כשאמא קוראת באים מהר!`;
+  if (c.req) { P.req[c.req] = true; hud(); say(ima, 'אמא', `${hello} ${REQS[c.req].say()}`, 5200); story.nextT = 80 + Math.random() * 50; }
+  else { P.treats = (P.treats || 0) + 1; say(ima, 'אמא', `${hello} אפיתי עוגיות — הנה אחת בשבילך!`, 4200); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 20); sfx.pop(); story.nextT = 110 + Math.random() * 60; }
+  savePlayer(P); checkAch();
+}
+
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
@@ -554,7 +627,8 @@ function drawMap(dt) {
   mx.clearRect(0, 0, Wd, Hd); mx.lineWidth = 3; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.direction = 'rtl';
   for (const r of W.rooms) { const cur = r.id === curRoom; mx.fillStyle = cur ? '#ffe7ab' : '#eef3fc'; mx.strokeStyle = cur ? '#f0b941' : '#9fb3d8'; mx.fillRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.strokeRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.fillStyle = cur ? '#13213f' : '#5b6b8b'; mx.font = `bold ${r.id === 'hall' ? 20 : 24}px Rubik, Arial`; mx.fillText(MAPN[r.id], X((r.x0 + r.x1) / 2), Z((r.z0 + r.z1) / 2) + (r.id === 'hall' ? 0 : 14)); }
   const dot = (c, x, z, rad, label) => { mx.fillStyle = c; mx.beginPath(); mx.arc(X(x), Z(z), rad, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.stroke(); if (label) { mx.fillStyle = '#fff'; mx.font = 'bold 15px Rubik, Arial'; mx.fillText(label, X(x), Z(z) + 1); } };
-  dot('#a8559b', ima.root.position.x, ima.root.position.z, 11, 'א'); dot('#22252d', abba.root.position.x, abba.root.position.z, 11, 'א'); dot('#4a7fc8', meir.root.position.x, meir.root.position.z, 10, 'מ'); dot('#f0b941', baby.root.position.x, baby.root.position.z, 10, 'ש');
+  if (NPC.ima.present) { if (story.call) { mx.strokeStyle = '#e05a4f'; mx.lineWidth = 4; mx.beginPath(); mx.arc(X(ima.root.position.x), Z(ima.root.position.z), 14 + (performance.now() / 60) % 16, 0, 7); mx.stroke(); } dot('#a8559b', ima.root.position.x, ima.root.position.z, 11, 'א'); }
+  if (NPC.abba.present) dot('#22252d', abba.root.position.x, abba.root.position.z, 11, 'א'); dot('#4a7fc8', meir.root.position.x, meir.root.position.z, 10, 'מ'); dot('#f0b941', baby.root.position.x, baby.root.position.z, 10, 'ש');
   const p = me.root.position, a = me.root.rotation.y; mx.save(); mx.translate(X(p.x), Z(p.z)); mx.rotate(-a); mx.fillStyle = '#e05a4f'; mx.beginPath(); mx.moveTo(0, 16); mx.lineTo(11, -9); mx.lineTo(0, -4); mx.lineTo(-11, -9); mx.closePath(); mx.fill(); mx.strokeStyle = '#fff'; mx.stroke(); mx.restore();
 }
 
@@ -570,7 +644,7 @@ function update(dt) {
     if (len) {
       ix /= len; iz /= len; const cs = Math.cos(yaw), sn = Math.sin(yaw);
       const dx = ix * cs + iz * sn, dz = -ix * sn + iz * cs, sp = mode === 'toys' ? 3.8 : 3.3;
-      const p = me.root.position; p.x += dx * sp * dt; p.z += dz * sp * dt; collide(W.obstacles, p, 0.3);
+      const p = me.root.position; p.x += dx * sp * dt; p.z += dz * sp * dt; collide(W.obstacles, p, 0.3); if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
       me.heading = Math.atan2(dx, dz); me.speed = Math.min(3, me.speed + dt * 12);
       me._step = (me._step || 0) + dt; if (me._step > 0.32) { me._step = 0; sfx.step(); }
     } else me.speed = Math.max(0, me.speed - dt * 14);
@@ -599,12 +673,13 @@ function update(dt) {
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
-    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
+  storyTick(dt);
   drawMap(dt);
   // flying objects
   for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); f.obj.position.lerpVectors(f.from, f.to, k); f.obj.position.y += Math.sin(k * Math.PI) * 1.0; f.obj.rotation.x += dt * 8; if (k >= 1) { flying.splice(i, 1); f.done && f.done(); } }
@@ -623,4 +698,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await Promise.all([loadPlayers(), loadMivtza()]);
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

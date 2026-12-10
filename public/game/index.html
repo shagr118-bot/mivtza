@@ -99,6 +99,19 @@ button{font:inherit;cursor:pointer}
 .ach i{display:block}.ach i svg{width:40px;height:40px}.ach div:not(.got) i svg{filter:grayscale(1);opacity:.45}
 .ach .bar{height:7px;background:#e3eaf6;border-radius:9px;margin:5px 0 2px;overflow:hidden}.ach .bar b{display:block;height:100%;background:var(--gold)}
 .plus svg{width:30px;height:30px;vertical-align:middle}
+#book li.wait{color:#aab4c8;font-weight:400}#book li.wait em{color:#b9a0c9}
+#notes{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;width:min(520px,60vw)}
+.note{display:flex;gap:12px;align-items:center;background:#fff;border-radius:20px;padding:8px 16px 8px 10px;border:3px solid #a8559b;box-shadow:0 8px 20px rgba(0,0,0,.25);font-size:19px;font-weight:700;animation:noteIn .4s cubic-bezier(.3,1.5,.6,1);transition:opacity .4s,transform .4s;width:100%}
+.note.out{opacity:0;transform:translateY(-20px)}
+.note svg{width:58px;height:58px;flex:none}
+.note b{display:block;font-size:14px;color:#a8559b}
+.note.abba{border-color:#22252d}.note.abba b{color:#22252d}.note.both{border-color:var(--gold)}.note.both b{color:#8a5a0e}
+#call.on~#notes{top:162px}
+@keyframes noteIn{from{opacity:0;transform:translateY(-30px) scale(.9)}}
+#call{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:#a8559b;color:#fff;border-radius:22px;padding:10px 20px 14px 12px;font-size:23px;font-weight:800;box-shadow:0 8px 0 #7a3a70,0 12px 24px rgba(0,0,0,.3);animation:ring 1s ease-in-out infinite}
+#call.on{display:flex}#call svg{width:56px;height:56px;flex:none;background:#fff;border-radius:50%}
+#call .tm{position:absolute;bottom:5px;right:20px;left:20px;height:5px;border-radius:9px;background:#ffffff55;overflow:hidden}#call .tm i{display:block;height:100%;background:#ffd56b}
+@keyframes ring{0%,100%{transform:translateX(-50%) rotate(0)}10%{transform:translateX(-50%) rotate(-2deg)}20%{transform:translateX(-50%) rotate(2deg)}30%{transform:translateX(-50%) rotate(0)}}
 #tools{position:absolute;bottom:14px;left:14px;display:flex;gap:8px}
 #tools button{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.92);box-shadow:0 4px 0 #2f5a9e55;display:grid;place-items:center}
 #tools button svg{width:26px;height:26px}
@@ -108,7 +121,7 @@ button{font:inherit;cursor:pointer}
 .bub .who{display:block;font-size:13px;color:#8a5a0e}
 .plus{position:absolute;transform:translate(-50%,-50%);font-size:34px;font-weight:800;color:var(--gold2);text-shadow:0 3px 0 #a8770f,0 0 10px #fff;animation:up 1.2s ease-out forwards;direction:ltr;white-space:nowrap}
 @keyframes up{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-200%) scale(1)}}
-#toast{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1c00;border-radius:18px;padding:10px 22px;font-size:22px;font-weight:800;opacity:0;transition:opacity .3s;box-shadow:0 6px 0 #c98914}
+#toast{position:absolute;bottom:130px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1c00;border-radius:18px;padding:10px 22px;font-size:22px;font-weight:800;opacity:0;transition:opacity .3s;box-shadow:0 6px 0 #c98914}
 #toast.on{opacity:1}
 /* mini-game */
 #mg{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:none;gap:14px}
@@ -176,6 +189,8 @@ button{font:inherit;cursor:pointer}
   <div id="book" class="chip"><h4><span>המשימות של היום</span><small>M — לפתוח/לסגור</small></h4><ul id="blist"></ul></div>
   <div id="room"></div>
   <div id="toast"></div>
+  <div id="call"></div>
+  <div id="notes"></div>
   <div id="mg"><div id="mgTime"></div><div id="mgScore"></div></div>
   <div id="hands"><div class="dots" id="hdots"></div><button id="hR" data-h="R"></button><button id="hL" data-h="L"></button></div>
   <div id="prompt"><kbd>רווח</kbd><span id="promptT"></span></div>
