@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat } from './chars.js';
+import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat, COATS } from './chars.js';
 import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
@@ -139,11 +139,17 @@ const NIGHTS = ['', 'נר אחד', 'שני נרות', 'שלושה נרות', 'א
 let curRoom = null;
 const fade = document.createElement('div'); fade.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5'; document.body.append(fade);
 function enterRoom(id, quiet) {
-  curRoom = id; W.setRoom(id);
-  for (const n of npcs) n.c.root.visible = n.room === id && n.present !== false;
+  const prev = curRoom; curRoom = id; W.setRoom(id); npcVis();
+  if (P && me) { dressCoat(); if (id === 'street' && prev === 'entrance' && mode === 'play') goingOut(); if (id === 'entrance' && prev === 'street' && P.coatOn) setTimeout(() => { if (curRoom === 'entrance') say(me, '', 'לתלות את המעיל על המתלה 🧥', 2200); }, 300); }
   if (quiet) return;
-  fade.style.transition = 'none'; fade.style.opacity = '0.15'; requestAnimationFrame(() => { fade.style.transition = 'opacity .3s'; fade.style.opacity = '0'; });
   const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === id).name)}`; r.classList.add('on'); r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
+}
+function npcVis() { for (const n of npcs) n.c.root.visible = !!curRoom && W.roomShown(n.room) && n.present !== false; }
+function goingOut() {
+  if (P.coatOn) { if (!P.done.coat) { P.done.coat = true; savePlayer(P); setTimeout(() => { toast(`${G('התלבשת', 'התלבשת')} חם לשלג! ⭐`, 2400); giveStars(1, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); }, 400); } return; }
+  me.setPose('cheer', 0.6); for (let k = 0; k < 4; k++) setTimeout(() => { if (me) me.root.position.x += (k % 2 ? 0.04 : -0.04); }, k * 90);
+  sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 18, '#cfe8ff'); sfx.boop();
+  say(me, '', `ברררר! 🥶 קר בחוץ… שכחתי את המעיל! הוא על המתלה ליד הדלת`, 3200);
 }
 function showHouse() { $('#room').classList.remove('on'); curRoom = null; W.setRoom(null); for (const n of npcs) n.c.root.visible = false; } // the menu screens cover the scene
 
@@ -171,7 +177,7 @@ const goldMat = mat({ color: '#ffd24a', emissive: '#c88a10', emissiveIntensity: 
 /* ---------- state ---------- */
 let P = null; // current player data
 let me = null; // player Char
-const keys = {}; let yaw = 0.35, pitch = 0.68, dist = 9.2, camTarget = new THREE.Vector3();
+const keys = {}; let yaw = 0.16, pitch = 0.95, dist = 10, zoom = 1, camTarget = new THREE.Vector3();
 let mode = 'menu'; // menu | play | toys | negel | dialog
 let gm = 7 * 60; // game minutes of the current game day
 let seq = null; // a short scripted scene (dinner, bedtime)
@@ -279,6 +285,7 @@ function tools() {
 $('#guide').onclick = e => { if (e.target.id === 'goBtn') { e.stopPropagation(); autoNav = !autoNav; if (autoNav) sfx.pop(); } };
 $('#prompt').onclick = e => { e.stopPropagation(); if (mode === 'play' && !cine) interact(); };
 $('#tDecor').onclick = () => { if (mode === 'play' && !cine) openDecor(); };
+$('#tClothes').onclick = () => { if (mode !== 'play' || cine) return; if (W.R[curRoom] && W.R[curRoom].bld === 'house') interact(W.spots.find(s => s.kind === 'wardrobe' && s.gender === (P.kind === 'girl' ? 'girl' : 'boy'))); else toast('את הבגדים מחליפים בבית, בארון 🏠', 2400); };
 $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.on ? '1' : '0'); tools(); };
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
@@ -328,17 +335,19 @@ function startGame(p) {
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
   NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
-  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; lightNow();
+  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {}; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
-  setTimeout(() => notify('ima', first ? `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} הביתה. המשימות של היום כתובות בפנקס. במשך היום אבקש ממך עוד דברים — תקשיב${G('', 'י')} כשאני קוראת!` : `שלום ${P.name}! טוב ש${G('באת', 'באת')}`), 600);
-  if (P.allowDay !== P.gday) { P.allowDay = P.gday; savePlayer(P); setTimeout(() => { notify('both', `קיבלת דמי כיס מאבא ואמא: ${ALLOWANCE} מטבעות. זה הכסף שלך — ואפשר לתת ממנו גם צדקה!`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 3200); }
+  const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
+  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${first ? 'מה שצריך לעשות היום כתוב בפנקס.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות — הכסף שלך.` : ''}`, 6500); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
 }
 
 function makeMe() {
   const old = me, c = new Char(P.kind === 'girl' ? 'girl' : 'boy', { outfit: P.outfit });
   if (old) { c.root.position.copy(old.root.position); c.root.rotation.y = old.root.rotation.y; c.heading = old.heading; scene.remove(old.root); }
-  c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(c.root); me = c;
+  c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(c.root); me = c; dressCoat();
 }
+const coatColor = () => { const L = COATS[P.kind === 'girl' ? 'girl' : 'boy']; return (L.find(x => x[0] === P.coatC) || L[0])[0]; };
+function dressCoat() { if (me && P) me.setCoat(!!P.coatOn && !['cheder', 'gschool'].includes(curRoom), coatColor()); }
 // the HUD picture is a small render of the player's own character, in the clothes they chose
 let pr = null;
 function portrait() {
@@ -365,9 +374,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return; drag.moved = true; yaw -= (e.clientX - drag.x) * 0.006; pitch = Math.max(0.45, Math.min(1.35, pitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointermove', e => { if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return; drag.moved = true; holdWalk(e.clientX, e.clientY); }); // the camera never turns: dragging just walks there
 canvas.addEventListener('pointerup', e => { if (drag && !drag.moved && performance.now() - drag.t < 600) clickWalk(e.clientX, e.clientY); drag = null; });
-canvas.addEventListener('wheel', e => { dist = Math.max(4.5, Math.min(14, dist + Math.sign(e.deltaY) * 0.8)); e.preventDefault(); }, { passive: false });
+canvas.addEventListener('wheel', e => { zoom = Math.max(0.75, Math.min(1.3, zoom + Math.sign(e.deltaY) * 0.08)); e.preventDefault(); }, { passive: false });
+function holdWalk(cx, cy) { if (!me || mode !== 'play' || cine) return; const v = new THREE.Vector2(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(v, camera); const pt = new THREE.Vector3(); if (!ray.ray.intersectPlane(floorPlane, pt)) return; moveTo = { x: pt.x, z: pt.z, direct: true }; autoNav = false; stuckT = 0; }
 $$('#hands button').forEach(b => b.onclick = () => negelPress(b.dataset.h));
 
 /* ---------- interactions ---------- */
@@ -376,14 +386,14 @@ function takeItem(kind) {
   dropCarry(); carry = kind; carryMesh = kind === 'bottle' ? makeBottle() : makeShoes();
   carryMesh.position.set(0, kind === 'bottle' ? 0.95 : 0.85, 0.42); me.body.add(carryMesh); me.carry = true; sfx.pop(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1, 0.4)), 10);
 }
-function interact() {
-  const s = nearSpot; if (!s || cine) return;
+function interact(over) {
+  const s = over || nearSpot; if (!s || cine) return;
   const pos = new THREE.Vector3(s.x, 1.5, s.z);
   const wp = s.mesh ? s.mesh.getWorldPosition(new THREE.Vector3()) : s.at ? s.at : s.look ? new THREE.Vector3(s.look.x, s.look.y, s.look.z) : pos;
-  face(wp);
-  if (s.kind === 'go') { goTo(s.to); return; }
-  if (s.kind === 'bus') { if (s.wait) boardBus(s); else { const nb = nextBus(s.room); toast(`קו 5 — כל רבע שעה. האוטובוס הבא ב־${hhmm(nb)}, עוד ${Math.max(1, Math.ceil(nb - gm))} דקות`, 3000); } return; }
+  if (!over) face(wp);
+  if (s.kind === 'bus') { if (s.wait) boardBus(s); else { const nb = nextBus(s.stop); toast(`קו 5 — כל רבע שעה. האוטובוס הבא ב־${hhmm(nb)}, עוד ${Math.max(1, Math.ceil(nb - gm))} דקות`, 3000); } return; }
   if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
+  if (s.kind === 'coat') { P.coatOn = !P.coatOn; savePlayer(P); closeUp(me.root.position.clone().add(new THREE.Vector3(0, 1.0, 0)), { dist: 2.4, h: 0.5, ang: 0.3, dur: 1.4 }); sfx.whoosh(); setTimeout(() => { dressCoat(); me.bounce(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 20); sfx.pop(); portrait(); }, 350); return; }
   if (s.kind === 'quiz') { startQuiz(); return; }
   if (s.kind === 'dinner') { startDinner(); return; }
   if (s.kind === 'sleep') { startSleep(); return; }
@@ -439,8 +449,9 @@ function interact() {
     }
     case 'wardrobe': {
       const g = P.kind === 'girl' ? 'girl' : 'boy', cur = outfitOf(g, P.outfit).id;
-      openPanel('ארון הבגדים — מה ללבוש?', `<div class="opts">${OUTFITS[g].map(o => `<button class="opt${o.id === cur ? ' sel' : ''}" data-o="${o.id}">${figSvg(o, g === 'girl')}<span>${o.name}</span></button>`).join('')}</div>`,
-        b => b.querySelectorAll('[data-o]').forEach(btn => btn.onclick = () => { closePanel(); changeOutfit(btn.dataset.o); }));
+      const cc = coatColor();
+      openPanel('ארון הבגדים — מה ללבוש?', `<div class="opts">${OUTFITS[g].map(o => `<button class="opt${o.id === cur ? ' sel' : ''}" data-o="${o.id}">${figSvg(o, g === 'girl')}<span>${o.name}</span></button>`).join('')}</div><h4 style="margin:14px 0 6px">🧥 המעיל לחורף</h4><div class="opts">${COATS[g].map(([c, n]) => `<button class="opt${c === cc ? ' sel' : ''}" data-c="${c}"><span style="display:block;width:56px;height:56px;border-radius:14px;margin:4px auto;background:${c}"></span><span>${n}</span></button>`).join('')}</div>`,
+        b => { b.querySelectorAll('[data-o]').forEach(btn => btn.onclick = () => { closePanel(); changeOutfit(btn.dataset.o); }); b.querySelectorAll('[data-c]').forEach(btn => btn.onclick = () => { P.coatC = btn.dataset.c; savePlayer(P); closePanel(); if (!P.coatOn) { P.coatOn = true; savePlayer(P); } changeOutfit(P.outfit); }); });
       break;
     }
     case 'cabinet': {
@@ -621,36 +632,14 @@ function imaGoTo(room) {
   NPC.ima.room = room; NPC.ima.present = true; imaSpot.room = room; imaSpot.x = x + Math.sin(h) * 0.9; imaSpot.z = z + Math.cos(h) * 0.9;
   ima.root.visible = curRoom === room;
 }
-function nextRequest() { const ph = phaseIdx(), away = ['schoolst', 'cheder', 'gschool', 'library'].includes(curRoom); const allowed = ph === 0 ? ['bottle'] : ph === 2 && !away ? ['shop', 'shoes'] : []; return allowed.find(id => !P.req[id] && !P.done[id]); }
-function storyTick(dt) {
-  if (mode !== 'play' || cine || !me) return;
-  const c = story.call;
-  if (c) {
-    c.t += dt; const pct = Math.max(0, 1 - c.t / c.limit); $('#callTm').style.width = pct * 100 + '%';
-    const near = curRoom === c.room && ima.root.position.distanceTo(me.root.position) < 3.6;
-    if (near) arrived(c);
-    else if (c.t > c.limit + 35) { // never came: Ima says it by message
-      story.call = null; $('#call').classList.remove('on'); NPC.ima.present = false; ima.root.visible = false;
-      if (c.req) { P.req[c.req] = true; hud(); savePlayer(P); notify('ima', `קראתי לך ולא באת... ${REQS[c.req].say()}`); }
-      story.nextT = 70 + Math.random() * 40;
-    }
-    return;
-  }
-  if (NPC.ima.present && story.leaveT > 0) { story.leaveT -= dt; if (story.leaveT <= 0 && curRoom !== NPC.ima.room) { NPC.ima.present = false; ima.root.visible = false; } else if (story.leaveT <= 0) story.leaveT = 3; }
-  story.nextT -= dt; if (story.nextT > 0) return;
-  const req = nextRequest();
-  if (!req && (phaseIdx() !== 3 || (P.treats || 0) >= 2)) { story.nextT = 20; return; }
-  if (req && Math.random() < 0.35) { P.req[req] = true; hud(); savePlayer(P); notify('ima', REQS[req].say()); story.nextT = 80 + Math.random() * 50; return; }
-  // Ima calls you to come to her
-  let room = req ? REQS[req].rooms[Math.floor(Math.random() * REQS[req].rooms.length)] : 'kitchen';
-  if (room === 'own') room = K().room;
-  if (room === curRoom) room = req === 'toys' ? 'hall' : room === 'kitchen' ? 'dining' : 'kitchen'; // she calls you from another room
-  imaGoTo(room); story.leaveT = 0;
-  const name = W.rooms.find(r => r.id === room).name, limit = P.age < 8 ? 40 : 28;
-  story.call = { room, req, t: 0, limit };
-  $('#call').innerHTML = `${FACE.ima}<div>אמא קוראת לך!<div style="font-size:17px;font-weight:600">${esc(P.name)}, ${G('בוא', 'בואי')} בבקשה ל${esc(name.replace(/^ה/, ''))}</div></div><div class="tm"><i id="callTm"></i></div>`;
-  $('#call').classList.add('on'); sfx.boop(); setTimeout(() => sfx.boop(), 250);
-  speak(`${P.name}! ${G('בוא', 'בואי')} בבקשה ל${name.replace(/^ה/, '')}`, sound.on);
+function nextRequest() { const ph = phaseIdx(), away = ['street', 'cheder', 'gschool', 'library', 'grocery'].includes(curRoom); const allowed = ph === 0 ? ['bottle'] : ph === 2 && !away ? ['shop', 'shoes'] : []; return allowed.find(id => !P.req[id] && !P.done[id]); }
+function storyTick(dt) { // Ima is at home in the kitchen; she asks things only through the day's plan, never by calling
+  if (!P || !me) return;
+  const ph = phaseIdx(); let ch = false;
+  if (ph === 0 && !P.req.bottle) { P.req.bottle = true; ch = true; }
+  if (ph >= 2 && (!P.req.shop || !P.req.shoes)) { P.req.shop = P.req.shoes = true; ch = true; }
+  if (ch) { hud(); savePlayer(P); }
+  if (!NPC.ima.present && !seq && ph !== 1 && curRoom !== 'kitchen') { imaGoTo('kitchen'); }
 }
 function arrived(c) {
   story.call = null; $('#call').classList.remove('on'); story.leaveT = 14;
@@ -731,61 +720,53 @@ function levelUp(L) {
   openPanel(`עלית לרמה ${L}!`, `<div class="lvlup"><div class="lvnum">⭐ ${L} ⭐</div><div style="font-size:22px;font-weight:800;margin:6px 0">${esc(P.name)} — ${esc(lvTitle(P))}</div><div class="wal"><span>מתנה: ${COIN} ${bonus} מטבעות</span></div>${opened.length ? `<div style="margin-top:10px;font-weight:700">עכשיו אפשר לקנות לחדר:</div><div class="unl">${opened.slice(0, 6).map(i => `<div class="it">${cardArt(i)}<span>${esc(i.name)}</span></div>`).join('')}</div>` : ''}</div>`);
 }
 
-/* ---------- the clock and the bus (line 5: home ⇄ Talmud Torah / girls' school) ---------- */
-const GM_RATE = 1 / 4, BUS_ARR = 1, BUS_WAIT = 3, BUS_LEAVE = 1.2;
-const BUS_OFF = { street: 0, schoolst: 7 }; // arrives every 15 minutes: at home on :00 :15 :30 :45, at school on :07 :22 ...
+/* ---------- the bus: line 5 drives along the real road — from our street to the schools, and back ---------- */
 const hhmm = m => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const nextBus = (area, from = gm) => { const o = BUS_OFF[area]; return Math.ceil((from - o) / 15) * 15 + o; };
-let ride = null, busOver = {}, busGoal = null, busWarned = {};
-function busPhase(area) { // where the scheduled bus is: phase in game minutes relative to its arrival
-  const o = BUS_OFF[area], slot = Math.round((gm - o) / 15) * 15 + o; return { slot, ph: gm - slot };
-}
-function busX(area) {
-  const b = W.deco.buses[area], ov = busOver[area];
-  if (ov) { const t = ov.t; if (ov.kind === 'arrive') { if (t < 3) { const u = 1 - t / 3; return { x: b.stopX - 30 * u * u, door: 0 }; } if (t < 5.5) return { x: b.stopX, door: Math.min(1, (t - 3) * 2) }; const v = (t - 5.5) / 4; if (v < 1) return { x: b.stopX + 45 * v * v, door: 0 }; }
-    if (ov.kind === 'leave') { if (t < 0.6) return { x: b.stopX, door: 1 - t / 0.6 }; const v = (t - 0.6) / 4; if (v < 1) return { x: b.stopX + 45 * v * v, door: 0 }; }
-    const { ph } = busPhase(area); if (ph >= -BUS_ARR && ph < BUS_WAIT + BUS_LEAVE) return null; delete busOver[area]; return null; }
-  const { ph } = busPhase(area);
-  if (ph >= -BUS_ARR && ph < 0) { const u = -ph / BUS_ARR; return { x: b.stopX - 30 * u * u, door: 0 }; }
-  if (ph >= 0 && ph < BUS_WAIT) return { x: b.stopX, door: Math.min(1, ph * 3, (BUS_WAIT - ph) * 3), wait: ph < BUS_WAIT - 0.25 };
-  if (ph >= BUS_WAIT && ph < BUS_WAIT + BUS_LEAVE) { const v = (ph - BUS_WAIT) / BUS_LEAVE; return { x: b.stopX + 45 * v * v, door: 0 }; }
-  return null;
-}
+const LINES = { toSchool: { off: 0, from: 'home', to: 'school', name: 'לבתי הספר' }, toHome: { off: 7, from: 'school', to: 'home', name: 'הביתה' } };
+const nextSlot = (L, from = gm) => { const o = LINES[L].off; return Math.ceil((from - o) / 15) * 15 + o; };
+const lineFrom = stop => stop === 'home' ? 'toSchool' : 'toHome';
+let ride = null, busOver = {}, busGoal = null, busWarned = {}, trips = [], spawned = {};
+const BUS_V = 9;
+function routeInfo(b) { if (b.len) return b; b.cum = [0]; for (let i = 1; i < b.route.length; i++) b.cum.push(b.cum[i - 1] + Math.hypot(b.route[i][0] - b.route[i - 1][0], b.route[i][1] - b.route[i - 1][1])); b.len = b.cum[b.cum.length - 1]; return b; }
+function routeAt(b, d) { let i = 1; while (i < b.route.length - 1 && b.cum[i] < d) i++; const [x0, z0] = b.route[i - 1], [x1, z1] = b.route[i], seg = b.cum[i] - b.cum[i - 1], k = seg ? Math.min(1, Math.max(0, (d - b.cum[i - 1]) / seg)) : 0; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, ry: Math.atan2(-(z1 - z0), x1 - x0) }; }
 function busTick(dt) {
   dayClock(dt);
-  for (const area of ['street', 'schoolst']) {
-    const b = W.deco.buses[area]; if (busOver[area]) busOver[area].t += dt;
-    const st = busX(area); b.g.visible = !!st && curRoom === area; if (st) { b.g.position.x = st.x; b.door.position.x = 2.0 - st.door * 1.3; b.g.position.y = st.door === 0 && st.x !== b.stopX ? Math.sin(performance.now() / 70) * 0.02 : 0; }
-    const sp = W.spots.find(q => q.kind === 'bus' && q.room === area); sp.wait = !!(st && st.wait && !busOver[area]);
-    const nb = nextBus(area); sp.label = sp.wait ? `לעלות לאוטובוס — קו 5 ${area === 'street' ? 'לבית הספר' : 'הביתה'}` : `תחנה — האוטובוס הבא ב־${hhmm(nb)}`;
-    // missed it?
-    const { slot, ph } = busPhase(area);
-    if (curRoom === area && !ride && ph >= BUS_WAIT && ph < BUS_WAIT + 0.3 && busWarned[area] !== slot) { busWarned[area] = slot; sfx.boop(); setTimeout(() => sfx.boop(), 200); const d = Math.hypot(me.root.position.x - 53.5, me.root.position.z - (6.9 + b.zo)); if (d < 14) { toast(`אוי! פספסת את האוטובוס 🚌💨 הבא ב־${hhmm(nextBus(area, gm + 1))}`, 3400); speak('אוי, פספסת את האוטובוס!', voiceOn()); } }
+  if (!P || !W.deco.buses.toSchool) return;
+  const live = mode === 'play' || mode === 'ride';
+  for (const L of Object.keys(LINES)) { // a new bus sets out a little before its time
+    const slot = nextSlot(L, gm - 0.5); if (gm >= slot - 1.2 && spawned[L] !== slot && !trips.some(t => t.L === L)) { spawned[L] = slot; const b = routeInfo(W.deco.buses[L]); trips.push({ L, b, slot, d: 0, v: BUS_V, dwell: 0, stop: 1, left: {} }); }
   }
-  const out = curRoom === 'street' || curRoom === 'schoolst', ck = $('#clock'); ck.classList.toggle('on', out && mode !== 'menu');
-  if (out) { const area = curRoom, nb = nextBus(area), mins = Math.max(0, Math.ceil(nb - gm)); ck.innerHTML = `🕗 ${hhmm(gm)} <small>🚌 קו 5 ${area === 'street' ? 'לבית הספר' : 'הביתה'}: ${W.spots.find(q => q.kind === 'bus' && q.room === area).wait ? 'בתחנה עכשיו!' : `ב־${hhmm(nb)} (עוד ${mins} דק׳)`}</small>`; }
+  for (let i = trips.length - 1; i >= 0; i--) {
+    const t = trips[i], b = t.b; if (!live) continue;
+    const stops = Object.entries(b.stops).map(([id, k]) => ({ id, d: b.cum[k] })).sort((p, q) => p.d - q.d), next = stops.find(s => s.d > t.d + 0.01 || (Math.abs(s.d - t.d) < 0.02 && t.dwell > 0));
+    if (t.dwell > 0) { t.dwell -= dt; t.door = Math.min(1, (t.door || 0) + dt * 2); if (t.dwell <= 0) { t.door = 0; t.left[t.at] = true; t.v = 0.5; const st = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); if (!ride && st && t.at === LINES[t.L].from && Math.hypot(me.root.position.x - st.x, me.root.position.z - st.z) < 16 && busWarned[t.L] !== t.slot) { busWarned[t.L] = t.slot; sfx.boop(); setTimeout(() => sfx.boop(), 200); toast(`אוי! האוטובוס יצא 🚌💨 הבא ב־${hhmm(nextSlot(t.L, gm + 1))}`, 3400); } t.at = null; } }
+    else {
+      let v = Math.min(BUS_V, t.v + dt * 4); if (next) { const rest = next.d - t.d; v = Math.min(v, Math.max(1.2, rest * 1.1)); if (rest < 0.08 && !t.left[next.id]) { t.d = next.d; t.at = next.id; t.dwell = next.id === LINES[t.L].from ? 7 : 3.5; v = 0; arriveStop(t); } }
+      t.v = v; t.d += v * dt; if (t.d >= b.len) { trips.splice(i, 1); b.g.visible = false; continue; }
+    }
+    const p = routeAt(b, t.d); b.g.visible = true; b.g.position.set(p.x, t.dwell > 0 || t.v < 1 ? 0 : Math.sin(performance.now() / 70) * 0.02, p.z); let dr = p.ry - b.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); b.g.rotation.y += dr * Math.min(1, dt * 5); b.door.position.x = 2.0 - (t.door || 0) * 1.3;
+  }
+  for (const s of W.spots) if (s.kind === 'bus') { const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); s.wait = !!t && !ride; s.label = s.wait ? `לעלות לאוטובוס — קו 5 ${LINES[L].name}` : `תחנה — קו 5 ${LINES[L].name} ב־${hhmm(nextSlot(L))}`; }
+  const out = curRoom === 'street', ck = $('#clock'); ck.classList.toggle('on', out && mode !== 'menu' && !!me);
+  if (out && me) { const p = me.root.position, st = W.spots.filter(q => q.kind === 'bus').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], L = lineFrom(st.stop), nb = nextSlot(L), mins = Math.max(0, Math.ceil(nb - gm)); ck.innerHTML = `🕗 ${hhmm(gm)} <small>🚌 קו 5 ${LINES[L].name}: ${st.wait ? 'בתחנה עכשיו!' : `ב־${hhmm(nb)} (עוד ${mins} דק׳)`}</small>`; }
   if (mode === 'ride' && ride) rideTick(dt);
 }
+function arriveStop(t) { sfx.boop(); if (ride && ride.trip === t && t.at === LINES[t.L].to) { const s = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); ride.trip.dwell = Math.max(ride.trip.dwell, 2.2); setTimeout(() => alight(s), 700); } }
+function alight(s) {
+  if (!ride) return; me.root.position.set(s.x + 1.2, 0, s.z - 0.2); me.heading = Math.PI; me.root.rotation.y = Math.PI; me.root.visible = true; me.bounce(); mode = 'play'; sfx.pop(); camTarget.copy(me.root.position);
+  say(me, '', s.stop === 'school' ? (P.kind === 'girl' ? 'הגעתי! בית הספר שלי — הבניין הוורוד' : 'הגעתי! התלמוד תורה — הבניין הכחול') : 'הגעתי הביתה!', 2800); ride = null;
+}
 function boardBus(s) {
-  const area = s.room, to = area === 'street' ? 'schoolst' : 'street', { slot } = busPhase(area);
-  mode = 'ride'; dropCarry(); me.root.visible = false; $('#prompt').classList.remove('on'); sfx.pop();
-  busOver[area] = { kind: 'leave', t: 0 }; ride = { from: area, to, t: 0, stage: 0 };
-  const onTime = area === 'street' && busGoal === slot && !P.done.ontime;
+  const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); if (!t) return;
+  mode = 'ride'; dropCarry(); me.root.visible = false; $('#prompt').classList.remove('on'); sfx.pop(); moveTo = null; autoNav = false;
+  ride = { trip: t, from: s.stop }; t.dwell = Math.min(t.dwell, 1.2);
+  const onTime = L === 'toSchool' && busGoal === t.slot && !P.done.ontime;
   toast(onTime ? 'עלית בזמן לאוטובוס! 🚌' : 'נוסעים! 🚌', 2200);
-  if (onTime) { P.done.ontime = true; setTimeout(() => giveStars(2, W.deco.buses[area].g.position.clone().add(new THREE.Vector3(0, 4, W.deco.buses[area].zo))), 500); }
-  setTimeout(() => { sfx.boop(); setTimeout(() => sfx.boop(), 180); }, 300);
+  if (onTime) { P.done.ontime = true; setTimeout(() => giveStars(2, t.b.g.position.clone().add(new THREE.Vector3(0, 4, 0))), 500); }
 }
-function rideTick(dt) {
-  ride.t += dt;
-  if (ride.stage === 0 && ride.t > 4.2) { ride.stage = 1; fade.style.transition = 'opacity .35s'; fade.style.opacity = '1'; }
-  if (ride.stage === 1 && ride.t > 4.7) { ride.stage = 2; const b = W.deco.buses[ride.to]; enterRoom(ride.to, true); me.root.position.set(b.stopX + 2, 0, 6.6 + b.zo); busOver[ride.to] = { kind: 'arrive', t: 0 }; const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === ride.to).name)}`; r.classList.add('on'); fade.style.transition = 'opacity .5s'; fade.style.opacity = '0'; }
-  if (ride.stage === 2 && ride.t > 4.7 + 3.6) { ride.stage = 3; const b = W.deco.buses[ride.to]; me.root.position.set(b.stopX + 2, 0, 7.0 + b.zo); me.heading = 0; me.root.rotation.y = 0; me.root.visible = true; me.bounce(); mode = 'play'; sfx.pop(); camTarget.copy(me.root.position);
-    say(me, '', ride.to === 'schoolst' ? (P.kind === 'girl' ? 'הגעתי! בית הספר שלי — הבניין הסגול' : 'הגעתי! התלמוד תורה — הבניין הכחול') : 'הגעתי הביתה!', 2800); ride = null; }
-}
-function rideCam() { // follow the bus from the side
-  const area = ride.stage < 2 ? ride.from : ride.to, b = W.deco.buses[area], p = b.g.position.clone(); p.z += b.zo; p.y = 1.5;
-  camera.position.lerp(new THREE.Vector3(p.x - 3, 5.5, p.z + 13), 0.08); camera.lookAt(p);
-}
+function rideTick(dt) { const b = ride.trip.b; me.root.position.set(b.g.position.x, 0, b.g.position.z); }
+function rideCam() { }
+const nextBus = (stop, from = gm) => nextSlot(stop === 'school' ? 'toHome' : 'toSchool', from);
 
 /* ---------- the day in order: morning at home → school → afternoon → free time ---------- */
 const PHASES = [
@@ -801,8 +782,8 @@ let lastPhase = null;
 const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => !P.done[id])) return i; return P.done._eve || gm >= EVENING ? 4 : 3; };
 function onPhase(ph) {
   if (!P || mode === 'menu') return; sfx.fanfare();
-  if (ph === 1) { busGoal = nextBus('street', gm + 3); notify('ima', `בוקר מצוין! עכשיו — לבית הספר. האוטובוס (קו 5) יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אל ${G('תאחר', 'תאחרי')}!`, 8000); }
-  if (ph === 2) { notify('ima', `כל הכבוד על השיעור! ${G('חזור', 'חזרי')} הביתה באוטובוס — יש לי כמה בקשות לאחר הצהריים`, 7000); story.nextT = 15; }
+  if (ph === 1) { busGoal = nextBus('home', gm + 3); notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אפשר גם ללכת ברגל 🚶`, 7000); }
+  if (ph === 2) { notify('ima', `כל הכבוד על השיעור! 🌟 כש${G('תחזור', 'תחזרי')} — קניות קטנות בסופר, והנעליים של מאיר. בלי לחץ 😊`, 7000); }
   if (ph === 4) { P.done._eve = true; savePlayer(P); NPC.abba.present = true; enterRoom(curRoom, true); notify('ima', `${P.name}, ערב טוב! ארוחת הערב מוכנה — ${G('בוא', 'בואי')} לפינת האוכל. כולם כבר מחכים 🍽️`, 8000); }
   if (ph === 3) notify('both', `איזה יום! סיימת את כל המשימות. עכשיו זמן חופשי — ספרייה, איש שלג, משחק זיכרון או לקשט את החדר`, 8000);
 }
@@ -826,7 +807,7 @@ function lightTarget() {
   const t = ((gm % 1440) + 1440) % 1440; let i = 0; while (i < LKEYS.length - 2 && LKEYS[i + 1][0] <= t) i++;
   const [t0, a] = LKEYS[i], [t1, b] = LKEYS[i + 1], k = t1 > t0 ? (t - t0) / (t1 - t0) : 0, A = LIGHT[a], B = LIGHT[b];
   const o = { sun: new THREE.Color(A[0]).lerp(new THREE.Color(B[0]), k), si: A[1] + (B[1] - A[1]) * k, sky: new THREE.Color(A[2]).lerp(new THREE.Color(B[2]), k), gnd: new THREE.Color(A[3]).lerp(new THREE.Color(B[3]), k), hi: A[4] + (B[4] - A[4]) * k };
-  const r = curRoom && W.rooms.find(q => q.id === curRoom), indoor = r && !r.outdoor && !['street', 'schoolst'].includes(curRoom);
+  const r = curRoom && W.R[curRoom], indoor = r && !r.outdoor;
   if (indoor) { const L = LIGHT.lamp, dark = Math.max(0, Math.min(1, (1.6 - o.si) / 1.3)); o.sun.lerp(new THREE.Color(L[0]), dark); o.si += (L[1] - o.si) * dark; o.sky.lerp(new THREE.Color(L[2]), dark); o.gnd.lerp(new THREE.Color(L[3]), dark); o.hi += (L[4] - o.hi) * dark; } // lamps are on inside in the evening
   o.bg = t < 6 * 60 + 30 || t >= 19 * 60 + 45 ? 'night' : t >= 17 * 60 + 50 || t < 7 * 60 + 5 ? 'dusk' : 'day'; return o;
 }
@@ -884,7 +865,7 @@ function night() {
 }
 function newDay() {
   P.gday = (P.gday || 1) + 1; P.done = {}; P.prog = {}; P.kissed = {}; P.req = {}; P.treats = 0; P.gave = false;
-  gm = 7 * 60; lastPhase = 0; lastMin = -1; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null;
+  gm = 7 * 60; lastPhase = 0; lastMin = -1; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {};
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
   seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
   NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
@@ -905,7 +886,7 @@ function nextTask() {
     if (id === 'mezuzah') { const list = W.spots.filter(x => x.kind === 'mezuzah' && !P.kissed[x.id]); s = list.find(x => [].concat(x.room).includes(curRoom)) || list[0]; }
     if (id === 'bottle') s = carry === 'bottle' ? spotOf(x => x.id === 'baby') : spotOf(x => x.id === 'fridge');
     if (id === 'shoes') s = carry === 'shoes' ? spotOf(x => x.id === 'meir') : spotOf(x => x.id === 'shoes');
-    if (id === 'school') s = ['cheder', 'gschool'].includes(curRoom) ? spotOf(x => x.id === 'quiz' && x.room === curRoom) : spotOf(x => x.kind === 'go' && x.room === 'schoolst' && x.to && (x.to.room === 'cheder' || x.to.room === 'gschool'));
+    if (id === 'school') { const cls = W.deco.school[P.kind === 'girl' ? 'girl' : 'boy'].room; s = spotOf(x => x.id === 'quiz' && x.room === cls); }
     if (id === 'shop') s = spotOf(x => x.id === 'shoplist');
     if (id === 'dinner') s = spotOf(x => x.id === 'dinner');
     if (id === 'sleep') s = spotOf(x => x.id === 'sleep');
@@ -914,20 +895,14 @@ function nextTask() {
   }
   return null;
 }
-let navEdges = null;
-function buildNav() {
-  navEdges = []; const g = P.kind === 'girl' ? 'girl' : 'boy';
-  const R0 = id => W.rooms.find(r => r.id === id);
-  for (const o of DOORS) if (o.rooms.length === 2) { const c = o.line === 'z' ? [(o.a + o.b) / 2, o.c] : [o.c, (o.a + o.b) / 2];
-    for (const [a, b] of [[o.rooms[0], o.rooms[1]], [o.rooms[1], o.rooms[0]]]) { const rb = R0(b), into = o.line === 'z' ? Math.sign((rb.z0 + rb.z1) / 2 - o.c) : Math.sign((rb.x0 + rb.x1) / 2 - o.c); navEdges.push({ a, b, x: c[0], z: c[1], px: o.line === 'z' ? c[0] : c[0] + into * 0.9, pz: o.line === 'z' ? c[1] + into * 0.9 : c[1], door: o }); } }
-  for (const s of W.spots) { if (s.gender && s.gender !== g) continue; if (s.kind === 'go') navEdges.push({ a: s.room, b: s.to.room, x: s.x, z: s.z, spot: s }); if (s.kind === 'bus') navEdges.push({ a: s.room, b: s.room === 'street' ? 'schoolst' : 'street', x: s.x, z: s.z, spot: s, bus: true }); }
+// one walking map for the whole world: rooms, doors, the street — the character finds the way around everything
+let NAV = null;
+function navGrid() {
+  if (NAV) return NAV; const c = 0.25, x0 = -27, z0 = -23, nx = Math.ceil(132 / c), nz = Math.ceil(90 / c), bl = new Uint8Array(nx * nz), rad = 0.3;
+  for (const b of W.obstacles) { const i0 = Math.max(0, Math.floor((b.x0 - rad - x0) / c)), i1 = Math.min(nx - 1, Math.floor((b.x1 + rad - x0) / c)), j0 = Math.max(0, Math.floor((b.z0 - rad - z0) / c)), j1 = Math.min(nz - 1, Math.floor((b.z1 + rad - z0) / c)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * c, z = z0 + (j + 0.5) * c; if (x > b.x0 - rad && x < b.x1 + rad && z > b.z0 - rad && z < b.z1 + rad) bl[j * nx + i] = 1; } }
+  return (NAV = { x0, z0, c, nx, nz, bl });
 }
-function routeNext(from, to) { // first step of the shortest way between two places
-  if (!navEdges) buildNav(); if (from === to) return null;
-  const prev = { [from]: null }, q = [from];
-  while (q.length) { const r = q.shift(); if (r === to) break; for (const e of navEdges) if (e.a === r && !(e.b in prev)) { prev[e.b] = e; q.push(e.b); } }
-  if (!(to in prev)) return null; let e = prev[to]; while (e && e.a !== from) e = prev[e.a]; return e;
-}
+function routeNext() { return null; }
 const guide = new THREE.Group(); scene.add(guide); guide.visible = false;
 { const gm2 = new THREE.MeshBasicMaterial({ color: '#ffc341' }); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 16), gm2); cone.rotation.x = Math.PI; cone.position.y = 2.3; guide.add(cone); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 32), gm2); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; guide.add(ring); guide.userData = { cone, ring }; }
 let guideAt = null, autoNav = false;
@@ -936,7 +911,7 @@ function guideTick(dt) {
   if (!t || mode !== 'play' || !me) { guide.visible = false; gEl.classList.remove('on'); autoNav = false; return; }
   let x = t.s.x, z = t.s.z, where = '';
   let wx = x, wz = z;
-  if (t.room !== curRoom) { const e = routeNext(curRoom, t.room); if (e) { x = e.x; z = e.z; wx = e.px ?? e.x; wz = e.pz ?? e.z; where = e.bus ? 'לתחנת האוטובוס' : `אל ${W.rooms.find(r => r.id === e.b).name}`; } }
+  if (t.room !== curRoom) where = `אל ${W.rooms.find(r => r.id === t.room).name}`;
   guideAt = { x, z, final: t.room === curRoom, spot: t.s };
   const near = Math.hypot(me.root.position.x - x, me.root.position.z - z) < 1.0;
   guide.visible = !near || !guideAt.final; guide.position.set(x, 0, z); const k = performance.now() / 1000; guide.userData.cone.position.y = 2.3 + Math.sin(k * 4) * 0.15; guide.userData.ring.scale.setScalar(1 + Math.sin(k * 4) * 0.08);
@@ -957,38 +932,33 @@ function clickWalk(cx, cy) {
 }
 const clickRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.32, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); clickRing.rotation.x = -Math.PI / 2; clickRing.visible = false; scene.add(clickRing);
 function clickFx(p) { clickRing.position.set(p.x, 0.04, p.z); clickRing.visible = true; clickRing.scale.setScalar(0.5); clickRing.userData.t = 0; }
-// a walking grid for each room, so the character goes around furniture
-const grids = {};
-function roomGrid(id) {
-  if (grids[id]) return grids[id]; const r = W.rooms.find(q => q.id === id), c = 0.25, m = 1.4, x0 = r.x0 - m, z0 = r.z0 - m, nx = Math.ceil((r.x1 - r.x0 + 2 * m) / c), nz = Math.ceil((r.z1 - r.z0 + 2 * m) / c), bl = new Uint8Array(nx * nz), rad = 0.3;
-  const obs = W.obstacles.filter(b => b.x1 > x0 - 1 && b.x0 < x0 + nx * c + 1 && b.z1 > z0 - 1 && b.z0 < z0 + nz * c + 1);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * c, z = z0 + (j + 0.5) * c; for (const b of obs) if (x > b.x0 - rad && x < b.x1 + rad && z > b.z0 - rad && z < b.z1 + rad) { bl[j * nx + i] = 1; break; } }
-  return (grids[id] = { x0, z0, c, nx, nz, bl });
-}
 function findPath(from, to) {
-  const G = roomGrid(curRoom), { x0, z0, c, nx, nz, bl } = G, cell = (x, z) => [Math.floor((x - x0) / c), Math.floor((z - z0) / c)];
+  const G = navGrid(), { x0, z0, c, nx, nz, bl } = G, cell = (x, z) => [Math.floor((x - x0) / c), Math.floor((z - z0) / c)];
   let [si, sj] = cell(from.x, from.z), [ti, tj] = cell(to.x, to.z); if (si < 0 || sj < 0 || si >= nx || sj >= nz || ti < 0 || tj < 0 || ti >= nx || tj >= nz) return null;
   const free = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !bl[j * nx + i];
-  if (!free(ti, tj)) { let best = null, bd = 1e9; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) if (free(ti + di, tj + dj) && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [ti + di, tj + dj]; } if (!best) return null; [ti, tj] = best; }
-  const N = nx * nz, g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), open = [], start = sj * nx + si, goal = tj * nx + ti, h = k => Math.hypot(k % nx - ti, Math.floor(k / nx) - tj);
-  g[start] = 0; open.push([h(start), start]); let it = 0;
-  while (open.length && it++ < 20000) {
-    let bi = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k; const [, cur] = open.splice(bi, 1)[0];
-    if (cur === goal) break; const ci = cur % nx, cj = Math.floor(cur / nx);
-    for (const [di, dj, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]]) { const ni = ci + di, nj = cj + dj; if (!free(ni, nj) && !(ni === si && nj === sj)) continue; if (di && dj && (!free(ci + di, cj) || !free(ci, cj + dj))) continue; const nk = nj * nx + ni, ng = g[cur] + w; if (ng < g[nk]) { g[nk] = ng; came[nk] = cur; open.push([ng + h(nk), nk]); } }
+  const near = (i0, j0) => { if (free(i0, j0)) return [i0, j0]; for (let r = 1; r <= 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if ((Math.abs(di) === r || Math.abs(dj) === r) && free(i0 + di, j0 + dj)) return [i0 + di, j0 + dj]; return null; };
+  const T0 = near(ti, tj), S0 = near(si, sj); if (!T0 || !S0) return null; [ti, tj] = T0; [si, sj] = S0;
+  const N = nx * nz, g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N), start = sj * nx + si, goal = tj * nx + ti, h = k => 1.25 * Math.hypot(k % nx - ti, Math.floor(k / nx) - tj);
+  const heap = [], push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  g[start] = 0; push(h(start), start); let it = 0;
+  while (heap.length && it++ < 260000) {
+    const [f, cur] = pop(); if (cur === goal) break; if (f - h(cur) > g[cur] + 1e-3) continue; if (closed[cur]) continue; closed[cur] = 1; const ci = cur % nx, cj = Math.floor(cur / nx);
+    for (const [di, dj, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]]) { const ni = ci + di, nj = cj + dj; if (!free(ni, nj)) continue; if (di && dj && (!free(ci + di, cj) || !free(ci, cj + dj))) continue; const nk = nj * nx + ni, ng = g[cur] + w; if (ng < g[nk]) { g[nk] = ng; came[nk] = cur; push(ng + h(nk), nk); } }
   }
   if (came[goal] < 0 && goal !== start) return null;
   const pts = []; for (let k = goal; k !== start && k >= 0; k = came[k]) pts.push({ x: x0 + (k % nx + 0.5) * c, z: z0 + (Math.floor(k / nx) + 0.5) * c }); pts.reverse();
-  const out = []; for (let k = 0; k < pts.length; k++) if (k === pts.length - 1 || k % 3 === 2) out.push(pts[k]); // fewer points
-  if (out.length) out[out.length - 1] = { x: to.x, z: to.z }; return out;
+  // straighten: keep a point only where the way bends
+  const out = []; let last = { x: from.x, z: from.z };
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (c * 0.5)); for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n, [i, j] = cell(x, z); if (!free(i, j)) return false; } return true; };
+  for (let k = 0; k < pts.length; k++) { const nxt = pts[k + 1]; if (!nxt || !clear(last, nxt)) { out.push(pts[k]); last = pts[k]; } }
+  const end = { x: to.x, z: to.z }, [ei, ej] = cell(to.x, to.z); if (free(ei, ej)) out.push(end); else if (!out.length) out.push(pts[pts.length - 1] || end);
+  return out;
 }
-function walkGoal() { // where to head now: along a path around furniture, through doors to other rooms
-  if (!moveTo) return null; let T = moveTo; const tr = roomAt(W.rooms, moveTo.x, moveTo.z);
-  if (tr && tr.id !== curRoom && !moveTo.auto) { const e = routeNext(curRoom, tr.id); if (e && e.door) T = { x: e.px, z: e.pz }; }
-  const key = `${curRoom}:${T.x.toFixed(2)},${T.z.toFixed(2)}`;
+function walkGoal() { // where to head now: along a path around furniture and walls, through doors, out to the street
+  if (!moveTo) return null; if (moveTo.direct) return { x: moveTo.x, z: moveTo.z, last: true }; const T = moveTo, key = `${T.x.toFixed(2)},${T.z.toFixed(2)}`;
   if (moveTo.pathKey !== key) { moveTo.pathKey = key; moveTo.path = findPath(me.root.position, T) || [{ x: T.x, z: T.z }]; }
-  const p = me.root.position; while (moveTo.path.length > 1 && Math.hypot(moveTo.path[0].x - p.x, moveTo.path[0].z - p.z) < 0.3) moveTo.path.shift();
-  const g = moveTo.path[0]; g.last = moveTo.path.length === 1 && T === moveTo; return g;
+  const p = me.root.position; while (moveTo.path.length > 1 && Math.hypot(moveTo.path[0].x - p.x, moveTo.path[0].z - p.z) < 0.35) moveTo.path.shift();
+  const g = moveTo.path[0]; g.last = moveTo.path.length === 1; return g;
 }
 // help through doorways: line up with the doorway when walking into it
 function doorAssist(p, dx, dz, dt) {
@@ -1248,8 +1218,12 @@ function startSortBooks() {
   });
 }
 // cars driving along the far lane; they wait if someone is on the road
-function carsTick(dt) {
-  for (const c of W.deco.cars || []) { if (c.room !== curRoom) continue; for (const m of c.list) { const p = me.root.position, ahead = m.position.x - p.x; const block = p.z - c.zo > 1.4 && p.z - c.zo < 4.2 && ahead > 1.5 && ahead < 5; if (!block) m.position.x -= dt * 6; if (m.position.x < 27) m.position.x = 99; m.position.y = block ? 0 : Math.sin(performance.now() / 90 + m.position.x) * 0.015; } }
+function carsTick(dt) { // cars on the main road stop for children crossing
+  const p = me.root.position;
+  for (const c of W.deco.cars) { const m = c.m, ahead = (p.x - m.position.x) * c.dir, block = Math.abs(p.z - c.z) < 1.6 && ahead > 1.2 && ahead < 6 && curRoom === 'street';
+    const busBlock = trips.some(t => Math.abs(t.b.g.position.z - c.z) < 1.5 && (t.b.g.position.x - m.position.x) * c.dir > 0 && (t.b.g.position.x - m.position.x) * c.dir < 8);
+    c.v = Math.max(0, Math.min(6, (c.v ?? 6) + (block || busBlock ? -dt * 14 : dt * 4))); m.position.x += c.dir * c.v * dt;
+    if (c.dir > 0 && m.position.x > 108) m.position.x = 16; if (c.dir < 0 && m.position.x < 16) m.position.x = 108; m.visible = m.position.x > 18; m.position.y = c.v > 0.5 ? Math.sin(performance.now() / 90 + m.position.x) * 0.012 : 0; }
 }
 
 /* ---------- the little map ---------- */
@@ -1284,7 +1258,7 @@ function update(dt) {
     if (len) {
       const sp = mode === 'toys' ? 3.8 : 3.3;
       const p = me.root.position, ox = p.x, oz = p.z; p.x += dx * sp * dt; p.z += dz * sp * dt; doorAssist(p, dx, dz, dt); collide(W.obstacles, p, 0.26);
-      if (moveTo) { const moved = Math.hypot(p.x - ox, p.z - oz); stuckT = moved < sp * dt * 0.25 ? stuckT + dt : 0; if (stuckT > 0.7) { moveTo = null; autoNav = false; stuckT = 0; } } if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
+      if (moveTo) { const moved = Math.hypot(p.x - ox, p.z - oz); stuckT = moved < sp * dt * 0.25 ? stuckT + dt : 0; if (stuckT > 0.7) { if (!moveTo.retried) { moveTo.retried = true; moveTo.pathKey = null; stuckT = 0; } else { moveTo = null; autoNav = false; stuckT = 0; } } } if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
       me.heading = Math.atan2(dx, dz); me.speed = Math.min(3, me.speed + dt * 12);
       me._step = (me._step || 0) + dt; if (me._step > 0.32) { me._step = 0; sfx.step(); }
     } else me.speed = Math.max(0, me.speed - dt * 14);
@@ -1296,11 +1270,11 @@ function update(dt) {
   abba.carry = true; // holding his book
   // camera
   if (me) {
-    const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : me.root.position.clone().add(new THREE.Vector3(0, 0.9, 0));
-    if (mode !== 'negel' && curRoom) { const r = W.rooms.find(q => q.id === curRoom); if (r.x1 - r.x0 < 10) tgt.x += ((r.x0 + r.x1) / 2 - tgt.x) * 0.45; if (r.z1 - r.z0 < 10) tgt.z += ((r.z0 + r.z1) / 2 - tgt.z) * 0.45; } // keep the room framed
-    const out = curRoom === 'street' || curRoom === 'schoolst'; if (out) { tgt.z -= 2.5; tgt.y += 1.2; } // outside: look up at the buildings
-    camTarget.lerp(tgt, Math.min(1, dt * 6)); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 3);
-    const dd = mode === 'negel' ? 4.0 : dist + outK * 3, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.3, yy = mode === 'negel' ? Math.PI / 2 : yaw * (1 - outK * 0.6);
+    const busP = mode === 'ride' && ride ? ride.trip.b.g.position : null;
+    const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : (busP ? busP.clone() : me.root.position.clone()).add(new THREE.Vector3(0, 0.9, 0));
+    const out = curRoom === 'street'; if (out) tgt.z -= 1.0;
+    camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
+    const dd = mode === 'negel' ? 4.0 : (dist + outK * 5.5) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.27, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'ride' && ride) rideCam();
     else if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
@@ -1313,20 +1287,19 @@ function update(dt) {
   if (seq && seq.cam) { const k = 1 - Math.pow(0.05, dt); seq.cp = (seq.cp || camera.position.clone()).lerp(seq.cam[0], k); seq.cl = (seq.cl || camTarget.clone()).lerp(seq.cam[1], k); camera.position.copy(seq.cp); camera.lookAt(seq.cl); }
   if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
   lightTick(dt);
-  W.update(dt, camera.position);
+  W.update(dt, camera.position, me ? me.root.position : null); if (curRoom) npcVis();
   // nearest interactive spot
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
     for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 4 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
-    goCool -= dt; if (best && best.kind === 'go' && bd < 0.6 && goCool <= 0) { goCool = 1.6; interact(); }
     nearSpot = best; const pr = $('#prompt');
-    if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
+    if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
   guideTick(dt); if (clickRing.visible) { clickRing.userData.t += dt; clickRing.scale.setScalar(0.5 + clickRing.userData.t * 2); clickRing.material.opacity = Math.max(0, 0.8 - clickRing.userData.t * 1.6); if (clickRing.userData.t > 0.5) clickRing.visible = false; }
-  if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : curRoom === 'grocery' ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : ['street', 'schoolst'].includes(curRoom) ? 'street' : 'home');
+  if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : curRoom === 'grocery' ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : curRoom === 'street' ? 'street' : 'home');
   classTick(dt); setAmbience(['cheder', 'gschool'].includes(curRoom) && mode !== 'menu' && !$('#panel').classList.contains('on') ? 'class' : null);
   storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
@@ -1340,7 +1313,7 @@ function update(dt) {
   // the toy box breathes a little, the mezuzot glint
   sun.position.set(camTarget.x + 6, 14, camTarget.z + 9); sun.target.position.copy(camTarget); sun.target.updateMatrixWorld();
 }
-function loop() { const dt = Math.min(0.05, clock.getDelta()); update(dt); renderer.render(scene, camera); requestAnimationFrame(loop); }
+function loop() { const raw = clock.getDelta(), n = window.__fast ? Math.min(6, Math.ceil(raw / 0.05)) : 1; for (let i = 0; i < n; i++) update(Math.min(0.05, raw / n)); renderer.render(scene, camera); requestAnimationFrame(loop); }
 
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
@@ -1348,4 +1321,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

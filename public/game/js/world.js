@@ -78,13 +78,13 @@ export const ROOMS = [
   { id: 'dining', name: 'פינת האוכל', x0: -3, z0: -3, x1: 4, z1: 5, wall: '#f8ead4', wains: '#e3c79d', floor: ['planks', '#dcb684', '#c29a66'] },
   { id: 'kitchen', name: 'המטבח', x0: 4, z0: -3, x1: 11, z1: 5, wall: '#eaf5e6', floor: ['tile', '#f4efe6', '#cfe0ef', 1.0] },
   { id: 'entrance', name: 'הכניסה', x0: -3, z0: 5, x1: 2, z1: 9, wall: '#f3e7cf', floor: ['tile', '#efe3cf', '#d8c6a6', 0.9] },
-  { id: 'street', name: 'הרחוב', x0: 30, z0: -12, x1: 96, z1: 20, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
-  { id: 'schoolst', name: 'רחוב בתי הספר', x0: 30, z0: 60, x1: 96, z1: 92, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
-  { id: 'cheder', name: 'התלמוד תורה', x0: 30, z0: 30, x1: 40, z1: 38, wall: '#e3eefa', wains: '#c9dcef', floor: ['planks', '#d9b27e', '#bf955f'] },
+  { id: 'cheder', name: 'התלמוד תורה', x0: 30, z0: 30, x1: 40, z1: 40, wall: '#e3eefa', wains: '#c9dcef', floor: ['planks', '#d9b27e', '#bf955f'] },
   { id: 'grocery', name: 'הסופרמרקט', x0: 62, z0: 28, x1: 78, z1: 40, wall: '#f7fbff', wains: '#d9ecf7', floor: ['tile', '#ffffff', '#e8eef5', 1.0] },
   { id: 'library', name: 'הספרייה', x0: 82, z0: 30, x1: 94, z1: 40, wall: '#fbf3e4', wains: '#e3c79d', floor: ['planks', '#c99a66', '#ad7f4f'] },
-  { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 38, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
+  { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 40, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
+  { id: 'street', name: 'השכונה', x0: -26, z0: -22, x1: 104, z1: 66, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
 ];
+export const BLD = { boys: 'house', girls: 'house', parents: 'house', bath: 'house', hall: 'house', living: 'house', dining: 'house', kitchen: 'house', entrance: 'house', cheder: 'cheder', gschool: 'gschool', grocery: 'grocery', library: 'library', street: null };
 // doorways: line 'z' = a wall running along x at z=c (opening a..b in x); line 'x' = a wall along z at x=c
 export const DOORS = [
   { line: 'z', c: -5, a: -9.6, b: -8.2, rooms: ['hall', 'boys'], into: 'boys' },
@@ -97,11 +97,11 @@ export const DOORS = [
   { line: 'x', c: -3, a: 0.2, b: 2.0, rooms: ['living', 'dining'], into: 'living' },
   { line: 'x', c: 4, a: 1, b: 2.4, rooms: ['dining', 'kitchen'], into: 'kitchen' },
   { line: 'z', c: 5, a: -1, b: 0.4, rooms: ['entrance', 'dining'], into: 'dining' },
-  { line: 'z', c: 9, a: -0.4, b: 1.0, rooms: ['entrance'], into: 'entrance', front: true },
-  { line: 'z', c: 38, a: 34.3, b: 35.7, rooms: ['cheder'], into: 'cheder', front: true },
-  { line: 'z', c: 40, a: 69.3, b: 70.7, rooms: ['grocery'], into: 'grocery', front: true },
-  { line: 'z', c: 40, a: 87.3, b: 88.7, rooms: ['library'], into: 'library', front: true },
-  { line: 'z', c: 38, a: 50.3, b: 51.7, rooms: ['gschool'], into: 'gschool', front: true },
+  { line: 'z', c: 9, a: -0.4, b: 1.0, rooms: ['entrance'], into: 'entrance', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 34.3, b: 35.7, rooms: ['cheder'], into: 'cheder', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 69.3, b: 70.7, rooms: ['grocery'], into: 'grocery', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 87.3, b: 88.7, rooms: ['library'], into: 'library', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 50.3, b: 51.7, rooms: ['gschool'], into: 'gschool', front: true, out: 'street' },
 ];
 
 // how many Chanukah candles tonight (0 when it is not Chanukah); evening counts as the next day
@@ -134,7 +134,7 @@ export function buildWorld(scene) {
   for (const r of ROOMS) {
     const t = floorTex(r.floor); t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = r.floor[3] || 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep);
     if (r.floor[0] === 'tile') t.magFilter = THREE.NearestFilter;
-    PL(r.g, r.x1 - r.x0, r.z1 - r.z0, mat({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, 0.01, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
+    PL(r.g, r.x1 - r.x0, r.z1 - r.z0, mat({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, r.outdoor ? 0.0 : 0.012, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
   }
 
   /* walls: every room has its own four walls, each with a tall and a low version */
@@ -311,11 +311,6 @@ export function buildWorld(scene) {
       const ric = H ? (ri.z0 + ri.z1) / 2 : (ri.x0 + ri.x1) / 2, dir = ric > o.c ? 1 : -1, off = (one ? TH / 2 : TH) + 0.012;
       const [x, z] = P((o.a + o.b) / 2, o.c + dir * off), sg = PL(g, 1.05, 0.3, basic(tex('sign', label)), x, DH + 0.38, z, { ry: H ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2) });
       o.signs.push(sg);
-    }
-    if (o.front) { // the front door stays closed for now
-      const [x, z] = P((o.a + o.b) / 2, across); const d = new THREE.Group(); g.add(d); BX(d, H ? o.b - o.a : 0.08, DH, H ? 0.08 : o.b - o.a, '#b5653a', x, DH / 2, z);
-      BX(d, 0.5, 0.6, 0.02, '#a8dcff', x, 1.5, z - 0.05, { noline: true }); SP(d, 0.05, '#f0b941', x + (o.b - o.a) / 2 - 0.15, 1.05, z - 0.07);
-      solid(o.a, across - 0.1, o.b, across + 0.1); o.slab = d;
     }
     if (!o.noMezuzah) {
       const ri = R[o.into], intoC = H ? (ri.z0 + ri.z1) / 2 : (ri.x0 + ri.x1) / 2, dIn = intoC > o.c ? 1 : -1; // direction of walking in
@@ -545,6 +540,7 @@ export function buildWorld(scene) {
     const shoes = []; for (const [x, y, c] of [[-0.42, 0.38, '#2c3550'], [-0.12, 0.38, '#7c5337'], [0.2, 0.68, '#e05a4f'], [0.45, 0.38, '#3b2b35'], [-0.35, 0.68, '#1d1d22']]) for (const d of [-0.07, 0.07]) { const m = B(sr, 0.12, 0.1, 0.26, c, x + d, y, 0); if (c === '#e05a4f') shoes.push(m); }
     deco.meirShoes = shoes;
     spots.push({ id: 'shoes', kind: 'shoes', x: -1.9, z: 7.0, r: 1.0, label: 'לקחת את הנעליים של מאיר', room: 'entrance' });
+    spots.push({ id: 'coat', kind: 'coat', x: -1.75, z: 8.3, r: 0.75, label: 'ללבוש מעיל וכובע 🧥', room: 'entrance' });
     { const p = put(r, -2.35, 8.35, 0, [0.4, 0.4]); CY(p, 0.2, 0.22, 0.04, WOOD, 0, 0.02, 0); CY(p, 0.025, 0.03, 1.8, WOOD, 0, 0.9, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; CY(p, 0.012, 0.012, 0.22, WOOD, Math.cos(a) * 0.1, 1.72, Math.sin(a) * 0.1, { rz: Math.cos(a) * 0.9, rx: -Math.sin(a) * 0.9 }); }
       B(p, 0.34, 0.8, 0.16, '#1d1d22', 0.12, 1.3, 0); B(p, 0.3, 0.7, 0.16, '#2f4d7a', -0.12, 1.32, 0.05); B(p, 0.24, 0.5, 0.14, '#4a7fc8', 0, 1.42, -0.12); }
     const con = put(r, 1.62, 6.6, -Math.PI / 2, [1.0, 0.4]); B(con, 1.0, 0.05, 0.38, LWOOD, 0, 0.85, 0); for (const s of [-1, 1]) B(con, 0.05, 0.85, 0.34, LWOOD, s * 0.47, 0.42, 0); CY(con, 0.1, 0.07, 0.05, '#c96f4a', 0.28, 0.9, 0);
@@ -556,120 +552,223 @@ export function buildWorld(scene) {
     { const p = put(r, 1.5, 8.45, 0, [0.35, 0.35]); CY(p, 0.14, 0.12, 0.5, '#2f5a9e', 0, 0.25, 0); for (const [x, c] of [[-0.04, '#e05a4f'], [0.05, '#1d1d22']]) CY(p, 0.015, 0.015, 0.8, c, x, 0.5, 0, { rz: x }); }
     plant(put(r, 1.45, 5.55, 0, [0.45, 0.45]), 1.0);
     picture(r, 'w', 5.8, 1.6, 0.5, 0.6, tex('flowers'));
-    spots.push({ id: 'go', kind: 'go', x: 0.15, z: 8.2, r: 0.85, label: 'לצאת לרחוב', room: 'entrance', to: { room: 'street', x: 36, z: -0.4, h: 0 } });
   }
 
-  /* ======================= OUTSIDE: two snowy streets joined by a bus line ======================= */
+  /* ======================= OUTSIDE: one snowy neighbourhood — house, park, shops and schools all joined ======================= */
   const QZ = quizFor();
-  deco.school = {}; deco.buses = {};
+  deco.school = {}; deco.buses = {}; deco.shells = {}; deco.cars = []; deco.leaves = [];
   const snowMat = T('#ffffff');
-  function street(r, zo, buildings, extra) {
-    const g = new THREE.Group(); g.position.z = zo; r.g.add(g);
-    const sol = (x0, z0, x1, z1) => solid(x0, z0 + zo, x1, z1 + zo);
-    BX(g, 66, 0.02, 4.5, '#6a7180', 63, 0.02, 3.75, { noline: true, cast: false });
-    for (let x = 32; x < 96; x += 3) BX(g, 1.4, 0.022, 0.15, '#ffffff', x, 0.025, 3.75, { noline: true, cast: false });
-    BX(g, 66, 0.04, 3.4, '#c9d2de', 63, 0.03, -0.3, { noline: true, cast: false }); BX(g, 66, 0.04, 1.6, '#c9d2de', 63, 0.03, 6.8, { noline: true, cast: false });
-    for (const z of [1.45, 6.0]) BX(g, 66, 0.16, 0.16, '#b8c2cf', 63, 0.08, z, { noline: true });
-    for (let x = 31; x < 96; x += 1.2) BX(g, 1.15, 0.012, 3.3, (Math.floor(x) % 2) ? '#c3ccd8' : '#cfd7e2', x, 0.05, -0.3, { noline: true, cast: false });
-    sol(29, -12, 30, 20); sol(96, -12, 97, 20); sol(30, -12, 96, -10.2); sol(30, 19.5, 96, 20);
-    const building = (cx, w, h, color, roofC, label, opts = {}) => {
-      const d = 8, cz = -6, b = new THREE.Group(); b.position.set(cx, 0, cz); g.add(b);
-      B(b, w, h, d, color, 0, h / 2, 0); B(b, w + 0.2, 0.3, d + 0.2, '#ffffff', 0, 0.15, 0);
-      const front = d / 2 + 0.02;
-      if (opts.flat) { // a city building: flat roof, rows of windows, balconies
-        const floors = Math.max(1, Math.round((h - 3.2) / 2.1)), cols = Math.max(2, Math.round(w / 2.4)), ft = tex('facade', color, floors, cols, Math.round(cx * 7) + 3);
-        PL(b, w - 0.3, h - 3.4, mat({ map: ft, gradientMap: toonGrad }), 0, 3.2 + (h - 3.4) / 2, front + 0.01);
-        for (const sd of [-1, 1]) PL(b, d - 0.4, h - 3.4, mat({ map: ft, gradientMap: toonGrad }), sd * (w / 2 + 0.01), 3.2 + (h - 3.4) / 2, 0, { ry: sd * Math.PI / 2 });
-        B(b, w + 0.3, 0.35, d + 0.3, '#eef3fa', 0, h + 0.1, 0); B(b, w + 0.25, 0.14, d + 0.25, snowMat, 0, h + 0.33, 0);
-        for (let k = 0; k < 2; k++) { B(b, 1.0, 0.6, 0.6, '#d7dee8', -w / 4 + k * w / 2, h + 0.7, -1); CY(b, 0.25, 0.25, 1.0, '#ffffff', -w / 4 + k * w / 2 + 0.9, h + 0.7, -1, { rz: Math.PI / 2 }); }
-        B(b, w, 0.25, 0.4, opts.band || '#5b6b8b', 0, 3.05, front + 0.15);
-        if (!opts.store) { // ground floor: an entrance and two shop windows with awnings
-          const lit = new THREE.MeshBasicMaterial({ color: NIGHT ? '#ffd87a' : '#d6ecff' });
-          for (const sx of [-1, 1]) { const x = sx * w * 0.3; B(b, w * 0.28, 1.7, 0.1, '#ffffff', x, 1.45, front); PL(b, w * 0.26, 1.5, lit, x, 1.45, front + 0.06); for (let k = 0; k < 5; k++) B(b, w * 0.3 / 5, 0.1, 0.9, k % 2 ? '#ffffff' : opts.awning || '#38b07a', x - w * 0.12 + k * w * 0.06, 2.55, front + 0.4, { rx: 0.4 }); }
-        }
-      } else {
-        for (const sd of [-1, 1]) { B(b, w + 0.5, 0.22, d * 0.62, roofC, 0, h + 0.95, sd * d * 0.24, { rx: sd * 0.55 }); B(b, w + 0.55, 0.12, d * 0.6, snowMat, 0, h + 1.12, sd * d * 0.24 - sd * 0.02, { rx: sd * 0.55 }); }
-        B(b, w, 1.9, 0.2, color, 0, h + 0.7, d * 0.02);
-        const lit = new THREE.MeshBasicMaterial({ color: NIGHT ? '#ffd87a' : '#cfe8ff' });
-        const rows = h > 5 ? [1.7, 3.9] : [1.7], cols = Math.max(1, Math.floor((w - 2.4) / 2.2));
-        for (const y of rows) for (let k = 0; k < cols * 2; k++) { const x = (k < cols ? -1 : 1) * (1.6 + (k % cols) * 2.0 + 0.4); if (Math.abs(x) > w / 2 - 0.6) continue; if (y < 2 && Math.abs(x) < 1.4) continue; B(b, 1.15, 1.25, 0.1, '#ffffff', x, y, front); PL(b, 0.95, 1.05, lit, x, y, front + 0.06); BX(b, 0.05, 1.05, 0.02, '#ffffff', x, y, front + 0.07, { noline: true }); B(b, 1.3, 0.12, 0.25, snowMat, x, y - 0.66, front + 0.1); }
-      }
-      if (opts.store) { // a big-city supermarket front: glass all along, sliding doors, a lit sign
-        const glassM = new THREE.MeshBasicMaterial({ color: NIGHT ? '#fff1c4' : '#cfeaff' });
-        PL(b, w - 0.8, 2.4, glassM, 0, 1.55, front + 0.03); for (let k = 0; k <= 6; k++) B(b, 0.08, 2.5, 0.12, '#c7d3df', -(w - 0.8) / 2 + k * (w - 0.8) / 6, 1.55, front + 0.06);
-        for (let k = 0; k < 5; k++) for (let r2 = 0; r2 < 2; r2++) B(b, 0.6, 0.35, 0.3, ['#e05a4f', '#f0b941', '#38b07a', '#4a7fc8', '#a568c9'][(k + r2) % 5], -w / 2 + 1.4 + k * 0.8 + (k > 2 ? w - 5.6 : 0), 0.8 + r2 * 0.5, front - 0.2);
-        B(b, 2.2, 2.4, 0.08, '#9fd0f5', 0, 1.35, front + 0.08); BX(b, 0.04, 2.3, 0.02, '#7f93a8', 0, 1.35, front + 0.13, { noline: true });
-        B(b, w * 0.8, 1.1, 0.25, '#38b07a', 0, 3.6, front + 0.15); PL(b, w * 0.75, 0.9, basic(tex('storesign')), 0, 3.6, front + 0.29);
-      } else {
-        B(b, 1.6, 2.5, 0.12, '#8a5a3c', 0, 1.25, front); B(b, 1.3, 2.25, 0.06, opts.door || '#b5653a', 0, 1.15, front + 0.07); SP(b, 0.06, '#f0b941', 0.45, 1.15, front + 0.12);
-        B(b, 2.2, 0.15, 0.6, '#ffffff', 0, 2.65, front + 0.3);
-      }
-      if (label && !opts.store) PL(b, Math.min(4.2, w - 1), 0.9, basic(tex('sign', label)), 0, opts.flat ? 3.85 : h - 0.75, front + 0.07);
-      sol(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
-      return b;
-    };
-    const made = buildings.map(a => building(...a));
-    const lamp = (x, z) => { CY(g, 0.06, 0.08, 3.4, '#2b3240', x, 1.7, z); CY(g, 0.2, 0.25, 0.08, '#2b3240', x, 3.45, z); SP(g, 0.17, new THREE.MeshBasicMaterial({ color: '#fff1b8' }), x, 3.3, z, { noline: true }); SP(g, 0.2, snowMat, x, 3.5, z, { s: [1, 0.4, 1] }); };
-    for (let x = 33; x < 96; x += 8) { lamp(x, 1.2); if (Math.abs(x + 4 - 52) > 3) lamp(x + 4, 7.3); }
-    const tree = (x, z, sc = 1) => { CY(g, 0.12 * sc, 0.16 * sc, 0.8 * sc, '#6b4630', x, 0.4 * sc, z); for (let k = 0; k < 3; k++) { const y = (0.9 + k * 0.75) * sc, rr = (1.1 - k * 0.28) * sc; mesh(new THREE.ConeGeometry(rr, 1.1 * sc, 10), T('#2f7a52'), x, y + 0.4 * sc, z, { p: g }); mesh(new THREE.ConeGeometry(rr * 0.75, 0.4 * sc, 10), snowMat, x, y + 0.82 * sc, z, { p: g }); } sol(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
-    for (const [x, z, sc] of [[32, 13, 1.2], [35, 17, 1.4], [41, 14, 1], [44, 17.5, 1.3], [62, 16, 1.2], [70, 17, 1.4], [79, 13, 1.1], [84, 17, 1.3], [93, 12, 1.2], [31, -9, 1.1], [42, -9.5, 1.2], [56.3, -9, 1], [70, -9, 1.1], [82, -9.5, 1.2], [94.5, -9, 1]]) tree(x, z, sc);
-    for (let k = 0; k < 26; k++) SP(g, 0.5 + (k % 4) * 0.15, snowMat, 30.8 + (k * 2.6) % 65, 0.1, k % 2 ? 19 : 9.6 + (k % 3) * 0.5, { s: [1.6, 0.45, 1] });
-    // the city behind: tall buildings in the distance
-    for (let k = 0; k < 11; k++) { const x = 30 + k * 6.4 + (k % 2) * 1.5, h = 12 + ((k * 7) % 5) * 2.6, w = 5.6, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -17 - (k % 3) * 2); g.add(bb); B(bb, w, h, 5, col, 0, h / 2, 0); PL(bb, w - 0.3, h - 1, mat({ map: tex('facade', col, Math.round(h / 2.1), 3, k * 13 + 5), gradientMap: toonGrad }), 0, h / 2, 2.52); B(bb, w + 0.2, 0.25, 5.2, snowMat, 0, h + 0.1, 0); }
-    // crosswalk, traffic lights, benches, bins
-    for (let k = 0; k < 7; k++) BX(g, 0.5, 0.025, 4.2, '#ffffff', 45 + k * 0.9, 0.03, 3.75, { noline: true, cast: false });
-    for (const [x, z, ry] of [[44.3, 1.0, Math.PI], [51.5, 6.5, 0]]) { const tl = new THREE.Group(); tl.position.set(x, 0, z); tl.rotation.y = ry; g.add(tl); CY(tl, 0.06, 0.07, 3.0, '#2b3240', 0, 1.5, 0); B(tl, 0.36, 0.95, 0.3, '#2b3240', 0, 3.1, 0); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#e05a4f' }), 0, 3.4, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#5a5a3a' }), 0, 3.1, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#38e07a' }), 0, 2.8, 0.16, { noline: true }); }
-    for (const x of [40, 62, 80]) { const bn = new THREE.Group(); bn.position.set(x, 0, 0.9); bn.rotation.y = Math.PI; g.add(bn); B(bn, 1.6, 0.07, 0.45, '#8a5a3c', 0, 0.45, 0); B(bn, 1.6, 0.4, 0.06, '#8a5a3c', 0, 0.72, -0.2); for (const sx of [-0.7, 0.7]) B(bn, 0.07, 0.45, 0.4, '#2b3240', sx, 0.22, 0); CY(g, 0.22, 0.2, 0.7, '#38b07a', x + 1.3, 0.35, 0.9); }
-    // cars: some parked, two driving along the far lane
-    const car = (c) => { const cg = new THREE.Group(); B(cg, 3.0, 0.75, 1.5, c, 0, 0.62, 0); B(cg, 1.7, 0.6, 1.35, c, -0.2, 1.25, 0); for (const sd of [-1, 1]) PL(cg, 1.4, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), -0.2, 1.27, sd * 0.68, { ry: sd > 0 ? 0 : Math.PI }); PL(cg, 1.2, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), 0.66, 1.25, 0, { ry: Math.PI / 2 }); for (const x of [-0.95, 0.95]) for (const sd of [-0.72, 0.72]) CY(cg, 0.3, 0.3, 0.22, '#22252d', x, 0.3, sd, { rx: Math.PI / 2 }); B(cg, 1.75, 0.1, 1.4, snowMat, -0.2, 1.6, 0); return cg; };
-    const movers = [['#a568c9', 0], ['#38b07a', 33]].map(([c, off]) => { const m = car(c); m.rotation.y = Math.PI; m.position.set(96 - off, 0, 2.7); g.add(m); return m; });
-    deco.cars = deco.cars || []; deco.cars.push({ room: r.id, list: movers, zo });
-    // bus stop: shelter, sign with the timetable
-    const st = new THREE.Group(); st.position.set(52, 0, 7.6); g.add(st);
-    for (const sx of [-1.4, 1.4]) CY(st, 0.05, 0.05, 2.5, '#2b3240', sx, 1.25, 0.5);
-    B(st, 3.2, 0.12, 1.4, '#2f5a9e', 0, 2.55, 0.1); B(st, 3.25, 0.1, 1.45, snowMat, 0, 2.66, 0.1); PL(st, 3.0, 2.0, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.35 }), 0, 1.4, 0.75, { ry: Math.PI });
-    B(st, 2.2, 0.08, 0.4, '#8a5a3c', 0, 0.5, 0.45); B(st, 2.2, 0.06, 0.42, snowMat, 0, 0.56, 0.45);
-    CY(st, 0.04, 0.04, 2.8, '#7f93a8', 2.0, 1.4, -0.2); { const sg = new THREE.Group(); sg.position.set(2.0, 2.7, -0.2); st.add(sg); CY(sg, 0.32, 0.32, 0.05, '#38b07a', 0, 0, 0, { rx: Math.PI / 2 }); PL(sg, 0.5, 0.36, basic(tex('busnum')), 0, 0, 0.03); }
-    sol(50.5, 7.6, 53.5, 8.6);
-    // the bus (drives east along the near lane)
-    const bus = new THREE.Group(); bus.position.set(52, 0, 4.9); g.add(bus); bus.visible = false;
+  const g = R.street.g;
+  const sol = solid;
+  const flat = (w, d, c, x, y, z) => BX(g, w, 0.02, d, c, x, y, z, { noline: true, cast: false });
+  const ROAD = '#6d7482', WALK = '#d3dae3';
+  // roads: the home lane, the side road, the main road
+  for (const [x0, z0, x1, z1] of [[-26, 12.5, 21, 17.5], [15, 17.5, 21, 50], [15, 44, 104, 50]]) flat(x1 - x0, z1 - z0, ROAD, (x0 + x1) / 2, 0.02, (z0 + z1) / 2);
+  for (let x = -24; x < 13; x += 3) if (Math.abs(x - 0.3) > 3) flat(1.4, 0.15, '#ffffff', x, 0.03, 15);
+  for (let z = 27; z < 43; z += 3) flat(0.15, 1.4, '#ffffff', 18, 0.03, z);
+  for (let x = 24; x < 103; x += 3) if (Math.abs(x - 43) > 4) flat(1.4, 0.15, '#ffffff', x, 0.03, 47);
+  for (let k = 0; k < 6; k++) flat(0.5, 4.6, '#f4f6fa', -2.0 + k * 0.9, 0.032, 15); // crossing from the house to the park
+  for (let k = 0; k < 6; k++) flat(5.6, 0.5, '#f4f6fa', 18, 0.032, 20.2 + k * 0.9); // across the side road
+  for (let k = 0; k < 7; k++) flat(0.5, 5.6, '#f4f6fa', 40.3 + k * 0.9, 0.032, 47); // in front of the schools
+  // sidewalks and curbs
+  for (const [x0, z0, x1, z1] of [[-26, 9.6, 15, 12.5], [-26, 17.5, 15, 19.2], [13.2, 19.2, 15, 44], [21, 12.5, 23, 40], [21, 40, 104, 44], [15, 50, 104, 52.4], [13, 9.6, 21, 12.5]]) {
+    flat(x1 - x0, z1 - z0, WALK, (x0 + x1) / 2, 0.026, (z0 + z1) / 2);
+    for (let x = x0 + 1.2; x < x1; x += 1.2) BX(g, 0.03, 0.005, z1 - z0, '#bdc6d2', x, 0.04, (z0 + z1) / 2, { noline: true, cast: false });
+  }
+  for (const [ax, c, a0, a1] of [['x', 12.5, -26, 15], ['x', 17.5, -26, 15], ['z', 15, 17.5, 44], ['z', 21, 12.5, 44], ['x', 44, 21, 104], ['x', 50, 15, 104]]) { const len = a1 - a0, m = (a0 + a1) / 2; if (ax === 'x') BX(g, len, 0.12, 0.18, '#b8c2cf', m, 0.06, c, { noline: true }); else BX(g, 0.18, 0.12, len, '#b8c2cf', c, 0.06, m, { noline: true }); }
+  // the front path of our house
+  flat(1.6, 0.8, '#c9b59a', 0.3, 0.03, 9.3);
+
+  /* --- pieces of the street --- */
+  const tree = (x, z, sc = 1, block = true) => { CY(g, 0.12 * sc, 0.16 * sc, 0.8 * sc, '#6b4630', x, 0.4 * sc, z); for (let k = 0; k < 3; k++) { const y = (0.9 + k * 0.75) * sc, rr = (1.1 - k * 0.28) * sc; mesh(new THREE.ConeGeometry(rr, 1.1 * sc, 10), T('#2f7a52'), x, y + 0.4 * sc, z, { p: g }); mesh(new THREE.ConeGeometry(rr * 0.75, 0.4 * sc, 10), snowMat, x, y + 0.82 * sc, z, { p: g }); } if (block) sol(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
+  const bush = (x, z, s = 1) => { SP(g, 0.45 * s, '#3f8a5a', x, 0.35 * s, z, { s: [1.3, 0.9, 1] }); SP(g, 0.4 * s, snowMat, x, 0.6 * s, z, { s: [1.2, 0.35, 0.9] }); sol(x - 0.5 * s, z - 0.4 * s, x + 0.5 * s, z + 0.4 * s); };
+  const lamp = (x, z) => { CY(g, 0.06, 0.08, 3.4, '#2b3240', x, 1.7, z); CY(g, 0.2, 0.25, 0.08, '#2b3240', x, 3.45, z); SP(g, 0.17, new THREE.MeshBasicMaterial({ color: '#fff1b8' }), x, 3.3, z, { noline: true }); SP(g, 0.2, snowMat, x, 3.5, z, { s: [1, 0.4, 1] }); sol(x - 0.12, z - 0.12, x + 0.12, z + 0.12); };
+  const bench = (x, z, ry = 0) => { const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b); B(b, 1.7, 0.08, 0.5, '#8a5a3c', 0, 0.45, 0); B(b, 1.7, 0.45, 0.07, '#8a5a3c', 0, 0.74, -0.22); for (const sx of [-0.75, 0.75]) B(b, 0.07, 0.45, 0.45, '#2b3240', sx, 0.22, 0); B(b, 1.7, 0.07, 0.5, snowMat, 0, 0.52, 0); const s = Math.abs(Math.sin(ry)) > 0.5; sol(x - (s ? 0.3 : 0.9), z - (s ? 0.9 : 0.3), x + (s ? 0.3 : 0.9), z + (s ? 0.9 : 0.3)); };
+  const car = (c) => { const cg = new THREE.Group(); B(cg, 3.0, 0.75, 1.5, c, 0, 0.62, 0); B(cg, 1.7, 0.6, 1.35, c, -0.2, 1.25, 0); for (const sd of [-1, 1]) PL(cg, 1.4, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), -0.2, 1.27, sd * 0.68, { ry: sd > 0 ? 0 : Math.PI }); PL(cg, 1.2, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), 0.66, 1.25, 0, { ry: Math.PI / 2 }); for (const x of [-0.95, 0.95]) for (const sd of [-0.72, 0.72]) CY(cg, 0.3, 0.3, 0.22, '#22252d', x, 0.3, sd, { rx: Math.PI / 2 }); B(cg, 1.75, 0.1, 1.4, snowMat, -0.2, 1.6, 0); return cg; };
+  const pile = (x, z, s = 1) => SP(g, 0.6 * s, snowMat, x, 0.05, z, { s: [1.7, 0.45, 1] });
+
+  /* --- outer walls, windows and roofs of buildings you can walk into ---
+     the rooms inside have their own walls; these stand just outside them and are hidden while you are inside */
+  const EXT = 0.14, OFF = 0.02;
+  const wallSeg = (p, m, ax, c, a0, a1, h, cut, baseM) => {
+    const parts = cut ? [[a0, cut[0]], [cut[1], a1]] : [[a0, a1]];
+    for (const [s, e] of parts) { if (e - s < 0.01) continue; const len = e - s, mid = (s + e) / 2;
+      if (ax === 'x') { BX(p, len, h, EXT, m, mid, h / 2, c, { cast: true }); BX(p, len + 0.02, 0.45, EXT + 0.05, baseM, mid, 0.225, c, { noline: true }); }
+      else { BX(p, EXT, h, len, m, c, h / 2, mid, { cast: true }); BX(p, EXT + 0.05, 0.45, len + 0.02, baseM, c, 0.225, mid, { noline: true }); } }
+    if (cut) { const len = cut[1] - cut[0], mid = (cut[0] + cut[1]) / 2, hh = h - DH - 0.12; if (ax === 'x') BX(p, len, hh, EXT, m, mid, DH + 0.12 + hh / 2, c); else BX(p, EXT, hh, len, m, c, DH + 0.12 + hh / 2, mid); }
+  };
+  const lit = () => new THREE.MeshBasicMaterial({ color: '#cfe6f7' });
+  const winOn = (p, ax, c, along, y, out, w = 1.1, h = 1.2, frame = '#ffffff', glassM = lit()) => {
+    const d = out * (EXT / 2 + 0.02), gw = new THREE.Group(); p.add(gw);
+    if (ax === 'x') { gw.position.set(along, y, c + d); gw.rotation.y = out > 0 ? 0 : Math.PI; } else { gw.position.set(c + d, y, along); gw.rotation.y = out > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    B(gw, w + 0.16, h + 0.16, 0.06, frame, 0, 0, 0); PL(gw, w, h, glassM, 0, 0, 0.035); BX(gw, 0.05, h, 0.02, frame, 0, 0, 0.045, { noline: true }); BX(gw, w, 0.05, 0.02, frame, 0, 0, 0.045, { noline: true });
+    B(gw, w + 0.3, 0.08, 0.22, frame, 0, -h / 2 - 0.08, 0.1); B(gw, w + 0.28, 0.07, 0.2, snowMat, 0, -h / 2 - 0.02, 0.1);
+    return gw;
+  };
+  const gable = (p, m, x, z0, z1, y, rise, thick = EXT) => { // a triangle at the end of a roof running along x
+    const s = new THREE.Shape(); s.moveTo(z0, 0); s.lineTo(z1, 0); s.lineTo((z0 + z1) / 2, rise); s.lineTo(z0, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false }); const me = new THREE.Mesh(geo, m); me.rotation.y = -Math.PI / 2; me.position.set(x + thick / 2, y, 0); me.castShadow = true; p.add(me); return me;
+  };
+  const roofX = (p, x0, x1, z0, z1, y, rise, color) => { // a pitched roof, ridge along x
+    const hd = (z1 - z0) / 2, L = Math.hypot(hd, rise), a = Math.atan2(rise, hd), cz = (z0 + z1) / 2, cx = (x0 + x1) / 2, w = x1 - x0;
+    for (const sd of [-1, 1]) { const zc = cz + sd * hd / 2; B(p, w, 0.18, L + 0.1, color, cx, y + rise / 2, zc, { rx: sd * a }); B(p, w + 0.05, 0.12, L * 0.8, snowMat, cx, y + rise / 2 + 0.13 + (sd < 0 ? 0.0 : 0), zc - sd * L * 0.06, { rx: sd * a }); }
+    B(p, w + 0.1, 0.16, 0.3, snowMat, cx, y + rise + 0.04, cz);
+  };
+  const roofZ = (p, z0, z1, x0, x1, y, rise, color) => { // ridge along z
+    const hd = (x1 - x0) / 2, L = Math.hypot(hd, rise), a = Math.atan2(rise, hd), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, d = z1 - z0;
+    for (const sd of [-1, 1]) { const xc = cx + sd * hd / 2; B(p, L + 0.1, 0.18, d, color, xc, y + rise / 2, cz, { rz: -sd * a }); B(p, L * 0.8, 0.12, d + 0.05, snowMat, xc - sd * L * 0.06, y + rise / 2 + 0.13, cz, { rz: -sd * a }); }
+    B(p, 0.3, 0.16, d + 0.1, snowMat, cx, y + rise + 0.04, cz);
+  };
+  const doorLeaf = (p, a, b, z, color = '#b5653a', glass = '#a8dcff') => { // a front door that swings open when someone comes near
+    const hinge = new THREE.Group(); hinge.position.set(a, 0, z); p.add(hinge); const w = b - a, leaf = new THREE.Group(); leaf.position.x = w / 2; hinge.add(leaf);
+    B(leaf, w, DH, 0.07, color, 0, DH / 2, 0); PL(leaf, w * 0.5, 0.6, new THREE.MeshBasicMaterial({ color: glass }), 0, 1.5, 0.04); SP(leaf, 0.05, '#f0b941', w / 2 - 0.15, 1.05, 0.06);
+    deco.leaves.push({ hinge, x: (a + b) / 2, z, open: 0 }); return hinge;
+  };
+  function shop(id, rooms, { x0, z0, x1, z1, h, color, roof, door, sign, store, roofType = 'pitch', frame = '#ffffff' }) {
+    const p = new THREE.Group(); scene.add(p); const wm = T(color), bm = T('#c4b8a6');
+    const zs = z1 + OFF + EXT / 2, zn = z0 - OFF - EXT / 2, xw = x0 - OFF - EXT / 2, xe = x1 + OFF + EXT / 2;
+    wallSeg(p, wm, 'x', zn, x0 - OFF - EXT, x1 + OFF + EXT, h, null, bm); wallSeg(p, wm, 'x', zs, x0 - OFF - EXT, x1 + OFF + EXT, h, door, bm);
+    wallSeg(p, wm, 'z', xw, z0 - OFF, z1 + OFF, h, null, bm); wallSeg(p, wm, 'z', xe, z0 - OFF, z1 + OFF, h, null, bm);
+    const front = zs + EXT / 2 + 0.01, dm = (door[0] + door[1]) / 2;
+    if (store) { // a big glass shop front
+      for (const [s, e] of [[x0 + 0.5, door[0] - 0.6], [door[1] + 0.6, x1 - 0.5]]) { PL(p, e - s, 2.0, new THREE.MeshBasicMaterial({ color: '#d8efff' }), (s + e) / 2, 1.45, front); for (let x = s; x <= e + 0.01; x += (e - s) / 3) B(p, 0.08, 2.1, 0.08, '#c7d3df', x, 1.45, front + 0.03); }
+      B(p, x1 - x0, 1.0, 0.25, '#38b07a', (x0 + x1) / 2, h - 0.9, front + 0.1); PL(p, Math.min(9, x1 - x0 - 1), 0.85, basic(tex('storesign')), (x0 + x1) / 2, h - 0.9, front + 0.24);
+      for (let k = 0; k < 8; k++) B(p, (x1 - x0) / 8, 0.1, 1.0, k % 2 ? '#ffffff' : '#38b07a', x0 + (k + 0.5) * (x1 - x0) / 8, 2.75, front + 0.45, { rx: 0.35 });
+    } else {
+      for (let x = x0 + 1.4; x < x1 - 0.8; x += 2.3) { if (Math.abs(x - dm) > 1.5) winOn(p, 'x', zs, x, 1.5, 1, 1.1, 1.2, frame); if (h > 5) winOn(p, 'x', zs, x, 4.0, 1, 1.1, 1.2, frame); }
+      if (sign) { B(p, 3.6, 0.8, 0.12, frame, dm, DH + 0.62, front + 0.04); PL(p, 3.4, 0.68, basic(tex('sign', sign)), dm, DH + 0.62, front + 0.11); }
+      B(p, 2.2, 0.12, 0.8, frame, dm, DH + 0.15, front + 0.4); B(p, 2.2, 0.1, 0.78, snowMat, dm, DH + 0.24, front + 0.4); // little roof over the door
+    }
+    for (const sd of [-1, 1]) for (let z = z0 + 1.6; z < z1 - 1; z += 2.6) { winOn(p, 'z', sd < 0 ? xw : xe, z, 1.5, sd, 1.0, 1.1, frame); if (h > 5) winOn(p, 'z', sd < 0 ? xw : xe, z, 4.0, sd, 1.0, 1.1, frame); }
+    if (roofType === 'flat') { B(p, x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6, '#e6ebf2', (x0 + x1) / 2, h + 0.15, (z0 + z1) / 2); B(p, x1 - x0 + 0.5, 0.12, z1 - z0 + 0.5, snowMat, (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2); }
+    else { roofX(p, x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5, h, 2.0, roof); for (const x of [xw, xe]) gable(p, wm, x, z0 - OFF, z1 + OFF, h, 1.95); }
+    doorLeaf(p, door[0], door[1], front - 0.02, store ? '#9fd0f5' : '#8a5a3c');
+    deco.shells[id] = { g: p, rooms, door: { x: dm, z: front } };
+  }
+  /* our house: the outside walls of all the rooms together */
+  {
+    const p = new THREE.Group(); scene.add(p); const wm = T('#efe2c8'), bm = T('#c4b8a6'), H = 3.3, roofC = '#b5523b';
+    const n = -12 - OFF - EXT / 2, w = -12 - OFF - EXT / 2, e = 11 + OFF + EXT / 2, s = 5 + OFF + EXT / 2;
+    wallSeg(p, wm, 'x', n, -12 - OFF - EXT, 11 + OFF + EXT, H, null, bm);
+    wallSeg(p, wm, 'z', w, -12 - OFF, 5 + OFF, H, null, bm); wallSeg(p, wm, 'z', e, -12 - OFF, 5 + OFF, H, null, bm);
+    wallSeg(p, wm, 'x', s, -12 - OFF - EXT, -3 - OFF, H, null, bm); wallSeg(p, wm, 'x', s, 2 + OFF, 11 + OFF + EXT, H, null, bm);
+    const ew = -3 - OFF - EXT / 2, ee = 2 + OFF + EXT / 2, es = 9 + OFF + EXT / 2;
+    wallSeg(p, wm, 'z', ew, 5 + OFF, 9 + OFF + EXT, 3.0, null, bm); wallSeg(p, wm, 'z', ee, 5 + OFF, 9 + OFF + EXT, 3.0, null, bm);
+    wallSeg(p, wm, 'x', es, -3 - OFF - EXT, 2 + OFF + EXT, 3.0, [-0.4, 1.0], bm);
+    const fr = '#ffffff';
+    for (const x of [-9.6, -6.0]) winOn(p, 'x', s, x, 1.55, 1, 1.2, 1.2, fr); for (const x of [6.2, 9.0]) winOn(p, 'x', s, x, 1.55, 1, 1.2, 1.2, fr);
+    for (const z of [-9.5, -1.0]) { winOn(p, 'z', w, z, 1.55, -1, 1.2, 1.2, fr); winOn(p, 'z', e, z, 1.55, 1, 1.2, 1.2, fr); }
+    for (const x of [-8.7, -2.2, 4.3, 9.2]) winOn(p, 'x', n, x, 1.6, -1, 1.1, 1.1, fr);
+    roofX(p, -12.6, 11.6, -12.6, 5.6, H, 2.6, roofC); for (const x of [w, e]) gable(p, wm, x, -12 - OFF, 5 + OFF, H, 2.55);
+    roofZ(p, 5.1, 9.7, -3.5, 2.5, 3.0, 1.2, roofC);
+    { const s2 = new THREE.Shape(); s2.moveTo(-3 - OFF, 0); s2.lineTo(2 + OFF, 0); s2.lineTo(-0.5, 1.18); s2.lineTo(-3 - OFF, 0); const geo = new THREE.ExtrudeGeometry(s2, { depth: EXT, bevelEnabled: false }); const m = new THREE.Mesh(geo, wm); m.position.set(0, 3.0, es - EXT / 2); p.add(m); }
+    B(p, 0.7, 1.4, 0.7, '#a0522d', 6.5, H + 2.0, -6.5); B(p, 0.8, 0.12, 0.8, snowMat, 6.5, H + 2.75, -6.5); // chimney
+    B(p, 1.0, 0.36, 0.06, '#fff6e0', 0.3, DH + 0.45, es + EXT / 2 + 0.02); PL(p, 0.95, 0.3, basic(tex('sign', 'משפחת שלנו')), 0.3, DH + 0.45, es + EXT / 2 + 0.06);
+    B(p, 1.9, 0.1, 0.9, '#8a5a3c', 0.3, DH + 0.2, es + 0.5); B(p, 1.9, 0.1, 0.88, snowMat, 0.3, DH + 0.29, es + 0.5);
+    for (const x of [-0.75, 1.35]) CY(p, 0.05, 0.05, DH + 0.15, '#8a5a3c', x, (DH + 0.15) / 2, es + 0.85);
+    doorLeaf(p, -0.4, 1.0, es + EXT / 2 + 0.01);
+    deco.shells.house = { g: p, rooms: ['boys', 'girls', 'parents', 'bath', 'hall', 'living', 'dining', 'kitchen', 'entrance'], door: { x: 0.3, z: 9.2 } };
+    // the front garden: a low fence, bushes, a small snowman
+    for (const [a, b] of [[-12, -0.9], [1.5, 11]]) { const len = b - a, mid = (a + b) / 2; BX(g, len, 0.06, 0.06, '#ffffff', mid, 0.75, 9.45); BX(g, len, 0.06, 0.06, '#ffffff', mid, 0.4, 9.45); for (let x = a; x <= b + 0.01; x += 0.5) BX(g, 0.07, 0.9, 0.07, '#ffffff', x, 0.45, 9.45); sol(a, 9.38, b, 9.52); }
+    for (const x of [-10.5, -7.5, -5, 4.5, 7.2, 9.8]) bush(x, 7.0, 0.9);
+    { const sm = new THREE.Group(); sm.position.set(-8.5, 0, 8.4); g.add(sm); SP(sm, 0.4, snowMat, 0, 0.36, 0); SP(sm, 0.3, snowMat, 0, 0.92, 0); SP(sm, 0.21, snowMat, 0, 1.34, 0); mesh(new THREE.ConeGeometry(0.05, 0.22, 8), T('#f08a3a'), 0, 1.34, 0.28, { p: sm, rx: Math.PI / 2 }); B(sm, 0.5, 0.08, 0.12, '#e05a4f', 0, 1.13, 0.05); }
+  }
+  shop('cheder', ['cheder'], { x0: 30, z0: 30, x1: 40, z1: 40, h: 6.2, color: '#d7e6f5', roof: '#2f5a9e', door: [34.3, 35.7], sign: 'תלמוד תורה' });
+  shop('gschool', ['gschool'], { x0: 46, z0: 30, x1: 56, z1: 40, h: 6.2, color: '#f3e0ec', roof: '#8a5aa0', door: [50.3, 51.7], sign: 'בית ספר לבנות' });
+  shop('grocery', ['grocery'], { x0: 62, z0: 28, x1: 78, z1: 40, h: 5.0, color: '#eef3f8', door: [69.3, 70.7], store: true, roofType: 'flat' });
+  shop('library', ['library'], { x0: 82, z0: 30, x1: 94, z1: 40, h: 6.0, color: '#e8e0f3', roof: '#6b4630', door: [87.3, 88.7], sign: 'ספרייה', frame: '#fff6e0' });
+
+  /* --- city buildings around (you can't go in) --- */
+  const cityBlock = (x0, z0, x1, z1, h, color, face, opts = {}) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = { s: 0, n: Math.PI, w: -Math.PI / 2, e: Math.PI / 2 }[face], side = face === 'w' || face === 'e';
+    const w = side ? z1 - z0 : x1 - x0, d = side ? x1 - x0 : z1 - z0, b = new THREE.Group(); b.position.set(cx, 0, cz); b.rotation.y = ry; g.add(b);
+    B(b, w, h, d, color, 0, h / 2, 0); B(b, w + 0.2, 0.3, d + 0.2, '#ffffff', 0, 0.15, 0);
+    const floors = Math.max(1, Math.round((h - 3.2) / 2.1)), cols = Math.max(2, Math.round(w / 2.4)), ft = tex('facade', color, floors, cols, Math.round(cx * 7 + cz * 3) + 3), fm = mat({ map: ft });
+    PL(b, w - 0.3, h - 3.4, fm, 0, 3.2 + (h - 3.4) / 2, d / 2 + 0.01);
+    for (const sd of [-1, 1]) PL(b, d - 0.4, h - 3.4, fm, sd * (w / 2 + 0.01), 3.2 + (h - 3.4) / 2, 0, { ry: sd * Math.PI / 2 });
+    B(b, w + 0.3, 0.35, d + 0.3, '#eef3fa', 0, h + 0.1, 0); B(b, w + 0.25, 0.14, d + 0.25, snowMat, 0, h + 0.33, 0);
+    B(b, w, 0.25, 0.4, opts.band || '#5b6b8b', 0, 3.05, d / 2 + 0.15);
+    const front = d / 2 + 0.02, glow = new THREE.MeshBasicMaterial({ color: '#d6ecff' });
+    if (w > 4) for (const sx of [-1, 1]) { const x = sx * w * 0.28; B(b, w * 0.3, 1.7, 0.1, '#ffffff', x, 1.45, front); PL(b, w * 0.28, 1.5, glow, x, 1.45, front + 0.06); for (let k = 0; k < 5; k++) B(b, w * 0.3 / 5, 0.1, 0.9, k % 2 ? '#ffffff' : opts.awning || '#38b07a', x - w * 0.12 + k * w * 0.06, 2.55, front + 0.4, { rx: 0.4 }); }
+    B(b, 1.3, 2.3, 0.1, '#6b4630', 0, 1.15, front); if (opts.label) PL(b, Math.min(4, w - 1), 0.8, basic(tex('sign', opts.label)), 0, 3.6, front + 0.2);
+    sol(x0, z0, x1, z1); return b;
+  };
+  cityBlock(40.4, 31, 45.6, 39.8, 9, '#eadfce', 's', { awning: '#e05a4f' });
+  cityBlock(56.4, 30, 61.6, 39.8, 12.5, '#cfe6d6', 's', { awning: '#e05a4f' });
+  cityBlock(78.4, 30, 81.6, 39.8, 10, '#f1dcc4', 's');
+  cityBlock(23.5, 30.5, 29.5, 39.8, 12, '#efe0ea', 's', { awning: '#a568c9' });
+  cityBlock(23.4, 13.5, 29.5, 29.0, 10, '#dfe7f3', 'w', { awning: '#f0b941' });
+  // across the main road: a low hedge, trees and snow (the camera looks from this side, so nothing tall stands here)
+  for (let x = -25; x < 103; x += 1.6) { SP(g, 0.55, '#3f8a5a', x, 0.45, 53.2, { s: [1.2, 0.85, 1] }); SP(g, 0.48, snowMat, x, 0.78, 53.2, { s: [1.15, 0.3, 0.95] }); }
+  for (let x = 20; x < 102; x += 11) tree(x, 54.6, 1.3, false);
+  // the synagogue, at the end of the shops
+  { const b = new THREE.Group(); b.position.set(98.1, 0, 34.9); g.add(b); B(b, 7.4, 7.5, 9.8, '#f3ead2', 0, 3.75, 0); B(b, 7.7, 0.4, 10.1, '#e2d3b0', 0, 7.6, 0); B(b, 7.6, 0.15, 10, snowMat, 0, 7.85, 0);
+    for (const x of [-2.5, 2.5]) { B(b, 1.0, 3.0, 0.1, '#ffffff', x, 4.2, 4.92); PL(b, 0.8, 2.8, new THREE.MeshBasicMaterial({ color: '#bfe0ff' }), x, 4.2, 4.98); SP(b, 0.5, '#ffffff', x, 5.7, 4.9, { s: [1, 1, 0.2] }); }
+    B(b, 2.0, 2.8, 0.15, '#7a4f3a', 0, 1.4, 4.95); B(b, 4.2, 0.85, 0.12, '#fff6e0', 0, 6.6, 4.96); PL(b, 4.0, 0.75, basic(tex('sign', 'בית הכנסת')), 0, 6.6, 5.03);
+    sol(94.4, 30, 101.8, 39.8); }
+  spots.push({ id: 'info', kind: 'info', x: 98.1, z: 41.4, r: 1.2, label: 'בית הכנסת', room: 'street', text: 'בית הכנסת של השכונה. בשבת כל המשפחה הולכת לכאן!' });
+  // the city far away
+  for (let k = 0; k < 22; k++) { const x = -30 + k * 6.6, h = 14 + ((k * 7) % 5) * 3, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -30 - (k % 3) * 3); g.add(bb); B(bb, 5.6, h, 5, col, 0, h / 2, 0); PL(bb, 5.3, h - 1, mat({ map: tex('facade', col, Math.round(h / 2.2), 3, k * 13 + 5) }), 0, h / 2, 2.52); B(bb, 5.8, 0.2, 5.2, snowMat, 0, h + 0.1, 0); }
+
+  /* --- the park across from our house --- */
+  for (const [x, z, s] of [[-24, 21, 1.2], [-20, 24, 1.4], [-24, 30, 1.1], [-22, 38, 1.3], [-17, 46, 1.2], [-9, 49, 1.4], [-2, 48, 1.1], [6, 47, 1.3], [11, 41, 1.2], [11, 32, 1.1], [10.5, 23, 1.3], [-13, 21.5, 1.0], [-6, 21.2, 1.1], [-15, 34, 1.4], [3, 37, 1.0]]) tree(x, z, s);
+  for (const [x, z, ry] of [[-10, 25, 0], [4, 25, 0], [-18, 32, Math.PI / 2], [-6, 44, Math.PI]]) bench(x, z, ry);
+  for (const [x, z] of [[-14, 27], [7, 30], [-1, 41], [-20, 44]]) bush(x, z, 1.1);
+  { // a slide and swings
+    const sl = new THREE.Group(); sl.position.set(-12, 0, 39); g.add(sl); for (const sx of [-0.5, 0.5]) { CY(sl, 0.05, 0.05, 2.0, '#e05a4f', sx, 1.0, -1.2); CY(sl, 0.05, 0.05, 2.0, '#e05a4f', sx, 1.0, -0.4); } B(sl, 1.1, 0.1, 0.9, '#f0b941', 0, 2.0, -0.8); B(sl, 0.9, 0.06, 2.6, '#4a7fc8', 0, 1.0, 0.75, { rx: 0.65 }); for (let k = 0; k < 5; k++) BX(sl, 0.9, 0.05, 0.08, '#2b3240', 0, 0.35 + k * 0.38, -1.25); sol(-12.6, 37.6, -11.4, 40.6);
+    const sw = new THREE.Group(); sw.position.set(-4, 0, 36); g.add(sw); for (const sx of [-1.4, 1.4]) { CY(sw, 0.06, 0.06, 2.6, '#38b07a', sx, 1.25, -0.6, { rx: 0.2 }); CY(sw, 0.06, 0.06, 2.6, '#38b07a', sx, 1.25, 0.6, { rx: -0.2 }); } CY(sw, 0.06, 0.06, 2.9, '#38b07a', 0, 2.5, 0, { rz: Math.PI / 2 });
+    for (const sx of [-0.6, 0.6]) { for (const dx of [-0.22, 0.22]) CY(sw, 0.01, 0.01, 1.8, '#7f93a8', sx + dx, 1.6, 0); B(sw, 0.55, 0.06, 0.25, '#e05a4f', sx, 0.7, 0); } sol(-5.5, 35.3, -2.5, 36.7);
+  }
+  // the snowman place
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 2 + Math.cos(a) * 0.9, 0.05, 30 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(2, 0, 30);
+  spots.push({ id: 'snowgame', kind: 'snowgame', x: 2, z: 28.4, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
+  { const sl = new THREE.Group(); sl.position.set(-0.5, 0, 31.5); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
+  for (let k = 0; k < 30; k++) pile(-25 + (k * 3.7) % 38, 19.8 + ((k * 13) % 30), 0.6 + (k % 3) * 0.2);
+  // gardens around the house
+  for (const [x, z, s] of [[-24, -10, 1.3], [-20, -6, 1.1], [-24, -1, 1.4], [-19, 4, 1.0], [-15, -10.5, 1.2], [-23, 7, 1.1], [12.4, -10.5, 1.0], [12.4, -4, 1.1], [12.4, 3, 1.0]]) tree(x, z, s);
+  for (let x = -24; x < 24; x += 1.2) BX(g, 0.08, 1.2, 0.08, '#8a5a3c', x, 0.6, -12.5, { noline: true }); BX(g, 50, 0.08, 0.06, '#8a5a3c', 0, 1.0, -12.5, { noline: true });
+  // lamps, benches, bins along the roads
+  for (let x = -22; x < 14; x += 9) { lamp(x, 12.2); lamp(x + 4.5, 17.9); }
+  for (let z = 22; z < 43; z += 8) { lamp(14.5, z); lamp(21.6, z + 4); }
+  for (let x = 25; x < 102; x += 9) { if (Math.abs(x - 43) > 3) lamp(x, 43.6); lamp(x + 4.5, 50.6); }
+  for (let k = 0; k < 40; k++) pile(16 + (k * 2.3) % 86, k % 2 ? 51.9 : 43.7, 0.5);
+  // parked cars along the main road
+  for (const [x, c] of [[28, '#e05a4f'], [58, '#4a7fc8'], [74, '#f0b941'], [90, '#38b07a']]) { const m = car(c); m.position.set(x, 0, 49.1); g.add(m); sol(x - 1.6, 48.3, x + 1.6, 49.9); }
+  { const m = car('#a568c9'); m.position.set(-14, 0, 16.6); g.add(m); sol(-15.6, 15.8, -12.4, 17.4); }
+  // cars driving along the main road
+  for (const [c, x, z, dir] of [['#ffffff', 30, 45.6, 1], ['#e08a3a', 80, 48.4, -1], ['#4a7fc8', 60, 45.6, 1]]) { const m = car(c); m.position.set(x, 0, z); m.rotation.y = dir > 0 ? 0 : Math.PI; g.add(m); deco.cars.push({ m, z, dir }); }
+  // outer edges: where you can't walk
+  sol(-27, -22, -26, 66); sol(102.2, -22, 104, 44); sol(102.2, 50, 104, 66); sol(-26.5, -22, 24, -12.45); sol(23, -22, 104, 28); sol(-26, 52.6, 104, 66); sol(56.3, 28, 62, 30); sol(78, 28, 82, 30); sol(94, 28, 104, 30);
+  sol(40, 28, 46, 31); sol(29.5, 28, 30, 30.5);
+
+  /* --- the bus: line 5, from our street to the schools and back --- */
+  const makeBus = () => {
+    const bus = new THREE.Group(); g.add(bus); bus.visible = false;
     B(bus, 9, 2.6, 2.5, '#f0b941', 0, 1.75, 0); B(bus, 9.05, 0.35, 2.55, '#2f5a9e', 0, 1.0, 0); B(bus, 8.8, 0.2, 2.3, '#ffffff', 0, 3.1, 0);
     const glass = new THREE.MeshBasicMaterial({ color: '#bfe3ff' });
     for (let k = 0; k < 6; k++) for (const sd of [-1, 1]) { if (sd > 0 && k === 4) continue; PL(bus, 1.1, 0.9, glass, -3.4 + k * 1.35, 2.25, sd * 1.265, { ry: sd > 0 ? 0 : Math.PI }); }
     PL(bus, 2.2, 1.1, glass, 4.51, 2.2, 0, { ry: Math.PI / 2 }); PL(bus, 2.2, 1.0, glass, -4.51, 2.25, 0, { ry: -Math.PI / 2 });
-    PL(bus, 1.6, 0.45, basic(tex('busfront')), 4.52, 2.95, 0, { ry: Math.PI / 2 });
-    PL(bus, 1.3, 0.4, basic(tex('busfront')), 1.0, 2.95, 1.27);
+    PL(bus, 1.6, 0.45, basic(tex('busfront')), 4.52, 2.95, 0, { ry: Math.PI / 2 }); PL(bus, 1.3, 0.4, basic(tex('busfront')), 1.0, 2.95, 1.27);
     for (const x of [-2.9, 2.9]) for (const sd of [-1, 1]) { CY(bus, 0.5, 0.5, 0.35, '#22252d', x, 0.5, sd * 1.15, { rx: Math.PI / 2 }); CY(bus, 0.25, 0.25, 0.37, '#b8c6d4', x, 0.5, sd * 1.15, { rx: Math.PI / 2 }); }
     for (const sd of [-0.7, 0.7]) SP(bus, 0.16, new THREE.MeshBasicMaterial({ color: '#fff6cf' }), 4.5, 1.1, sd, { noline: true });
-    const door = new THREE.Group(); door.position.set(2.0, 0, 1.26); bus.add(door);
-    B(door, 1.25, 2.4, 0.06, '#9fc8ef', 0, 1.6, 0); BX(door, 0.03, 2.3, 0.02, '#2b3240', 0, 1.6, 0.04, { noline: true });
-    deco.buses[r.id] = { g: bus, door, stopX: 52, z: 4.9, zo };
-    spots.push({ id: 'bus', kind: 'bus', x: 53.5, z: 6.9 + zo, r: 2.4, label: 'תחנת אוטובוס', room: r.id });
-    if (extra) extra(g, sol);
-    return { g, made };
-  }
-  {
-    const r = R.street;
-    street(r, 0, [[36, 9, 5.2, '#e9d3b0', '#a0522d', 'הבית שלנו'], [46.5, 6.5, 11.5, '#cfe6d6', '#3f7d62', '', { flat: true, awning: '#e05a4f' }], [56.8, 7.5, 13.5, '#f1dcc4', '#7a4f3a', '', { flat: true, awning: '#4a7fc8' }], [69.5, 12, 7.5, '#eef3f8', '#38b07a', 'סופרמרקט', { flat: true, store: true, band: '#38b07a' }], [83, 10, 6.8, '#f3e7cf', '#6b4630', 'בית כנסת', { door: '#6b4630' }], [92.5, 6, 12.5, '#e3e3ef', '#5b6b8b', '', { flat: true }]], (g, sol) => {
-      const sm = new THREE.Group(); sm.position.set(66, 0, 12.5); g.add(sm); SP(sm, 0.6, snowMat, 0, 0.55, 0); SP(sm, 0.45, snowMat, 0, 1.4, 0); SP(sm, 0.32, snowMat, 0, 2.05, 0); mesh(new THREE.ConeGeometry(0.06, 0.32, 8), T('#f08a3a'), 0, 2.05, 0.42, { p: sm, rx: Math.PI / 2 }); for (const s2 of [-1, 1]) { SP(sm, 0.04, '#222', s2 * 0.11, 2.15, 0.28); CY(sm, 0.02, 0.02, 0.8, '#6b4630', s2 * 0.7, 1.55, 0, { rz: s2 * 1.0 }); } CY(sm, 0.35, 0.35, 0.1, '#e05a4f', 0, 1.78, 0); CY(sm, 0.2, 0.22, 0.4, '#1d1d22', 0, 2.5, 0); CY(sm, 0.32, 0.32, 0.04, '#1d1d22', 0, 2.3, 0); for (const y of [1.25, 1.45]) SP(sm, 0.05, '#222', 0, y, 0.44); sol(65.4, 11.9, 66.6, 13.1);
-      { const b2 = new THREE.Group(); b2.position.set(72, 0, 11.5); g.add(b2); B(b2, 1.8, 0.08, 0.5, '#8a5a3c', 0, 0.45, 0); B(b2, 1.8, 0.5, 0.08, '#8a5a3c', 0, 0.75, -0.22); for (const sx of [-0.8, 0.8]) B(b2, 0.08, 0.45, 0.45, '#2b3240', sx, 0.22, 0); B(b2, 1.8, 0.08, 0.5, snowMat, 0, 0.52, 0); sol(71.1, 11.2, 72.9, 11.8); }
-      { const sl = new THREE.Group(); sl.position.set(53.5, 0, 11.5); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
-    });
-    spots.push({ id: 'go', kind: 'go', x: 36, z: -1.3, r: 1.1, label: 'להיכנס הביתה', room: 'street', to: { room: 'entrance', x: 0.3, z: 7.5, h: Math.PI } });
-    spots.push({ id: 'go', kind: 'go', x: 69.5, z: -1.3, r: 1.1, label: 'להיכנס למכולת', room: 'street', to: { room: 'grocery', x: 70, z: 38.9, h: Math.PI } });
-    spots.push({ id: 'info', kind: 'info', x: 83, z: -1.3, r: 1.1, label: 'בית הכנסת', room: 'street', text: 'בית הכנסת — בקרוב נוכל להיכנס!' });
-  }
-  {
-    const r = R.schoolst, zo = 72;
-    street(r, zo, [[37, 9, 6.4, '#e8e0f3', '#6b4630', 'ספרייה', { door: '#6b4630' }], [49.5, 11, 6.2, '#d7e6f5', '#2f5a9e', 'תלמוד תורה', { door: '#2f5a9e' }], [63.5, 11, 6.2, '#f3e0ec', '#8a5aa0', 'בית ספר לבנות', { door: '#8a5aa0' }], [77.5, 8, 12.5, '#d9ecd9', '#3f7d62', '', { flat: true, awning: '#f0a030' }], [89, 9, 14.5, '#f1dcc4', '#a0522d', '', { flat: true }]], (g, sol) => {
-      for (let k = 0; k < 4; k++) { const sm = new THREE.Group(); sm.position.set(70 + k * 2.2, 0, 13); g.add(sm); SP(sm, 0.4 - k * 0.04, snowMat, 0, 0.35, 0); SP(sm, 0.28, snowMat, 0, 0.9, 0); }
-    });
-    spots.push({ id: 'go', kind: 'go', gender: 'boy', x: 49.5, z: -1.3 + zo, r: 1.1, label: 'להיכנס לתלמוד תורה', room: 'schoolst', to: { room: 'cheder', x: 35, z: 36.6, h: Math.PI } });
-    spots.push({ id: 'info', kind: 'info', gender: 'girl', x: 49.5, z: -1.3 + zo, r: 1.1, label: 'התלמוד תורה', room: 'schoolst', text: 'זה התלמוד תורה של הבנים. בית הספר שלך — הבניין הסגול!' });
-    spots.push({ id: 'go', kind: 'go', gender: 'girl', x: 63.5, z: -1.3 + zo, r: 1.1, label: 'להיכנס לבית הספר', room: 'schoolst', to: { room: 'gschool', x: 51, z: 36.6, h: Math.PI } });
-    spots.push({ id: 'info', kind: 'info', gender: 'boy', x: 63.5, z: -1.3 + zo, r: 1.1, label: 'בית הספר לבנות', room: 'schoolst', text: 'זה בית הספר של הבנות. התלמוד תורה שלך — הבניין הכחול!' });
-    spots.push({ id: 'go', kind: 'go', x: 37, z: -1.3 + zo, r: 1.1, label: 'להיכנס לספרייה', room: 'schoolst', to: { room: 'library', x: 88, z: 38.9, h: Math.PI } });
-  }
+    const door = new THREE.Group(); door.position.set(2.0, 0, 1.26); bus.add(door); B(door, 1.25, 2.4, 0.06, '#9fc8ef', 0, 1.6, 0);
+    return { g: bus, door };
+  };
+  deco.buses.toSchool = { ...makeBus(), route: [[-34, 14.2], [6, 14.2], [17.4, 14.2], [17.4, 46.0], [43, 46.0], [112, 46.0]], stops: { home: 1, school: 4 } };
+  deco.buses.toHome = { ...makeBus(), route: [[112, 48.3], [43, 48.3], [19.4, 48.3], [19.4, 16.0], [6, 16.0], [-34, 16.0]], stops: { school: 1, home: 4 } };
+  const shelter = (x, z, ry, name) => {
+    const st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = ry; g.add(st);
+    for (const sx of [-1.4, 1.4]) CY(st, 0.05, 0.05, 2.5, '#2b3240', sx, 1.25, -0.5);
+    B(st, 3.2, 0.12, 1.4, '#2f5a9e', 0, 2.55, -0.1); B(st, 3.25, 0.1, 1.45, snowMat, 0, 2.66, -0.1); PL(st, 3.0, 2.0, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.35 }), 0, 1.4, -0.75);
+    B(st, 2.2, 0.08, 0.4, '#8a5a3c', 0, 0.5, -0.45); B(st, 2.2, 0.06, 0.42, snowMat, 0, 0.56, -0.45);
+    CY(st, 0.04, 0.04, 2.8, '#7f93a8', 2.0, 1.4, 0.2); { const sg = new THREE.Group(); sg.position.set(2.0, 2.7, 0.2); st.add(sg); CY(sg, 0.32, 0.32, 0.05, '#38b07a', 0, 0, 0, { rx: Math.PI / 2 }); PL(sg, 0.5, 0.36, basic(tex('busnum')), 0, 0, 0.03); }
+    PL(st, 1.6, 0.4, basic(tex('sign', name)), 0, 2.25, -0.72);
+  };
+  shelter(6, 11.0, 0, 'תחנה: הבית'); sol(4.5, 10.2, 7.5, 10.7);
+  shelter(43, 42.4, 0, 'תחנה: בתי הספר'); sol(41.5, 41.6, 44.5, 42.1);
+  spots.push({ id: 'bus', kind: 'bus', stop: 'home', x: 6, z: 12.0, r: 2.2, label: 'תחנת אוטובוס', room: 'street' });
+  spots.push({ id: 'bus', kind: 'bus', stop: 'school', x: 43, z: 43.3, r: 2.2, label: 'תחנת אוטובוס', room: 'street' });
+
   { // falling snow follows the camera outside
     const N = 900, pos = new Float32Array(N * 3); for (let k = 0; k < N; k++) { pos[k * 3] = (Math.random() - 0.5) * 40; pos[k * 3 + 1] = Math.random() * 14; pos[k * 3 + 2] = (Math.random() - 0.5) * 30; }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -702,12 +801,8 @@ export function buildWorld(scene) {
     deco.school[girl ? 'girl' : 'boy'] = { room: id, teacherAt: [cx + 0.7, 30.65] };
     spots.push({ id: 'quiz', kind: 'quiz', x: cx - 0.3, z: 32.45, r: 0.75, label: girl ? 'חידון פרשת השבוע עם המורה' : 'חידון פרשת השבוע עם הרבי', room: id });
     spots.push({ id: 'letters', kind: 'letters', x: r.x0 + 1.1, z: 35.4, r: 0.9, label: 'תופסים אותיות — משחקון', room: id });
-    spots.push({ id: 'go', kind: 'go', x: cx, z: 37.2, r: 0.8, label: 'לצאת לרחוב', room: id, to: { room: 'schoolst', x: girl ? 63.5 : 49.5, z: 71.5, h: 0 } });
   }
   deco.quiz = QZ;
-  // the snowman-building place in the park, and the memory game on the living-room table
-  { const g = R.street.g; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 58 + Math.cos(a) * 0.9, 0.05, 12.6 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(58, 0, 12.6); }
-  spots.push({ id: 'snowgame', kind: 'snowgame', x: 58, z: 11.0, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
   spots.push({ id: 'memory', kind: 'memory', x: -9.3, z: 2.3, r: 0.8, label: 'משחק זיכרון', room: 'living' });
   // ---------- the supermarket ----------
   {
@@ -756,7 +851,6 @@ export function buildWorld(scene) {
     windowOn(r, 'e', 37.6, 1.2, 0.9, 1.8, '#ffffff');
     spots.push({ id: 'shoplist', kind: 'shoplist', x: 74.0, z: 36.8, r: 0.8, label: 'רשימת קניות של אמא — משחקון', room: 'grocery', pay: [74.0, 36.8] });
     spots.push({ id: 'treats', kind: 'treats', x: 72.6, z: 36.9, r: 0.7, label: 'לקנות לי משהו טעים', room: 'grocery' });
-    spots.push({ id: 'go', kind: 'go', x: 70, z: 39.2, r: 0.7, label: 'לצאת לרחוב', room: 'grocery', to: { room: 'street', x: 69.5, z: -0.5, h: 0 } });
   }
   // ---------- the library ----------
   {
@@ -782,33 +876,32 @@ export function buildWorld(scene) {
     spots.push({ id: 'books', kind: 'books', x: 85.0, z: 36.2, r: 1.1, label: 'פינת הקריאה — לבחור ספר', room: 'library' });
     spots.push({ id: 'books', kind: 'books', x: 90.6, z: 37.3, r: 0.8, label: 'הספרנית — להשאיל ספר', room: 'library' });
     spots.push({ id: 'sortbooks', kind: 'sortbooks', x: 89.4, z: 32.6, r: 0.8, label: 'מסדרים את הספרים — משחקון', room: 'library' });
-    spots.push({ id: 'go', kind: 'go', x: 88, z: 39.2, r: 0.7, label: 'לצאת לרחוב', room: 'library', to: { room: 'schoolst', x: 37, z: 71.5, h: 0 } });
   }
 
-  /* ---------- showing one room at a time ---------- */
-  let current = null;
-  function setRoom(id) {
-    current = R[id] || null;
-    for (const r of ROOMS) r.g.visible = r === current;
-    for (const o of doors) o.g.visible = !!current && o.rooms.includes(current.id);
-  }
-  function showAll() { current = null; for (const r of ROOMS) { r.g.visible = true; for (const s of Object.values(r.sides)) { s.tall.visible = false; s.low.visible = true; } } for (const o of doors) o.g.visible = true; }
+  /* ---------- what is shown: the building you are in shows its rooms (front walls low), every other building shows its outside ---------- */
+  let current = null, inside = null;
+  const shellOf = id => { for (const [k, v] of Object.entries(deco.shells)) if (v.rooms.includes(id)) return k; return null; };
+  for (const r of ROOMS) r.bld = shellOf(r.id);
+  R.street.g.visible = true;
+  function setRoom(id) { current = R[id] || null; inside = current ? current.bld : null; }
+  function showAll() { current = null; inside = null; for (const r of ROOMS) { r.g.visible = true; for (const s of Object.values(r.sides)) { s.tall.visible = false; s.low.visible = true; } } for (const o of doors) o.g.visible = true; for (const v of Object.values(deco.shells)) v.g.visible = false; }
+  const shown = {}; // building -> its rooms are drawn
+  const roomShown = id => { const r = R[id]; return !!r && (r.outdoor || !!shown[r.bld]); };
   let t = 0;
-  function update(dt, cam) {
+  function update(dt, cam, me) {
     t += dt;
-    if (deco.snow) deco.snow.visible = !!(current && current.outdoor);
-    if (deco.snow && current && current.outdoor) { const sn = deco.snow; sn.position.set(cam.x, 0, cam.z - 8); const a = sn.geometry.attributes.position, v = a.array; for (let i = 0; i < v.length; i += 3) { v[i + 1] -= dt * (1.2 + (i % 7) * 0.12); v[i] += Math.sin(t + i) * dt * 0.2; if (v[i + 1] < 0) v[i + 1] += 14; } a.needsUpdate = true; }
-    if (current) {
-      const r = current, cut = { n: cam.z < r.z0, s: cam.z > r.z1, w: cam.x < r.x0, e: cam.x > r.x1 };
-      for (const k in r.sides) { const s = r.sides[k]; s.cut = cut[k]; s.tall.visible = !s.cut; s.low.visible = s.cut; }
-      // door frames in a lowered wall turn see-through
-      for (const o of doors) {
-        if (!o.g.visible) continue;
-        const side = o.line === 'z' ? (o.c === r.z0 ? 'n' : o.c === r.z1 ? 's' : null) : (o.c === r.x0 ? 'w' : o.c === r.x1 ? 'e' : null);
-        const ghost = !!(side && r.sides[side].cut);
-        if (o.ghost !== ghost) { o.ghost = ghost; o.fm.opacity = ghost ? 0.18 : 1; o.fm.depthWrite = !ghost; for (const m of o.frame) m.userData.outlineParameters = { visible: !ghost }; if (o.front) o.slab.visible = !ghost; for (const sg of o.signs) sg.visible = !ghost; }
-      }
+    const out = !current || current.outdoor;
+    if (deco.snow) deco.snow.visible = out && !!current;
+    if (deco.snow && deco.snow.visible) { const sn = deco.snow; sn.position.set(cam.x, 0, cam.z - 8); const a = sn.geometry.attributes.position, v = a.array; for (let i = 0; i < v.length; i += 3) { v[i + 1] -= dt * (1.2 + (i % 7) * 0.12); v[i] += Math.sin(t + i) * dt * 0.2; if (v[i + 1] < 0) v[i + 1] += 14; } a.needsUpdate = true; }
+    if (!current) return;
+    for (const [k, v] of Object.entries(deco.shells)) {
+      const near = me ? Math.hypot(me.x - v.door.x, me.z - v.door.z) < 6 : false, isIn = k === inside;
+      shown[k] = isIn || near; v.g.visible = !isIn;
+      for (const id of v.rooms) { const r = R[id]; r.g.visible = shown[k]; for (const sk in r.sides) { const sd = r.sides[sk], cut = isIn && sk === 's'; sd.tall.visible = !cut; sd.low.visible = cut; } }
     }
+    for (const o of doors) { const r = R[o.rooms[0]]; o.g.visible = shown[r.bld]; const H = o.line === 'z', ghost = !!(H && inside === r.bld && o.rooms.every(id => R[id].bld === inside) && o.rooms.some(id => R[id].z1 === o.c)) || (H && inside === r.bld && o.out);
+      if (o.ghost !== ghost) { o.ghost = ghost; o.fm.opacity = ghost ? 0.18 : 1; o.fm.depthWrite = !ghost; for (const sg of o.signs) sg.visible = !ghost; } }
+    for (const l of deco.leaves) { const want = me && Math.hypot(me.x - l.x, me.z - l.z) < 2.6 ? 1 : 0; l.open += (want - l.open) * Math.min(1, dt * 6); l.hinge.rotation.y = l.open * 1.45; }
     for (let i = 0; i < deco.flames.length; i++) { const f = deco.flames[i], k = 1 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 29 + i) * 0.06; f.scale.set(0.8 * (2 - k) * 0.9, 1.7 * k, 0.8); f.rotation.z = Math.sin(t * 7 + i) * 0.08; }
     if (deco.mobile) deco.mobile.rotation.y += dt * 0.5;
     if (deco.duck) { deco.duck.position.y = 0.53 + Math.sin(t * 2) * 0.012; deco.duck.rotation.y = Math.sin(t * 0.7) * 0.4; }
@@ -816,7 +909,7 @@ export function buildWorld(scene) {
   // window spots must not sit inside furniture
   for (const s of spots) if (s.kind === 'window') for (let k = 0; k < 10 && obstacles.some(b => s.x > b.x0 - 0.3 && s.x < b.x1 + 0.3 && s.z > b.z0 - 0.3 && s.z < b.z1 + 0.3); k++) { s.x += s.look.nx * 0.2; s.z += s.look.nz * 0.2; s.r += 0.15; }
   const rooms = ROOMS.map(r => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 }));
-  return { obstacles, spots, rooms, deco, R, setRoom, showAll, update, get current() { return current && current.id; } };
+  return { obstacles, spots, rooms, deco, R, setRoom, showAll, update, roomShown, get inside() { return inside; }, get current() { return current && current.id; } };
 }
 
 export function roomAt(rooms, x, z) { return rooms.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) || null; }

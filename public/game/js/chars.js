@@ -75,15 +75,18 @@ export const OUTFITS = {
     { id: 'weekday', name: 'בגדי יום חול', top: '#cfe3f7', bottom: '#2c3550', shoe: '#1d1d22', collar: '#ffffff' },
     { id: 'shabbos', name: 'בגדי שבת', top: '#ffffff', bottom: '#1d1d22', shoe: '#111116', vest: '#1d1d22', collar: '#ffffff' },
     { id: 'sweater', name: 'סוודר', top: '#3f7d62', bottom: '#4a4f5a', shoe: '#3b2b25', collar: '#ffffff' },
+    { id: 'check', name: 'חולצה משובצת', top: '#c9573f', bottom: '#2c3550', shoe: '#3b2b25', collar: '#f4e9dc' },
     { id: 'uniform', name: 'מדי צבאות ה׳', top: '#4a7fc8', bottom: '#4a7fc8', shoe: '#7c5337', uniform: true },
   ],
   girl: [
     { id: 'school', name: 'בגדי בית ספר', top: '#dcecff', bottom: '#2c3550', legs: '#2c3550', shoe: '#1d1d22', collar: '#ffffff', band: '#2f5a9e' },
     { id: 'shabbos', name: 'בגדי שבת', top: '#ffffff', bottom: '#6b1f3b', legs: '#efe9df', shoe: '#1d1d22', collar: '#ffffff', band: '#6b1f3b' },
     { id: 'sweater', name: 'סוודר', top: '#8a6cc0', bottom: '#5a5f6a', legs: '#3a3f4a', shoe: '#3b2b25', collar: '#ffffff', band: '#8a6cc0' },
+    { id: 'dress', name: 'שמלה כחולה', top: '#3f6aa0', bottom: '#3f6aa0', legs: '#2c3550', shoe: '#1d1d22', collar: '#ffffff', band: '#ffffff' },
     { id: 'uniform', name: 'מדי צבאות ה׳', top: '#4a7fc8', bottom: '#4a7fc8', legs: '#24467f', shoe: '#7c5337', uniform: true },
   ],
 };
+export const COATS = { boy: [['#2f4d7a', 'כחול'], ['#4a4f5a', 'אפור'], ['#3f6b4a', 'ירוק']], girl: [['#7a2f4d', 'בורדו'], ['#2f4d7a', 'כחול'], ['#6a4c9c', 'סגול']] };
 export const outfitOf = (kind, id) => { const L = OUTFITS[kind === 'girl' ? 'girl' : 'boy']; return L.find(o => o.id === id) || L[0]; };
 
 // a payah: a thin curl spiralling down
@@ -224,6 +227,22 @@ export class Char {
   }
   setPose(name, dur = 1) { this.pose = name; this.poseT = 0; this.poseDur = dur; }
   bounce() { this.squash = 1; }
+  // a winter coat, scarf and woolly hat over the clothes
+  setCoat(on, color) {
+    if (this.coatParts) { for (const [m, par] of this.coatParts) par.remove(m); this.coatParts = null; }
+    this.coatOn = !!on; if (!on || !(this.kind === 'boy' || this.kind === 'girl')) return;
+    const parts = this.coatParts = [], p = this.body, girl = this.kind === 'girl', add = (m, par) => { par.add(m); parts.push([m, par]); m.castShadow = true; };
+    const C = T(color), dark = T(new THREE.Color(color).multiplyScalar(0.75).getStyle()), top = this.torsoTop;
+    const prof = girl ? [[0, .2], [.36, .2], [.33, .5], [.31, .8], [.33, 1.0], [.29, top], [0, top + 0.02]] : [[0, .36], [.32, .36], [.31, .6], [.33, .98], [.29, top], [0, top + 0.02]];
+    add(new THREE.Mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 36), C), p);
+    for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), T('#e9dcc6')); m.position.set(0, (girl ? 0.45 : 0.5) + k * 0.15, 0.33); add(m, p); }
+    { const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, top - (girl ? 0.2 : 0.36), 0.02), dark); m.position.set(0, (top + (girl ? 0.2 : 0.36)) / 2, 0.325); add(m, p); }
+    const scarf = T(girl ? '#f3d9e8' : '#e05a4f'); { const m = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 10, 24), scarf); m.rotation.x = Math.PI / 2; m.position.y = top + 0.02; add(m, p); const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.22, 4, 8), scarf); t.position.set(0.12, top - 0.18, 0.2); t.rotation.z = 0.15; add(t, p); }
+    for (const a of this.arms) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.098, 0.26, 4, 10), C); m.position.y = -0.2; add(m, a); const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), dark); cuff.position.y = -0.36; add(cuff, a); }
+    const hatC = T(girl ? '#f3d9e8' : '#2b3240'), h = new THREE.Mesh(new THREE.SphereGeometry(0.49, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42), hatC); h.position.set(0, 0.04, -0.02); h.rotation.x = -0.12; add(h, this.head);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 8, 32), girl ? T('#e8b9d2') : T('#3b4352')); rim.rotation.x = Math.PI / 2 - 0.12; rim.position.set(0, 0.17, -0.0); add(rim, this.head);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), girl ? T('#ffffff') : T('#e05a4f')); pom.position.set(0, 0.52, -0.06); add(pom, this.head);
+  }
   update(dt) {
     this.t += dt;
     const sp = this.speed, b = this.body, L = this.legs, A = this.arms;
