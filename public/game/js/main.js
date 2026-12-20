@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OutlineEffect } from '../lib/OutlineEffect.js';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
+import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt } from './world.js';
 import { sfx, sound, setMusic, speak, hasVoice } from './audio.js';
 
@@ -24,8 +25,6 @@ const ICON = {
 };
 
 /* ---------- settings / data ---------- */
-const RANKS = [{ n: 3, m: 'חסיד', f: 'חסידית' }, { n: 6, m: "עובד ה'", f: "עובדת ה'" }, { n: 10, m: 'חייל מצטיין', f: 'חיילת מצטיינת' }, { n: 15, m: 'תמים', f: 'תמימה' }];
-const MIVTZA_KIDS = [{ id: 'k1', name: 'שיינא' }, { id: 'k2', name: 'לוי' }, { id: 'k3', name: 'ישראליק' }, { id: 'k4', name: 'פריידי' }];
 const MISSIONS = [
   { id: 'mezuzah', title: 'לנשק 3 מזוזות', icon: 'mezuzah', target: 3, stars: 3 },
   { id: 'tzedakah', title: 'צדקה מהכסף שלי', icon: 'coin', target: 1, stars: 2 },
@@ -36,7 +35,7 @@ const MISSIONS = [
 ];
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffd56b" stroke="#c98914" stroke-width="1.6"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#e0a42a" stroke-width="1.3"/></svg>';
 const CUPSVG = c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="${c}" stroke="#8a5a0e" stroke-width="1"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="${c}" stroke-width="1.8"/><rect x="11" y="12.5" width="2" height="4" fill="${c}"/><rect x="7.5" y="16.5" width="9" height="3.5" rx="1" fill="#6b4630"/></svg>`;
-const ALLOWANCE = 5; // daily pocket money from Abba
+const ALLOWANCE = 10; // daily pocket money from Abba
 // trophies in the personal cabinet (one per shelf slot)
 const ACH = [
   { id: 's10', name: '10 כוכבים', icon: 'cupB', n: p => p.stars || 0, need: 10 },
@@ -49,7 +48,6 @@ const ACH = [
   { id: 'ng7', name: 'נעגל וואסער 7 פעמים', icon: 'negel', n: p => p.total.negel, need: 7 },
   { id: 'all3', name: '3 ימים — כל המשימות', icon: 'star', n: p => p.total.alldays, need: 3 },
 ];
-const STREET_STARS = 30; // players who are not in the mivtza open the street with stars
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const lsGet = k => { try { return localStorage.getItem(k) } catch (e) { return null } }, lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } };
@@ -62,34 +60,23 @@ async function api(path, body) {
   const r = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'content-type': 'application/json', 'x-family-key': famKey }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(r.status); return r.json();
 }
-let players = [], mivtza = null;
+let players = [];
 async function loadPlayers() {
   if (online) { try { const j = await api('/api/game'); players = j.players || []; lsSet(LOCAL, JSON.stringify(players)); return; } catch (e) { online = false; } }
   try { players = JSON.parse(lsGet(LOCAL) || '[]'); } catch (e) { players = []; }
 }
-async function loadMivtza() { if (!famKey) return; try { mivtza = await api('/api/data'); } catch (e) { mivtza = null; } }
 let saveT = 0;
 function savePlayer(p) {
   p.updated = Date.now(); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
   lsSet(LOCAL, JSON.stringify(players)); clearTimeout(saveT);
   saveT = setTimeout(() => { if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
 }
-// rank of a mivtza kid, computed from the mivtza app's marks (same rules as the app)
-function mivtzaRank(kidId) {
-  if (!mivtza || !kidId) return -1;
-  const cfg = mivtza.config || {}, start = cfg.start || '2026-12-01', sw = +cfg.switchHour || 14, keep = cfg.keepRank !== false;
-  const kidCfg = (cfg.kids || []).find(k => k.id === kidId); const shema = kidCfg && typeof kidCfg.shema === 'boolean' ? kidCfg.shema : (kidCfg && kidCfg.e ? /שמע/.test(kidCfg.e) : kidId !== 'k4');
-  const items = shema ? ['prep', 'shema', 'wash', 'basin'] : ['prep', 'wash', 'basin'];
-  const log = {}; for (const key of mivtza.marks || []) { const [, kid, day, item] = key.split('/'); if (kid === kidId) (log[day] = log[day] || {})[item] = 1; }
-  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, fromKey = k => { const [a, b, c] = k.split('-').map(Number); return new Date(a, b - 1, c, 12); };
-  const add = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
-  const now = new Date(); let cur = keyOf(now); if (now.getHours() >= sw) cur = add(cur, 1);
-  let run = 0, best = 0;
-  for (let k = start; k <= cur; k = add(k, 1)) { const d = log[k] || {}; if (items.every(i => d[i])) { run++; best = Math.max(best, run); } else if (k < cur) run = 0; }
-  const lvl = keep ? best : run; let ri = -1; RANKS.forEach((r, i) => { if (lvl >= r.n) ri = i; }); return ri;
-}
-const rankName = p => { const ri = mivtzaRank(p.mivtza); if (ri < 0) return p.mivtza ? (p.kind === 'girl' ? 'חיילת' : 'חייל') : `${p.stars} כוכבים`; return RANKS[ri][p.kind === 'girl' ? 'f' : 'm']; };
-const streetOpen = p => p.mivtza ? mivtzaRank(p.mivtza) >= 0 : p.stars >= STREET_STARS;
+// levels: stars are experience; every level opens new things to buy for your room
+const LV_NEED = L => 5 * (L - 1) * (L + 2) / 2; // 0, 10, 25, 45, 70, 100 ...
+const levelOf = xp => { let L = 1; while (L < 30 && xp >= LV_NEED(L + 1)) L++; return L; };
+const LV_TITLES = [['מתחיל', 'מתחילה'], ['עוזר קטן', 'עוזרת קטנה'], ['עוזר גדול', 'עוזרת גדולה'], ['זריז', 'זריזה'], ['חרוץ', 'חרוצה'], ['שמח', 'שמחה'], ['אלוף הבית', 'אלופת הבית'], ['כוכב', 'כוכבת'], ['כוכב זוהר', 'כוכבת זוהרת'], ['גיבור', 'גיבורה'], ['מנהיג', 'מנהיגה'], ['אלוף האלופים', 'אלופת האלופות']];
+const lvTitle = p => LV_TITLES[Math.min(levelOf(p.stars || 0), LV_TITLES.length) - 1][p.kind === 'girl' ? 1 : 0];
+const rankName = p => `רמה ${levelOf(p.stars || 0)} · ${lvTitle(p)}`;
 
 /* ---------- three.js setup ---------- */
 const canvas = $('#c');
@@ -171,7 +158,7 @@ function say(c, who, text, ms = 3200) {
 function toast(t, ms = 2200) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
 function plusAt(pos, text, html) { const v = pos.clone().project(camera); const el = document.createElement('div'); el.className = 'plus'; if (html) el.innerHTML = html; else el.textContent = text; el.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px'; $('#bubs').append(el); setTimeout(() => el.remove(), 1300); }
 function giveStars(n, pos) {
-  if (n <= 0) return; P.stars = (P.stars || 0) + n; sfx.star(); plusAt(pos || me.root.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `+${n} ★`);
+  if (n <= 0) return; const L0 = levelOf(P.stars || 0); P.stars = (P.stars || 0) + n; sfx.star(); const L1 = levelOf(P.stars); if (L1 > L0) setTimeout(() => levelUp(L1), 1400); plusAt(pos || me.root.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `+${n} ★`);
   const s = $('#stars'); s.classList.add('pulse'); setTimeout(() => s.classList.remove('pulse'), 180); hud(); savePlayer(P);
 }
 function completeMission(id, stars) {
@@ -239,7 +226,7 @@ function achIcon(icon) { return { cupB: CUPSVG('#d08a4a'), cupS: CUPSVG('#cfd6e0
 /* ---------- HUD ---------- */
 function hud() {
   if (!P) return;
-  $('#meName').textContent = P.name; $('#coins').innerHTML = COIN + (P.coins || 0); $('#meRank').textContent = rankName(P);
+  $('#meName').textContent = P.name; $('#coins').innerHTML = COIN + (P.coins || 0); $('#meRank').textContent = rankName(P); { const L = levelOf(P.stars || 0), a = LV_NEED(L), b = LV_NEED(L + 1); $('#meXp').style.width = Math.min(100, ((P.stars || 0) - a) / (b - a) * 100) + '%'; }
   $('#stars').innerHTML = STAR + (P.stars || 0);
   $('#blist').innerHTML = MISSIONS.map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
@@ -253,6 +240,7 @@ function tools() {
   $('#tSound').classList.toggle('off', !sound.on); $('#tMusic').classList.toggle('off', !sound.music); $('#tVoice').classList.toggle('off', !voiceOn());
   $('#tVoice').title = hasVoice() ? 'הקראה בקול' : 'הקראה בקול (אין קול עברי במחשב הזה)';
 }
+$('#tDecor').onclick = () => { if (mode === 'play' && !cine) openDecor(); };
 $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.on ? '1' : '0'); tools(); };
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
@@ -273,16 +261,15 @@ function showPlayers() {
 let fKind = 'boy';
 function newPlayer() {
   $('#fName').value = ''; $('#fAge').innerHTML = Array.from({ length: 16 }, (_, i) => `<option>${i + 3}</option>`).join(''); $('#fAge').value = '8';
-  $('#fMiv').innerHTML = '<option value="">לא במבצע</option>' + MIVTZA_KIDS.map(k => `<option value="${k.id}">כן — ${k.name}</option>`).join('');
   pickKind('boy'); show('newp'); setTimeout(() => $('#fName').focus(), 50);
 }
 function pickKind(k) { fKind = k; $$('#fKind button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
 $$('#fKind button').forEach(b => b.onclick = () => pickKind(b.dataset.k));
-$('#fName').oninput = () => { const v = $('#fName').value.trim(); const k = MIVTZA_KIDS.find(k => k.name === v); if (k) { $('#fMiv').value = k.id; const ages = { k1: 12, k2: 10, k3: 8, k4: 5 }; $('#fAge').value = String(ages[k.id]); pickKind(k.id === 'k1' || k.id === 'k4' ? 'girl' : 'boy'); } };
+$('#fName').oninput = () => { };
 $('#fCancel').onclick = showPlayers;
 $('#pform').onsubmit = e => {
   e.preventDefault(); const name = $('#fName').value.trim().slice(0, 20); if (!name) return;
-  const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, mivtza: $('#fMiv').value, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
+  const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
   savePlayer(p); startGame(p);
 };
 $('#startBtn').onclick = () => { sfx.pop(); setMusic(lsGet('game-music') !== '0'); showPlayers(); };
@@ -292,6 +279,8 @@ function startGame(p) {
   P = p; resetDay(); savePlayer(P);
   if (me) scene.remove(me.root);
   const k = K(); makeMe(); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; me.root.rotation.y = 0.3;
+  P.room = Object.assign(defaultRoom(P.kind === 'girl' ? 'girl' : 'boy'), P.room || {}); P.inv ||= [];
+  for (const g of ['boy', 'girl']) applyRoom(W.deco.kids[g].custom, g === (P.kind === 'girl' ? 'girl' : 'boy') ? P.room : defaultRoom(g));
   refreshCabinets(); portrait(); checkAch();
   camTarget.copy(me.root.position); mode = 'play'; show(null); hud(); tools(); lastRoom = '';
   enterRoom(k.room);
@@ -330,6 +319,7 @@ addEventListener('keydown', e => {
   if (mode === 'negel' && !e.repeat) { if (e.code === 'ArrowRight') negelPress('R'); if (e.code === 'ArrowLeft') negelPress('L'); if (e.code === 'Space' && mg && mg.step === 'pour') negelPour(); }
   if (e.code === 'Escape' && (mode === 'toys' || mode === 'negel')) endMini(true);
   if (e.code === 'Escape' && mode === 'dialog' && $('#panel').classList.contains('on')) closePanel();
+  if (e.code === 'Escape' && mode === 'decor') closeDecor();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
@@ -404,7 +394,7 @@ function interact() {
       checkAch(); setTimeout(() => openPanel('הארון האישי שלי', `<div class="wal"><span>${COIN} ${P.coins || 0} מטבעות בארנק</span><span>${STAR} ${P.stars || 0} כוכבים</span></div><div class="wal" style="font-size:17px;color:#5b6b8b">נתתי לצדקה עד היום: ${P.total.given} מטבעות</div><div class="ach">${ACH.map(a => { const v = Math.min(a.need, a.n(P)), got = !!P.ach[a.id]; return `<div class="${got ? 'got' : ''}"><i>${achIcon(a.icon)}</i>${esc(a.name)}<div class="bar"><b style="width:${v / a.need * 100}%"></b></div><small>${got ? 'זכיתי!' : `${v}/${a.need}`}</small></div>`; }).join('')}</div>`), 650);
       break;
     }
-    case 'door': sfx.boop(); { const need = P.mivtza ? `נפתח בדרגת ${P.kind === 'girl' ? 'חסידית' : 'חסיד'} במבצע` : `נפתח ב-${STREET_STARS} כוכבים`; toast(streetOpen(P) ? 'הרחוב, המכולת והחיידר — בשלב הבא של המשחק!' : `הרחוב ${need}`, 3200); } break;
+    case 'door': sfx.boop(); toast('הרחוב, המכולת ובית הספר — בקרוב מאוד!', 3200); break;
   }
 }
 function giveTzedakah(s, n) {
@@ -530,7 +520,7 @@ function endMini(quit) {
   if (quit || !g) { if (!P.done.toys) K().mess.forEach(m => m.visible = true); return; }
   let stars = 0, text = '';
   if (g.kind === 'toys') { stars = g.score >= g.goals[2] ? 3 : g.score >= g.goals[1] ? 2 : g.score >= g.goals[0] ? 1 : 0; text = `סידרת ${g.score} דברים במקום!`; if (stars) P.total.tidy++; P.best.toys = Math.max(P.best.toys || 0, g.score); if (!stars) K().mess.forEach(m => m.visible = !P.done.toys); }
-  if (g.kind === 'negel') { P.total.negel++; stars = g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1; text = g.mistakes === 0 ? 'בלי אף טעות!' : `${g.mistakes} טעויות — בפעם הבאה יותר טוב`; }
+  if (g.kind === 'negel') { P.total.negel++; setTimeout(() => { if (P) addCoins(g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); }, 1200); stars = g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1; text = g.mistakes === 0 ? 'בלי אף טעות!' : `${g.mistakes} טעויות — בפעם הבאה יותר טוב`; }
   const first = !P.done[g.kind] && stars > 0;
   results(stars ? 'כל הכבוד!' : 'כמעט!', stars, text + (stars ? '' : ` צריך לפחות ${g.goals[0]}`), () => {
     if (first) { P.done[g.kind] = true; giveStars(stars); me.setPose('cheer', 1.2); sfx.fanfare(); hud(); savePlayer(P);
@@ -617,6 +607,70 @@ function arrived(c) {
   savePlayer(P); checkAch();
 }
 
+/* ---------- my room: buying and decorating ---------- */
+let dec = null; // { cat, slot, sel, saved }
+const has = id => FREE.has(id) || P.inv.includes(id);
+function curOf(cat, slot) { const v = P.room[cat]; return Array.isArray(v) ? v[slot] : v; }
+function cfgWith(cat, slot, id) { const c = JSON.parse(JSON.stringify(P.room)); if (Array.isArray(c[cat])) c[cat][slot] = id; else c[cat] = id; return c; }
+function decorCamFor(cat, slot) {
+  const cu = K().custom, [cx, cz] = cu.center;
+  if (cat === 'pic') { const p = cu.pics[slot], w = p.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(p.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(2.6)).add(new THREE.Vector3(0, 0.3, 0)), look: w }; }
+  if (cat === 'shelf') { const w = cu.shelf[slot].g.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(cu.shelf[slot].g.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(1.8)).add(new THREE.Vector3(0, 0.2, 0)), look: w.clone().add(new THREE.Vector3(0, 0.15, 0)) }; }
+  if (cat === 'floor') { const f = cu.floor[slot], look = new THREE.Vector3(f.x, 0.4, f.z), d = new THREE.Vector3(cx - f.x, 0, cz - f.z).normalize(); return { pos: look.clone().add(d.multiplyScalar(2.4)).add(new THREE.Vector3(0, 1.6, 0)), look }; }
+  if (cat === 'blanket') { const [x, y, z] = cu.bedAt; return { pos: new THREE.Vector3(x + 2.6, y + 1.8, z + 1.8), look: new THREE.Vector3(x, y, z) }; }
+  return { pos: new THREE.Vector3(cx + 1.2, 6.2, cz + 5.2), look: new THREE.Vector3(cx, 0.6, cz - 0.4) };
+}
+function openDecor() {
+  const k = K(); if (curRoom !== k.room) { me.root.position.set(k.spawn.x, 0, k.spawn.z); enterRoom(k.room); }
+  dropCarry(); mode = 'decor'; dec = { cat: 'paint', slot: 0, sel: null, saved: JSON.parse(JSON.stringify(P.room)) };
+  $('#decor').classList.add('on'); $('#book').style.display = 'none'; $('#map').style.display = 'none'; $('#prompt').classList.remove('on');
+  sfx.whoosh(); renderDecor();
+}
+function closeDecor() {
+  if (!dec) return; applyRoom(K().custom, P.room); dec = null; mode = 'play';
+  $('#decor').classList.remove('on'); $('#book').style.display = ''; $('#map').style.display = ''; sfx.pop();
+}
+function renderDecor() {
+  const L = levelOf(P.stars || 0), cat = CATS.find(c => c.id === dec.cat);
+  $('#dWal').innerHTML = `<span>${COIN} ${P.coins || 0}</span><span>${STAR} רמה ${L}</span><button class="ghost" id="dX">✕</button>`;
+  $('#dX').onclick = closeDecor;
+  $('#dTabs').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === dec.cat ? 'on' : ''}">${c.icon} ${c.name}</button>`).join('');
+  $('#dTabs').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { dec.cat = b.dataset.c; dec.slot = 0; dec.sel = null; applyRoom(K().custom, P.room); sfx.pop(); renderDecor(); });
+  $('#dSlots').innerHTML = cat.slots ? `איזה מקום? ${Array.from({ length: cat.slots }, (_, i) => `<button data-s="${i}" class="${i === dec.slot ? 'on' : ''}">${i + 1}</button>`).join('')}` : '';
+  $('#dSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { dec.slot = +b.dataset.s; dec.sel = null; applyRoom(K().custom, P.room); sfx.pop(); renderDecor(); });
+  const list = CATALOG.filter(i => i.cat === dec.cat && !(i.pic === 'tzivosG' && P.kind !== 'girl') && !(i.pic === 'tzivos' && P.kind === 'girl'));
+  const cur = curOf(dec.cat, dec.slot);
+  $('#dGrid').innerHTML = list.map(i => { const own = has(i.id), lock = !own && i.lvl > L; return `<button class="it${i.id === (dec.sel || cur) ? ' sel' : ''}${i.id === cur ? ' cur' : ''}${lock ? ' lock' : ''}" data-i="${i.id}">${cardArt(i)}<span>${esc(i.name)}</span><small>${own ? (i.price ? 'שלי' : 'חינם') : lock ? `🔒 רמה ${i.lvl}` : `${COIN} ${i.price}`}</small></button>`; }).join('');
+  $('#dGrid').querySelectorAll('[data-i]').forEach(b => b.onclick = () => pickDecor(b.dataset.i));
+  decorBar();
+}
+function decorBar() {
+  const id = dec.sel, bar = $('#dBar');
+  if (!id) { bar.innerHTML = `<span class="msg">${dec.cat === 'pic' || dec.cat === 'floor' || dec.cat === 'shelf' ? 'בוחרים מקום, ואז לוחצים על משהו כדי לראות איך זה נראה' : 'לוחצים על משהו כדי לראות איך זה נראה בחדר'}</span><button class="go" id="dDone">סיימתי</button>`; $('#dDone').onclick = closeDecor; return; }
+  const it = item(id), L = levelOf(P.stars || 0);
+  if (it.lvl > L && !has(id)) bar.innerHTML = `<span class="msg">🔒 נפתח ברמה ${it.lvl} — עוד ${LV_NEED(it.lvl) - (P.stars || 0)} כוכבים</span><button class="ghost" id="dBack">חזרה</button>`;
+  else if ((P.coins || 0) < it.price) bar.innerHTML = `<span class="msg">חסרים לך ${it.price - (P.coins || 0)} מטבעות. אפשר להרוויח בסידור החדר ובמשחקונים!</span><button class="ghost" id="dBack">חזרה</button>`;
+  else bar.innerHTML = `<span class="msg">${esc(it.name)}</span><button class="go" id="dBuy">לקנות ב־${it.price} ${COIN}</button>`;
+  const back = $('#dBack'); if (back) back.onclick = () => { dec.sel = null; applyRoom(K().custom, P.room); renderDecor(); };
+  const buy = $('#dBuy'); if (buy) buy.onclick = () => { P.coins -= it.price; P.inv.push(id); sfx.coin(); setTimeout(() => sfx.fanfare(), 150); setChoice(id); toast(`קנית: ${it.name}! 🎉`, 2400); };
+}
+function setChoice(id) {
+  P.room = cfgWith(dec.cat, dec.slot, id); applyRoom(K().custom, P.room); dec.sel = null; savePlayer(P); hud();
+  const c = decorCamFor(dec.cat, dec.slot); sparkle(c.look.clone(), 26); renderDecor();
+}
+function pickDecor(id) {
+  const it = item(id); sfx.pop();
+  if (has(id)) { setChoice(id); return; }
+  dec.sel = id; applyRoom(K().custom, cfgWith(dec.cat, dec.slot, id)); renderDecor(); // try it on
+}
+function levelUp(L) {
+  if (!P) return; const bonus = 5 * L, opened = CATALOG.filter(i => i.lvl === L);
+  sfx.fanfare(); setTimeout(() => sfx.fanfare(), 400); for (let i = 0; i < 4; i++) setTimeout(() => sparkle(me.root.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1.5 + Math.random(), (Math.random() - 0.5) * 2)), 40), i * 250);
+  P.coins = (P.coins || 0) + bonus; savePlayer(P); hud();
+  if (mode !== 'play') { toast(`עלית לרמה ${L}! קיבלת ${bonus} מטבעות בונוס`, 3200); return; }
+  openPanel(`עלית לרמה ${L}!`, `<div class="lvlup"><div class="lvnum">⭐ ${L} ⭐</div><div style="font-size:22px;font-weight:800;margin:6px 0">${esc(P.name)} — ${esc(lvTitle(P))}</div><div class="wal"><span>מתנה: ${COIN} ${bonus} מטבעות</span></div>${opened.length ? `<div style="margin-top:10px;font-weight:700">עכשיו אפשר לקנות לחדר:</div><div class="unl">${opened.slice(0, 6).map(i => `<div class="it">${cardArt(i)}<span>${esc(i.name)}</span></div>`).join('')}</div>` : ''}</div>`);
+}
+
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
@@ -661,7 +715,8 @@ function update(dt) {
     camTarget.lerp(tgt, Math.min(1, dt * 6));
     const dd = mode === 'negel' ? 4.0 : dist, pp = mode === 'negel' ? 0.5 : pitch, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
-    if (cine) { // a short close-up, then back
+    if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
+    else if (cine) { // a short close-up, then back
       cine.t += dt; const ss = x => x * x * (3 - 2 * x), k = ss(Math.min(1, cine.t / 0.4)) * ss(Math.min(1, Math.max(0, (cine.dur - cine.t) / 0.5)));
       camera.position.lerp(cine.pos, k); camera.lookAt(camTarget.clone().lerp(cine.look, k)); if (cine.t >= cine.dur) cine = null;
       me.root.visible = camera.position.distanceTo(me.root.position.clone().add(new THREE.Vector3(0, 1.1, 0))) > 1.3; // don't block the view
@@ -680,6 +735,7 @@ function update(dt) {
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
   storyTick(dt);
+  if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);
   // flying objects
   for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); f.obj.position.lerpVectors(f.from, f.to, k); f.obj.position.y += Math.sin(k * Math.PI) * 1.0; f.obj.rotation.x += dt * 8; if (k >= 1) { flying.splice(i, 1); f.done && f.done(); } }
@@ -695,7 +751,7 @@ function loop() { const dt = Math.min(0.05, clock.getDelta()); update(dt); fx.re
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
 (async () => {
-  await Promise.all([loadPlayers(), loadMivtza()]);
+  await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

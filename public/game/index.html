@@ -116,6 +116,32 @@ button{font:inherit;cursor:pointer}
 #tools button{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.92);box-shadow:0 4px 0 #2f5a9e55;display:grid;place-items:center}
 #tools button svg{width:26px;height:26px}
 #tools button.off{opacity:.45}
+#tools button.big{width:auto;padding:0 16px;font-size:19px;font-weight:800;color:var(--navy);background:#fff6dc;border:3px solid var(--gold)}
+#me .xp{height:8px;width:130px;background:#e3eaf6;border-radius:9px;margin-top:5px;overflow:hidden}#me .xp i{display:block;height:100%;background:linear-gradient(90deg,#f0b941,#ffd56b);border-radius:9px;transition:width .6s}
+#decor{position:absolute;top:0;bottom:0;right:0;width:min(420px,46vw);background:rgba(255,255,255,.97);box-shadow:-10px 0 30px rgba(0,0,0,.25);display:none;flex-direction:column;pointer-events:auto;border-left:4px solid var(--gold);z-index:6}
+#decor.on{display:flex;animation:slideIn .35s cubic-bezier(.3,1.3,.6,1)}
+@keyframes slideIn{from{transform:translateX(100%)}}
+#decor header{padding:14px 16px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#decor header h3{margin:0;font-size:24px}
+#decor .wal{margin:0;font-size:18px}
+#dTabs{display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap}
+#dTabs button{border:3px solid #e3eaf6;background:#f5f8fe;border-radius:14px;padding:6px 10px;font-size:16px;font-weight:700;color:var(--navy)}
+#dTabs button.on{border-color:var(--gold);background:#fff6dc}
+#dSlots{display:flex;gap:6px;padding:0 12px 8px;align-items:center;font-size:15px;color:#5b6b8b}
+#dSlots button{width:36px;height:36px;border-radius:50%;border:3px solid #e3eaf6;background:#fff;font-weight:800;font-size:17px}
+#dSlots button.on{border-color:var(--blue);background:#dcecff}
+#dGrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:4px 12px 12px;align-content:start}
+.it{position:relative;border:3px solid #e3eaf6;background:#f9fbff;border-radius:16px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;font-weight:700;color:var(--navy);min-height:120px}
+.it:hover{border-color:#b9cbe8}.it.sel{border-color:var(--blue);background:#eaf3ff;box-shadow:0 0 0 3px #4a7fc855}.it.cur::after{content:'✓';position:absolute;top:4px;left:6px;color:#38b07a;font-size:18px}
+.it img{width:74px;height:58px;object-fit:cover;border-radius:6px;border:2px solid #d8c6a6}.it img.sw{width:60px;height:60px;border-radius:12px}.it .rnd{border-radius:50% !important}
+.it .sw{display:block;width:60px;height:60px;border-radius:12px;border:2px solid #0002}.it .ico{font-size:40px;line-height:60px}
+.it small{font-size:13px;color:#8a5a0e;display:flex;align-items:center;gap:3px}.it small svg{width:16px;height:16px}
+.it.lock{opacity:.6}.it.lock small{color:#8a96b0}
+#dBar{padding:12px 16px 16px;border-top:2px solid #eef2f8;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#dBar .msg{font-size:16px;font-weight:700;color:#5b6b8b}
+#dBar button{font-size:20px;display:flex;align-items:center;gap:6px}#dBar button svg,#dWal svg{width:24px;height:24px}
+.lvlup{text-align:center}.lvlup .lvnum{font-size:64px;font-weight:900;color:#f0b941;text-shadow:0 4px 0 #8a5a0e33;line-height:1}
+.lvlup .unl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}.lvlup .unl .it{width:110px;min-height:auto}
 .bub{position:absolute;transform:translate(-50%,-100%);background:#fff;border:3px solid var(--navy);border-radius:18px;padding:8px 14px;font-size:19px;font-weight:700;max-width:260px;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.2)}
 .bub:after{content:"";position:absolute;top:100%;left:50%;margin-left:-10px;border:10px solid transparent;border-top-color:var(--navy)}
 .bub .who{display:block;font-size:13px;color:#8a5a0e}
@@ -172,7 +198,6 @@ button{font:inherit;cursor:pointer}
     <label for="fAge">גיל</label><select id="fAge"></select>
     <label>דמות</label>
     <div class="pick" id="fKind"><button type="button" data-k="boy"><img src="img/boy.png" alt="">בן</button><button type="button" data-k="girl"><img src="img/girl.png" alt="">בת</button></div>
-    <label for="fMiv">רשום/ה במבצע?</label><select id="fMiv"></select>
     <div class="row"><button class="big" style="font-size:24px;padding:10px 30px">שמירה</button><button type="button" class="ghost" id="fCancel">ביטול</button></div>
   </form>
 </section>
@@ -182,20 +207,21 @@ button{font:inherit;cursor:pointer}
 <section class="screen" id="res"><div class="form"><h3 class="ttl" id="resT"></h3><div class="s3" id="resS"></div><p id="resP"></p><div class="row" style="justify-content:center"><button class="big" id="resOk" style="font-size:24px;padding:10px 40px">המשך</button></div></div></section>
 
 <div id="hud">
-  <div id="me" class="chip"><img id="meImg" alt=""><div><b id="meName"></b><span id="meRank"></span></div></div>
+  <div id="me" class="chip"><img id="meImg" alt=""><div><b id="meName"></b><span id="meRank"></span><div class="xp"><i id="meXp"></i></div></div></div>
   <div id="stars"></div>
   <div id="coins" title="הארנק שלי"></div>
   <canvas id="map" width="480" height="440"></canvas>
   <div id="book" class="chip"><h4><span>המשימות של היום</span><small>M — לפתוח/לסגור</small></h4><ul id="blist"></ul></div>
   <div id="room"></div>
   <div id="toast"></div>
+  <aside id="decor"><header><h3>🎨 החדר שלי</h3><div class="wal" id="dWal"></div></header><div id="dTabs"></div><div id="dSlots"></div><div id="dGrid"></div><div id="dBar"></div></aside>
   <div id="call"></div>
   <div id="notes"></div>
   <div id="mg"><div id="mgTime"></div><div id="mgScore"></div></div>
   <div id="hands"><div class="dots" id="hdots"></div><button id="hR" data-h="R"></button><button id="hL" data-h="L"></button></div>
   <div id="prompt"><kbd>רווח</kbd><span id="promptT"></span></div>
   <div id="keys">חיצים — הליכה · רווח — פעולה · עכבר — לסובב את המצלמה · גלגלת — זום</div>
-  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button></div>
+  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button></div>
   <div id="bubs"></div>
 </div>
 <script type="module" src="js/main.js"></script>
