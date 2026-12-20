@@ -322,6 +322,12 @@ function tools() {
 $('#guide').onclick = e => { if (e.target.id === 'goBtn') { e.stopPropagation(); autoNav = !autoNav; if (autoNav) sfx.pop(); } };
 $('#prompt').onclick = e => { e.stopPropagation(); if (mode === 'play' && !cine) interact(); };
 $('#tDecor').onclick = () => { if (mode === 'play' && !cine) openDecor(); };
+function openMyBooks() {
+  const mine = (P.room.books || []).map(item).filter(Boolean);
+  openPanel('הספרים שלי 📚', mine.length ? `<div class="opts">${mine.map(b => `<button class="opt" data-b="${b.story}"><span style="font-size:40px;display:block;background:${b.spine};border-radius:12px;padding:6px">${b.ico}</span><span>${esc(b.name)}</span></button>`).join('')}</div>` : `<p style="text-align:center;font-size:19px">עוד אין לך ספרים משלך.<br>אפשר לקנות ספרים בכפתור "🎨 החדר שלי" ← "📚 הספרים שלי", מהדמי כיס.</p>`,
+    b => b.querySelectorAll('[data-b]').forEach(btn => btn.onclick = () => { closePanel(); setTimeout(() => readBook(STORIES[+btn.dataset.b], 0), 250); }));
+}
+document.addEventListener('click', e => { if (e.target && e.target.id === 'myBooks') { closePanel(); setTimeout(openMyBooks, 200); } });
 $('#tAlbum').onclick = () => { if (mode === 'play' && !cine) openAlbum(); };
 $('#tClothes').onclick = () => { if (mode !== 'play' || cine) return; if (W.R[curRoom] && W.R[curRoom].bld === 'house') interact(W.spots.find(s => s.kind === 'wardrobe' && s.gender === (P.kind === 'girl' ? 'girl' : 'boy'))); else toast('את הבגדים מחליפים בבית, בארון 🏠', 2400); };
 $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.on ? '1' : '0'); tools(); };
@@ -501,7 +507,7 @@ function interact(over) {
     }
     case 'cabinet': {
       closeUp(s.at, { dist: 1.9, h: 0.25, dur: 1.1 });
-      checkAch(); setTimeout(() => openPanel('הארון האישי שלי', `<div style="text-align:center;margin-bottom:8px"><button class="btn" onclick="document.getElementById('tAlbum').click()">📒 האלבום שלי (${(P.album || []).length}/${STICKERS.length})</button></div><div class="wal"><span>${COIN} ${P.coins || 0} מטבעות בארנק</span><span>${STAR} ${P.stars || 0} כוכבים</span></div><div class="wal" style="font-size:17px;color:#5b6b8b">נתתי לצדקה עד היום: ${P.total.given} מטבעות</div><div class="ach">${ACH.map(a => { const v = Math.min(a.need, a.n(P)), got = !!P.ach[a.id]; return `<div class="${got ? 'got' : ''}"><i>${achIcon(a.icon)}</i>${esc(a.name)}<div class="bar"><b style="width:${v / a.need * 100}%"></b></div><small>${got ? 'זכיתי!' : `${v}/${a.need}`}</small></div>`; }).join('')}</div>`), 650);
+      checkAch(); setTimeout(() => openPanel('הארון האישי שלי', `<div style="text-align:center;margin-bottom:8px"><button class="btn" onclick="document.getElementById('tAlbum').click()">📒 האלבום שלי (${(P.album || []).length}/${STICKERS.length})</button> <button class="btn" id="myBooks">📚 הספרים שלי (${(P.room.books || []).length})</button></div><div class="wal"><span>${COIN} ${P.coins || 0} מטבעות בארנק</span><span>${STAR} ${P.stars || 0} כוכבים</span></div><div class="wal" style="font-size:17px;color:#5b6b8b">נתתי לצדקה עד היום: ${P.total.given} מטבעות</div><div class="ach">${ACH.map(a => { const v = Math.min(a.need, a.n(P)), got = !!P.ach[a.id]; return `<div class="${got ? 'got' : ''}"><i>${achIcon(a.icon)}</i>${esc(a.name)}<div class="bar"><b style="width:${v / a.need * 100}%"></b></div><small>${got ? 'זכיתי!' : `${v}/${a.need}`}</small></div>`; }).join('')}</div>`), 650);
       break;
     }
     case 'door': sfx.boop(); toast('הרחוב, המכולת ובית הספר — בקרוב מאוד!', 3200); break;
@@ -715,6 +721,8 @@ function decorCamFor(cat, slot) {
   if (cat === 'shelf') { const w = cu.shelf[slot].g.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(cu.shelf[slot].g.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(1.8)).add(new THREE.Vector3(0, 0.2, 0)), look: w.clone().add(new THREE.Vector3(0, 0.15, 0)) }; }
   if (cat === 'furn') { const f = cu.furn[slot], look = new THREE.Vector3(f.x, 0.5, f.z), d = new THREE.Vector3(cx - f.x, 0, cz - f.z).normalize(); return { pos: look.clone().add(d.multiplyScalar(2.8)).add(new THREE.Vector3(0, 1.7, 0)), look }; }
   if (cat === 'floor') { const f = cu.floor[slot], look = new THREE.Vector3(f.x, 0.4, f.z), d = new THREE.Vector3(cx - f.x, 0, cz - f.z).normalize(); return { pos: look.clone().add(d.multiplyScalar(2.4)).add(new THREE.Vector3(0, 1.6, 0)), look }; }
+  if (cat === 'book') return decorCamFor('shelf', 0);
+  if (cat === 'curtain' && cu.curtains && cu.curtains[0]) { const w = cu.curtains[0].parent.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(cu.curtains[0].parent.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(2.6)).add(new THREE.Vector3(0, 0.3, 0)), look: w }; }
   if (cat === 'blanket') { const [x, y, z] = cu.bedAt; return { pos: new THREE.Vector3(x + 2.6, y + 1.8, z + 1.8), look: new THREE.Vector3(x, y, z) }; }
   return { pos: new THREE.Vector3(cx + 1.2, 6.2, cz + 5.2), look: new THREE.Vector3(cx, 0.6, cz - 0.4) };
 }
@@ -740,7 +748,7 @@ function renderDecor() {
   $('#dSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { dec.slot = +b.dataset.s; dec.sel = null; applyRoom(K().custom, P.room); sfx.pop(); renderDecor(); });
   const list = CATALOG.filter(i => i.cat === dec.cat && !(i.pic === 'tzivosG' && P.kind !== 'girl') && !(i.pic === 'tzivos' && P.kind === 'girl'));
   const cur = curOf(dec.cat, dec.slot);
-  $('#dGrid').innerHTML = list.map(i => { const own = has(i.id), lock = !own && i.lvl > L; const can = !own && !lock && i.price <= (P.coins || 0); return `<button class="it${i.id === (dec.sel || cur) ? ' sel' : ''}${i.id === cur ? ' cur' : ''}${lock ? ' lock' : ''}${can ? ' can' : ''}" data-i="${i.id}">${cardArt(i)}<span>${esc(i.name)}</span><small>${own ? (i.price ? 'שלי' : 'חינם') : lock ? `🔒 רמה ${i.lvl}` : `${COIN} ${i.price}`}</small></button>`; }).join('');
+  $('#dGrid').innerHTML = list.map(i => { const own = has(i.id), lock = !own && i.lvl > L; const can = !own && !lock && i.price <= (P.coins || 0); return `<button class="it${i.id === (dec.sel || cur) ? ' sel' : ''}${i.id === cur ? ' cur' : ''}${lock ? ' lock' : ''}${can ? ' can' : ''}" data-i="${i.id}">${cardArt(i)}<span>${esc(i.name)}</span><small>${own ? (i.cat === 'book' ? 'שלי · לקרוא 📖' : i.price ? 'שלי' : 'חינם') : lock ? `🔒 רמה ${i.lvl}` : `${COIN} ${i.price}`}</small></button>`; }).join('');
   $('#dGrid').querySelectorAll('[data-i]').forEach(b => b.onclick = () => pickDecor(b.dataset.i));
   decorBar();
 }
@@ -752,7 +760,7 @@ function decorBar() {
   else if ((P.coins || 0) < it.price) bar.innerHTML = `<span class="msg">חסרים לך ${it.price - (P.coins || 0)} מטבעות. אפשר להרוויח בסידור החדר ובמשחקונים!</span><button class="ghost" id="dBack">חזרה</button>`;
   else bar.innerHTML = `<span class="msg">${esc(it.name)}</span><button class="go" id="dBuy">לקנות ב־${it.price} ${COIN}</button>`;
   const back = $('#dBack'); if (back) back.onclick = () => { dec.sel = null; applyRoom(K().custom, P.room); renderDecor(); };
-  const buy = $('#dBuy'); if (buy) buy.onclick = () => { P.coins -= it.price; P.inv.push(id); sfx.coin(); setTimeout(() => sfx.fanfare(), 150); setChoice(id); toast(`קנית: ${it.name}! 🎉`, 2400); };
+  const buy = $('#dBuy'); if (buy) buy.onclick = () => { P.coins -= it.price; P.inv.push(id); sfx.coin(); setTimeout(() => sfx.fanfare(), 150); if (it.cat === 'book') { P.room.books = [...(P.room.books || []), id]; applyRoom(K().custom, P.room); dec.sel = null; savePlayer(P); hud(); renderDecor(); toast(`הספר "${it.name}" שלך! הוא על המדף בחדר — לוחצים עליו כדי לקרוא 📖`, 3400); return; } setChoice(id); toast(`קנית: ${it.name}! 🎉`, 2400); };
 }
 function setChoice(id) {
   P.room = cfgWith(dec.cat, dec.slot, id); applyRoom(K().custom, P.room); dec.sel = null; savePlayer(P); hud();
@@ -760,6 +768,7 @@ function setChoice(id) {
 }
 function pickDecor(id) {
   const it = item(id); sfx.pop();
+  if (it.cat === 'book') { if (has(id)) { closeDecor(); setTimeout(() => readBook(STORIES[it.story], 0), 300); return; } dec.sel = id; applyRoom(K().custom, { ...P.room, books: [...(P.room.books || []), id] }); renderDecor(); return; }
   if (has(id)) { setChoice(id); return; }
   dec.sel = id; applyRoom(K().custom, cfgWith(dec.cat, dec.slot, id)); renderDecor(); // try it on
 }

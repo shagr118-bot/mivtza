@@ -134,7 +134,7 @@ export function buildWorld(scene) {
   for (const r of ROOMS) {
     const t = floorTex(r.floor); t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = r.floor[3] || 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep);
     if (r.floor[0] === 'tile') t.magFilter = THREE.NearestFilter;
-    PL(r.g, r.x1 - r.x0, r.z1 - r.z0, mat({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, r.outdoor ? 0.0 : 0.012, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
+    r.floorMesh = PL(r.g, r.x1 - r.x0, r.z1 - r.z0, mat({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, r.outdoor ? 0.0 : 0.012, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
   }
 
   /* walls: every room has its own four walls, each with a tall and a low version */
@@ -267,7 +267,7 @@ export function buildWorld(scene) {
     BX(g, 0.035, h, 0.03, WHITE, 0, 0, 0.02, { noline: true }); BX(g, w, 0.035, 0.03, WHITE, 0, 0, 0.02, { noline: true });
     B(g, w + 0.3, 0.06, 0.2, WHITE, 0, -h / 2 - 0.07, 0.08); // sill
     CY(g, 0.02, 0.02, w + 0.7, '#8a5a3c', 0, h / 2 + 0.16, 0.1, { rz: Math.PI / 2 });
-    for (const s of [-1, 1]) B(g, 0.26, h + 0.32, 0.06, curtain, s * (w / 2 + 0.2), 0.02, 0.1);
+    g.userData.curtains = [-1, 1].map(s => B(g, 0.26, h + 0.32, 0.06, curtain, s * (w / 2 + 0.2), 0.02, 0.1));
     return g;
   }
   function clock(r, side, along, y) { const g = onWall(r, side, along, y); CY(g, 0.22, 0.22, 0.05, '#ffffff', 0, 0, 0.03, { rx: Math.PI / 2, seg: 28 }); mesh(new THREE.TorusGeometry(0.22, 0.025, 8, 28), T('#2f5a9e'), 0, 0, 0.05, { p: g }); BX(g, 0.02, 0.14, 0.01, '#222', 0, 0.06, 0.06, { noline: true }); BX(g, 0.1, 0.02, 0.01, '#222', 0.04, 0, 0.06, { noline: true }); }
@@ -343,10 +343,10 @@ export function buildWorld(scene) {
     wardrobe(put(r, -5.97, -9.1, -Math.PI / 2, [1.6, 0.6], 'e'), 1.6, 2.0, 0.6, '#cfe0f0', '#2f5a9e');
     const tb = put(r, -6.0, -6.9, -Math.PI / 2, [1.06, 0.7]); toyBoxAt(tb);
     const rg = rug(r, -8.6, -7.9, 1.45, 0, '#4a7fc8', '#9fd0f5', true);
-    windowOn(r, 'w', -7.3, 1.2, 1.0, 1.5, '#9fd0f5'); windowOn(r, 'n', -6.55, 0.95, 0.8, 1.8, '#9fd0f5');
+    const cw = [windowOn(r, 'w', -7.3, 1.2, 1.0, 1.5, '#9fd0f5'), windowOn(r, 'n', -6.55, 0.95, 0.8, 1.8, '#9fd0f5')].flatMap(g => g.userData.curtains);
     const pics = [picture(r, 'n', -9.4, 1.6, 1.0, 0.75, tex('tzivos', false), '#f0b941'), picture(r, 'e', -6.9, 1.55, 0.9, 0.65, tex('alefbet'), '#e05a4f'), picture(r, 'n', -8.0, 1.7, 0.55, 0.7, tex('landscape'))];
     const shelf = shelfOnWall(r, 'e', -10.6, 1.45, 1.2, () => { });
-    const custom = { r, blankets: bk.userData.blankets, rugs: rg, pics, floor: [{ x: -7.25, z: -9.6 }, { x: -10.7, z: -5.75 }], shelf: [{ g: shelf }], furn: [{ x: -7.75, z: -11.4, ry: 0 }, { x: -11.45, z: -8.2, ry: Math.PI / 2 }, { x: -6.5, z: -5.6, ry: Math.PI }], bedAt: [-11.27, 0.9, -10.6], center: [-8.7, -8.5] };
+    const custom = { r, blankets: bk.userData.blankets, rugs: rg, pics, floor: [{ x: -7.25, z: -9.6 }, { x: -10.7, z: -5.75 }], curtains: cw, floorMesh: r.floorMesh, shelf: [{ g: shelf }], furn: [{ x: -7.75, z: -11.4, ry: 0 }, { x: -11.45, z: -8.2, ry: Math.PI / 2 }, { x: -6.5, z: -5.6, ry: Math.PI }], bedAt: [-11.27, 0.9, -10.6], center: [-8.7, -8.5] };
     const ns = negelSet(r.g, -10.42, -8.85); negelSet(r.g, -8.35, -10.75);
     const mess = [['#e05a4f', -9.1, -6.9, 0], ['#4a7fc8', -7.5, -8.7, 1], ['#38b07a', -9.8, -8.0, 0], ['#a568c9', -7.3, -6.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
     const cab = trophyCab(put(r, -11.6, -5.85, Math.PI / 2, [0.9, 0.45]), '#cfe0f0');
@@ -372,10 +372,10 @@ export function buildWorld(scene) {
     const tb = put(r, -4.95, -5.85, Math.PI / 2, [1.06, 0.7]); toyBoxAt(tb);
     { const p = put(r, 0.35, -6.2, -Math.PI / 2, [0.9, 0.6]); B(p, 0.9, 0.55, 0.55, '#ffe9c2', 0, 0.28, 0); mesh(new THREE.ConeGeometry(0.62, 0.38, 4), T('#e05a4f'), 0, 0.74, 0, { p, ry: Math.PI / 4, s: [1, 1, 0.65] }); for (const x of [-0.22, 0.22]) BX(p, 0.16, 0.16, 0.01, '#a8dcff', x, 0.32, 0.28, { noline: true }); BX(p, 0.14, 0.24, 0.01, '#b5653a', 0, 0.12, 0.28, { noline: true }); }
     const rg = rug(r, -2.4, -7.8, 1.3, 0, '#ffc0d4', '#ffe3ec', true);
-    windowOn(r, 'n', -3.55, 0.9, 0.85, 1.75, '#ffc0d4');
+    const cw = windowOn(r, 'n', -3.55, 0.9, 0.85, 1.75, '#ffc0d4').userData.curtains;
     const pics = [picture(r, 'w', -10.3, 1.6, 0.9, 0.68, tex('tzivos', true), '#f0b941'), picture(r, 'e', -8.6, 1.65, 0.6, 0.72, tex('flowers')), picture(r, 'n', -1.45, 1.75, 0.6, 0.7, tex('landscape'))];
     const shelf = shelfOnWall(r, 'w', -8.6, 1.5, 1.0, () => { });
-    const custom = { r, blankets: gb, rugs: rg, pics, floor: [{ x: -1.0, z: -5.8 }, { x: -3.55, z: -10.4 }], shelf: [{ g: shelf }], furn: [{ x: -1.3, z: -11.4, ry: 0 }, { x: 0.5, z: -10.4, ry: -Math.PI / 2 }, { x: -4.9, z: -5.6, ry: Math.PI }], bedAt: [-3.55, 0.8, -10.85], center: [-2.25, -8.5] };
+    const custom = { r, blankets: gb, rugs: rg, pics, floor: [{ x: -1.0, z: -5.8 }, { x: -3.55, z: -10.4 }], curtains: cw, floorMesh: r.floorMesh, shelf: [{ g: shelf }], furn: [{ x: -1.3, z: -11.4, ry: 0 }, { x: 0.5, z: -10.4, ry: -Math.PI / 2 }, { x: -4.9, z: -5.6, ry: Math.PI }], bedAt: [-3.55, 0.8, -10.85], center: [-2.25, -8.5] };
     const ns = negelSet(r.g, -4.15, -9.35);
     const mess = [['#ff8fb1', -3.3, -7.0, 0], ['#ffd56b', -1.5, -8.0, 1], ['#a568c9', -2.0, -6.2, 0], ['#38b07a', -3.9, -8.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
     const cab = trophyCab(put(r, 0.6, -7.25, -Math.PI / 2, [0.9, 0.45]), '#f3d9e8');

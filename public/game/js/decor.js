@@ -34,8 +34,34 @@ export const CATS = [
   { id: 'furn', name: 'רהיטים', icon: '🛋️', slots: 3 },
   { id: 'floor', name: 'חפצים לחדר', icon: '🧸', slots: 2 },
   { id: 'shelf', name: 'על המדף', icon: '⏰', slots: 1 },
+  { id: 'curtain', name: 'וילונות', icon: '🪟' },
+  { id: 'parquet', name: 'רצפה', icon: '🟫' },
+  { id: 'book', name: 'הספרים שלי', icon: '📚' },
 ];
 export const CATALOG = [
+  { id: 'cu0', cat: 'curtain', name: 'הווילונות המקוריים', price: 0, lvl: 1, color: null },
+  { id: 'cu_white', cat: 'curtain', name: 'לבן נקי', price: 8, lvl: 1, color: '#f6f3ec' },
+  { id: 'cu_sky', cat: 'curtain', name: 'תכלת', price: 8, lvl: 1, color: '#9fd0f5' },
+  { id: 'cu_pink', cat: 'curtain', name: 'ורוד עדין', price: 8, lvl: 1, color: '#f3c6d8' },
+  { id: 'cu_green', cat: 'curtain', name: 'ירוק עשב', price: 10, lvl: 2, color: '#8fcf9a' },
+  { id: 'cu_navy', cat: 'curtain', name: 'כחול לילה', price: 10, lvl: 2, color: '#34507a' },
+  { id: 'cu_dots', cat: 'curtain', name: 'משבצות', price: 14, lvl: 3, color: '#f6d585', pattern: 'checks' },
+  { id: 'cu_stripe', cat: 'curtain', name: 'פסים', price: 14, lvl: 3, color: '#9fd0f5', pattern: 'stripes' },
+  { id: 'cu_stars', cat: 'curtain', name: 'כוכבים', price: 18, lvl: 4, color: '#2f4d7a', pattern: 'stars' },
+  { id: 'pq0', cat: 'parquet', name: 'הרצפה המקורית', price: 0, lvl: 1, floor: null },
+  { id: 'pq_light', cat: 'parquet', name: 'פרקט בהיר', price: 20, lvl: 1, floor: ['planks', '#f1dcb6', '#d9bd8e'], ico: '🟨' },
+  { id: 'pq_dark', cat: 'parquet', name: 'פרקט כהה', price: 22, lvl: 2, floor: ['planks', '#a87a50', '#8a6038'], ico: '🟫' },
+  { id: 'pq_honey', cat: 'parquet', name: 'פרקט דבש', price: 24, lvl: 2, floor: ['planks', '#e2b36e', '#c8944f'], ico: '🟧' },
+  { id: 'pq_tile', cat: 'parquet', name: 'אריחים לבנים', price: 26, lvl: 3, floor: ['tile', '#ffffff', '#e5ebf3'], ico: '⬜' },
+  { id: 'pq_check', cat: 'parquet', name: 'משבצות כחולות', price: 30, lvl: 4, floor: ['tile', '#ffffff', '#bcd6f2'], ico: '🟦' },
+  { id: 'pq_carpet', cat: 'parquet', name: 'שטיח מקיר לקיר', price: 35, lvl: 5, floor: ['carpet', '#c9b8e6', '#bba8dc'], ico: '🟪' },
+  { id: 'pq_green', cat: 'parquet', name: 'שטיח ירוק רך', price: 35, lvl: 5, floor: ['carpet', '#a8d8b0', '#97caa0'], ico: '🟩' },
+  { id: 'bk0', cat: 'book', name: 'הלל הזקן על הגג', price: 8, lvl: 1, story: 0, ico: '❄️', spine: '#7cc6ff' },
+  { id: 'bk1', cat: 'book', name: 'חוני והעץ של הנכדים', price: 8, lvl: 1, story: 1, ico: '🌳', spine: '#38b07a' },
+  { id: 'bk2', cat: 'book', name: 'רבי עקיבא והאבן', price: 10, lvl: 2, story: 2, ico: '💧', spine: '#4a7fc8' },
+  { id: 'bk3', cat: 'book', name: 'אי אפשר להכעיס את הלל', price: 10, lvl: 2, story: 3, ico: '😊', spine: '#f0b941' },
+  { id: 'bk4', cat: 'book', name: 'גם זו לטובה', price: 12, lvl: 3, story: 4, ico: '🎁', spine: '#a568c9' },
+  { id: 'bk5', cat: 'book', name: 'הנר שדלק בחומץ', price: 12, lvl: 3, story: 5, ico: '🕯️', spine: '#e05a4f' },
   { id: 'paint0', cat: 'paint', name: 'הצבע המקורי', price: 0, lvl: 1, color: null },
   { id: 'paint1', cat: 'paint', name: 'תכלת שמיים', price: 15, lvl: 1, color: '#cfe8fb' },
   { id: 'paint2', cat: 'paint', name: 'ירוק מנטה', price: 15, lvl: 1, color: '#d4f1df' },
@@ -112,7 +138,7 @@ export const CATALOG = [
   { id: 'sh_pushka', cat: 'shelf', name: 'קופת צדקה מוזהבת', price: 45, lvl: 7, build: 'gpushka', ico: '🪙' },
 ];
 export const item = id => CATALOG.find(i => i.id === id);
-export const defaultRoom = g => ({ paint: 'paint0', blanket: 'bl0', rug: 'rug0', pic: g === 'girl' ? ['pic_tzg', 'pic_fl', 'pic_none'] : ['pic_tz', 'pic_ab', 'pic_none'], floor: ['fl_none', 'fl_none'], shelf: ['sh_none'], furn: ['fu_none', 'fu_none', 'fu_none'] });
+export const defaultRoom = g => ({ paint: 'paint0', blanket: 'bl0', rug: 'rug0', pic: g === 'girl' ? ['pic_tzg', 'pic_fl', 'pic_none'] : ['pic_tz', 'pic_ab', 'pic_none'], floor: ['fl_none', 'fl_none'], shelf: ['sh_none'], furn: ['fu_none', 'fu_none', 'fu_none'], curtain: 'cu0', parquet: 'pq0', books: [] });
 export const MODELS = [...new Set(CATALOG.filter(i => i.model).flatMap(i => i.model.map(m => 'furn/' + m[0])))];
 export const FREE = new Set(CATALOG.filter(i => i.price === 0).map(i => i.id));
 
@@ -130,6 +156,10 @@ function pattern(kind, color) {
     if (kind === 'rainbow') { const cs = ['#e05a4f', '#f0a030', '#f0d040', '#38b07a', '#4a7fc8', '#a568c9']; for (let i = 0; i < 6; i++) { x.strokeStyle = cs[i]; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 58 - i * 9, 0, 7); x.stroke(); } }
   });
 }
+const floorCache = {};
+function floorMat([kind, a, b], r) { const k = kind + a + b + r.id; if (floorCache[k]) return floorCache[k]; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = a; x.fillRect(0, 0, 64, 64); x.fillStyle = b;
+  if (kind === 'tile') { x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); } else if (kind === 'carpet') { for (let i = 0; i < 160; i++) x.fillRect((i * 37) % 64, (i * 23 + i * i) % 64, 1.5, 1.5); } else { for (let i = 0; i < 4; i++) x.fillRect(i * 16, 0, 1.5, 64); x.fillRect(0, 20, 16, 1.2); x.fillRect(32, 44, 16, 1.2); x.fillRect(16, 52, 16, 1.2); x.fillRect(48, 8, 16, 1.2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = kind === 'tile' ? 1 : 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep); if (kind === 'tile') t.magFilter = THREE.NearestFilter; return (floorCache[k] = mat({ map: t })); }
 const patMat = (kind, color, rep = 1) => { const t = pattern(kind, color).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return mat({ map: t, gradientMap: toonGrad }); };
 
 /* ---------- small 3D things to put in the room ---------- */
@@ -166,12 +196,16 @@ const orig = new WeakMap();
 export function applyRoom(custom, cfg) {
   const { r } = custom, it = k => item(k) || {};
   // walls
-  if (!orig.has(r)) orig.set(r, { wall: r.wallMat.color.getHexString(), blankets: custom.blankets.map(b => b.material), rugs: custom.rugs.map(m => m && m.material), pics: custom.pics.map(p => p.userData.plane.material) });
+  if (!orig.has(r)) orig.set(r, { wall: r.wallMat.color.getHexString(), blankets: custom.blankets.map(b => b.material), rugs: custom.rugs.map(m => m && m.material), pics: custom.pics.map(p => p.userData.plane.material), curtains: (custom.curtains || []).map(m => m.material), floor: custom.floorMesh && custom.floorMesh.material });
   const o = orig.get(r), pnt = it(cfg.paint);
   r.wallMat.color.set(pnt.color || '#' + o.wall); r.wallMat.map = pnt.pattern ? patMat(pnt.pattern, pnt.color, 1).map : null; if (r.wallMat.map) { r.wallMat.map.repeat.set(2, 1.2); r.wallMat.color.set('#ffffff'); } r.wallMat.needsUpdate = true;
   const bl = it(cfg.blanket); custom.blankets.forEach((b, i) => b.material = bl.color ? (bl.pattern ? patMat(bl.pattern, bl.color, 1) : T(bl.color)) : o.blankets[i]);
   const rg = it(cfg.rug); custom.rugs.forEach((m, i) => { if (!m) return; if (!rg.color) m.material = o.rugs[i]; else if (rg.pattern) { m.material = i === 0 ? patMat(rg.pattern, rg.color, 1.2) : patMat(rg.pattern, rg.color, 1); m.visible = i === 0; } else { m.material = T(i === 0 ? rg.color : rg.color2); m.visible = true; } if (!rg.pattern) m.visible = true; });
   custom.pics.forEach((p, i) => { const pi = it(cfg.pic[i]); p.visible = !!pi.pic; if (pi.pic) p.userData.plane.material = new THREE.MeshBasicMaterial({ map: picTex(pi.pic) }); });
+  const cu = it(cfg.curtain); (custom.curtains || []).forEach((m, i) => m.material = cu.color ? (cu.pattern ? patMat(cu.pattern, cu.color, 0.6) : T(cu.color)) : o.curtains[i]);
+  if (custom.floorMesh) { const pq = it(cfg.parquet); custom.floorMesh.material = pq.floor ? floorMat(pq.floor, r) : o.floor; }
+  // my own books stand on the shelf
+  { const sh = custom.shelf[0] && custom.shelf[0].g; if (sh) { if (sh.userData.books) sh.remove(sh.userData.books); const bg = new THREE.Group(); sh.add(bg); sh.userData.books = bg; (cfg.books || []).forEach((id, k) => { const b = item(id); if (!b) return; const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2 + (k % 3) * 0.02, 0.15), T(b.spine)); m.position.set(0.16 + k * 0.058, 0.13 + (k % 3) * 0.01, 0.13); m.castShadow = true; bg.add(m); }); } }
   // things on the floor and on the shelf
   custom.placed ||= {};
   const place = (key, parent, pos, id, ry = 0) => { const old = custom.placed[key]; if (old && old.userData.id === id) return; if (old) old.parent.remove(old); delete custom.placed[key]; if (!id || !item(id) || !(item(id).build || item(id).model)) return; const g = buildItem(id); if (!g) return; g.userData.id = id; g.position.copy(pos); g.rotation.y = ry; parent.add(g); custom.placed[key] = g; };
@@ -189,6 +223,10 @@ export function animateRoom(custom, t) {
 // a small picture for the shop card
 export function cardArt(it) {
   if (it.cat === 'pic') return it.pic ? `<img src="${picTex(it.pic).userData.canvas ? picTex(it.pic).userData.canvas.toDataURL() : picTex(it.pic).image.toDataURL()}" alt="">` : '<span class="ico">✖️</span>';
+  if (it.cat === 'curtain' && !it.color) return '<span class="ico">↩️</span>';
+  if (it.cat === 'curtain') { if (it.pattern) return `<img src="${pattern(it.pattern, it.color).userData.canvas.toDataURL()}" alt="" class="sw">`; return `<span class="sw" style="background:${it.color}"></span>`; }
+  if (it.cat === 'parquet' && !it.floor) return '<span class="ico">↩️</span>';
+  if (it.cat === 'book') return `<span class="ico" style="background:${it.spine};border-radius:8px;padding:4px 10px">${it.ico}</span>`;
   if (it.cat === 'paint' || it.cat === 'blanket' || it.cat === 'rug') { if (!it.color) return '<span class="ico">↩️</span>'; if (it.pattern) return `<img src="${pattern(it.pattern, it.color).userData.canvas.toDataURL()}" alt="" class="sw${it.cat === 'rug' ? ' rnd' : ''}">`; return `<span class="sw${it.cat === 'rug' ? ' rnd' : ''}" style="background:${it.color}${it.color2 ? `;box-shadow:inset 0 0 0 10px ${it.color2}` : ''}"></span>`; }
   return `<span class="ico">${it.ico || '✖️'}</span>`;
 }
