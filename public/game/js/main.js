@@ -11,6 +11,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ---------- icons ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2 6.1 20.4l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd56b" stroke="#c98914" stroke-width="1.2"/></svg>';
 const ICON = {
+  cart: '<svg viewBox="0 0 24 24"><path d="M3 4h3l2 10h10l2-7H7" fill="none" stroke="#2f5a9e" stroke-width="2"/><circle cx="9" cy="19" r="1.8" fill="#e05a4f"/><circle cx="17" cy="19" r="1.8" fill="#e05a4f"/></svg>',
   school: '<svg viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z" fill="#2f5a9e"/><path d="M6 8v6c0 2 3 3.5 6 3.5s6-1.5 6-3.5V8l-6 2z" fill="#4a7fc8"/><rect x="19.2" y="6" width="1.3" height="7" fill="#f0b941"/></svg>',
   mezuzah: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="18" rx="2" fill="#d4dde9" stroke="#2f5a9e" stroke-width="1.5" transform="rotate(15 12 12)"/><circle cx="12.6" cy="8" r="1.4" fill="#2f5a9e"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="2" fill="#2f5a9e"/><rect x="9" y="11" width="6" height="1.6" fill="#13213f"/><circle cx="12" cy="6" r="4" fill="#ffd56b" stroke="#c98914"/></svg>',
@@ -34,6 +35,7 @@ const MISSIONS = [
   { id: 'bottle', title: 'בקבוק לשמוליק', icon: 'bottle', target: 1, stars: 3, req: true },
   { id: 'shoes', title: 'נעליים למאיר', icon: 'shoe', target: 1, stars: 3, req: true },
   { id: 'school', title: 'שיעור בבית הספר', icon: 'school', target: 1, stars: 3 },
+  { id: 'shop', title: 'קניות במכולת', icon: 'cart', target: 1, stars: 3, req: true },
 ];
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffd56b" stroke="#c98914" stroke-width="1.6"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#e0a42a" stroke-width="1.3"/></svg>';
 const CUPSVG = c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="${c}" stroke="#8a5a0e" stroke-width="1"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="${c}" stroke-width="1.8"/><rect x="11" y="12.5" width="2" height="4" fill="${c}"/><rect x="7.5" y="16.5" width="9" height="3.5" rx="1" fill="#6b4630"/></svg>`;
@@ -109,6 +111,7 @@ function recolor(c, map) { c.root.traverse(o => { if (o.isMesh && o.material && 
 const rebbe = new Char('abba'), morah = new Char('ima');
 recolor(rebbe, { '#22252d': '#2b2f3a', '#5a3a28': '#8a8a8a' }); recolor(morah, { '#a8559b': '#2f7a8a', '#8a3f80': '#245f6b', '#8fb8de': '#f3e7cf', '#34507a': '#4a4f5a' });
 for (const [c, k] of [[rebbe, 'boy'], [morah, 'girl']]) { const [x, z] = W.deco.school[k].teacherAt; c.root.position.set(x, 0, z); c.heading = 0; scene.add(c.root); npcs.push({ c, name: k === 'boy' ? 'הרבי' : 'המורה', room: W.deco.school[k].room }); W.obstacles.push({ x0: x - 0.3, z0: z - 0.3, x1: x + 0.3, z1: z + 0.3 }); }
+const grocer = new Char('abba'); recolor(grocer, { '#22252d': '#38b07a', '#ffffff': '#f6efe2', '#5a3a28': '#3a2a20' }); { const [x, z] = W.deco.shopkeeperAt; grocer.root.position.set(x, 0, z); grocer.heading = Math.PI; grocer.root.rotation.y = Math.PI; scene.add(grocer.root); npcs.push({ c: grocer, name: 'המוכר', room: 'grocery' }); }
 const teacher = () => P.kind === 'girl' ? morah : rebbe, tName = () => P.kind === 'girl' ? 'המורה' : 'הרבי';
 const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם אמא', room: 'kitchen', npc: 'ima' };
 W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
@@ -329,6 +332,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && (mode === 'toys' || mode === 'negel')) endMini(true);
   if (e.code === 'Escape' && mode === 'dialog' && $('#panel').classList.contains('on')) closePanel();
   if (e.code === 'Escape' && mode === 'decor') closeDecor();
+  if (e.code === 'Escape' && mode === 'shop' && sh) { sh.stage = 'done'; endShop(); }
+  if (e.code === 'Escape' && mode === 'snow' && sg) endSnow(false);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
@@ -354,6 +359,10 @@ function interact() {
   if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
   if (s.kind === 'quiz') { startQuiz(); return; }
   if (s.kind === 'letters') { startLetters(); return; }
+  if (s.kind === 'shoplist') { startShop(); return; }
+  if (s.kind === 'treats') { openTreats(); return; }
+  if (s.kind === 'snowgame') { startSnow(); return; }
+  if (s.kind === 'memory') { startMemory(); return; }
   if (s.kind === 'mezuzah') {
     me.setPose('kiss', 1.0); sfx.kiss(); closeUp(wp, { dist: 1.2, h: 0.05, ang: 1.0, dur: 1.7 });
     setTimeout(() => { sparkle(wp, 14); P.total.kisses++; if (!P.kissed[s.id]) { P.kissed[s.id] = 1; P.prog.mezuzah = (P.prog.mezuzah || 0) + 1; giveStars(1, wp.clone()); if (P.prog.mezuzah >= 3) completeMission('mezuzah', 3); else toast(`מזוזה ${P.prog.mezuzah} מתוך 3`); hud(); } else toast('כבר נישקת את המזוזה הזו היום — יש עוד מזוזות בבית'); checkAch(); savePlayer(P); }, 450);
@@ -573,6 +582,7 @@ const IMA_AT = { kitchen: [5.55, -1.75, Math.PI], living: [-10.0, 3.0, 0.6], par
 const REQS = {
   bottle: { rooms: ['parents', 'kitchen'], say: () => `שמוליק רעב! ${G('תביא', 'תביאי')} לו בבקשה בקבוק חלב מהמקרר במטבח. הוא בעריסה בחדר ההורים` },
   shoes: { rooms: ['living', 'entrance'], say: () => `מאיר רוצה לצאת לגינה. ${G('תביא', 'תביאי')} לו בבקשה את הנעליים שלו מהמדף בכניסה — הוא בסלון` },
+  shop: { rooms: ['kitchen'], say: () => `חסרים לי כמה דברים מהמכולת. ${G('לך', 'לכי')} בבקשה ${G('ותקנה', 'ותקני')} לפי הרשימה — הרשימה אצל המוכר. המכולת ברחוב, ליד הבית` },
   toys: { rooms: ['own'], say: () => `החדר שלך מבולגן... ${G('תסדר', 'תסדרי')} אותו בבקשה: צעצועים לארגז, ספרים למדף, בגדים לארון` },
 };
 function imaGoTo(room) {
@@ -580,7 +590,7 @@ function imaGoTo(room) {
   NPC.ima.room = room; NPC.ima.present = true; imaSpot.room = room; imaSpot.x = x + Math.sin(h) * 0.9; imaSpot.z = z + Math.cos(h) * 0.9;
   ima.root.visible = curRoom === room;
 }
-function nextRequest() { return ['bottle', 'shoes', 'toys'].find(id => !P.req[id] && !P.done[id]); }
+function nextRequest() { return ['bottle', 'shoes', 'shop', 'toys'].find(id => !P.req[id] && !P.done[id]); }
 function storyTick(dt) {
   if (mode !== 'play' || cine || !me) return;
   const c = story.call;
@@ -749,6 +759,7 @@ function goTo(to) {
   sfx.whoosh(); dropCarry(); fade.style.transition = 'none'; fade.style.opacity = '1';
   setTimeout(() => { me.root.position.set(to.x, 0, to.z); me.heading = to.h; me.root.rotation.y = to.h; enterRoom(to.room, true); const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === to.room).name)}`; r.classList.add('on'); camTarget.copy(me.root.position); fade.style.transition = 'opacity .45s'; fade.style.opacity = '0';
     if (to.room === 'street' && !P.seenStreet) { P.seenStreet = true; savePlayer(P); setTimeout(() => say(me, '', 'וואו, שלג! התלמוד תורה ובית הספר כאן ברחוב', 3400), 700); }
+    if (to.room === 'grocery') setTimeout(() => { grocer.setPose('wave', 1.4); say(grocer, 'המוכר', `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} למכולת. רשימת הקניות של אמא — כאן אצלי בקופה`, 3800); }, 600);
     if (W.deco.school.boy.room === to.room || W.deco.school.girl.room === to.room) setTimeout(() => { teacher().setPose('wave', 1.4); say(teacher(), tName(), `שלום ${P.name}! ${W.deco.quiz.name ? `השבוע אנחנו לומדים פרשת ${W.deco.quiz.name}.` : ''} ${G('בוא', 'בואי')} לחידון, או לשחק בתופסים אותיות!`, 4200); }, 600);
   }, 260);
 }
@@ -837,6 +848,126 @@ function endLetters(quit) {
   results(stars ? "כל הכבוד!" : "כמעט!", stars, `תפסת ${g.score} אותיות נכונות!`, () => schoolDone(stars, Math.min(3, stars)));
 }
 
+/* ---------- the grocery: Ima's shopping list ---------- */
+let sh = null;
+function startShop() {
+  const tr = TIER(), all = Object.values(W.deco.products), n = [3, 4, 5, 6][tr];
+  const list = all.slice().sort(() => Math.random() - 0.5).slice(0, n);
+  sh = { list, got: [], time: [100, 80, 75, 70][tr], total: list.reduce((a, b) => a + b.price, 0), stage: 'shop', hintT: 0, tr };
+  mode = 'shop'; dropCarry(); $('#book').style.display = 'none'; $('#prompt').classList.remove('on');
+  const box = document.createElement('div'); box.id = 'slist'; document.body.append(box); renderList();
+  $('#mg').classList.add('on');
+  grocer.setPose('give', 1); say(grocer, 'המוכר', `הנה הרשימה של אמא: ${list.map(p => p.name).join(', ')}. בהצלחה!`, 4200); sfx.whoosh();
+}
+function renderList() {
+  const b = $('#slist'); if (!b || !sh) return;
+  b.innerHTML = `<h4>🛒 הרשימה של אמא</h4>${sh.list.map(p => `<div class="${sh.got.includes(p.id) ? 'got' : ''}"><span class="e">${p.ico}</span>${esc(p.name)}${sh.tr >= 1 ? `<small>${p.price} ₪</small>` : ''}</div>`).join('')}${sh.stage === 'pay' ? '<p>✓ יש הכול! לקופה</p>' : ''}`;
+}
+function shopTick(dt) {
+  sh.time -= dt; sh.hintT -= dt; const p = me.root.position;
+  if (sh.stage === 'shop') for (const pr of Object.values(W.deco.products)) {
+    if (Math.hypot(pr.x - p.x, pr.z - p.z) > 0.75 || sh.got.includes(pr.id)) continue;
+    if (sh.list.includes(pr)) { sh.got.push(pr.id); sfx.pop(); sparkle(new THREE.Vector3(pr.x, 1.2, pr.z), 14); plusAt(new THREE.Vector3(pr.x, 2, pr.z), '', `${pr.ico} ✓`); me.carry = true; renderList(); if (sh.got.length === sh.list.length) { sh.stage = 'pay'; renderList(); toast('יש הכול! עכשיו לקופה', 2200); speak('יש הכול! עכשיו לקופה', voiceOn()); } }
+    else if (sh.hintT < 0) { sh.hintT = 2.5; toast(`${pr.name} — זה לא ברשימה`, 1500); }
+  }
+  if (sh.stage === 'pay' && Math.hypot(69.6 - p.x, 35.6 - p.z) < 0.9) { sh.stage = 'done'; payShop(); }
+  const tl = Math.max(0, Math.ceil(sh.time)); $('#mgTime').textContent = `⏱ ${tl}`; $('#mgTime').classList.toggle('warn', tl <= 10); $('#mgScore').textContent = `${sh.got.length}/${sh.list.length}`;
+  if (sh.time <= 0 && sh.stage !== 'done') { sh.stage = 'done'; endShop(); }
+}
+function payShop() {
+  const g = sh; closeUp(grocer.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)), { dist: 2.4, face: Math.PI, dur: 1.5 });
+  if (g.tr === 0) { say(grocer, 'המוכר', 'תודה רבה! אמא כבר שילמה. להתראות!', 2600); setTimeout(() => endShop(), 1400); return; }
+  const wrong = [g.total + (Math.random() < 0.5 ? 2 : -2), g.total + (Math.random() < 0.5 ? 5 : -3)].filter(v => v > 0 && v !== g.total);
+  const opts = [g.total, ...new Set(wrong)].sort(() => Math.random() - 0.5);
+  setTimeout(() => openPanel('כמה זה ביחד?', `<div style="text-align:center;font-size:22px;margin-bottom:8px">${g.list.map(p => `${p.ico} ${p.price}`).join(' + ')} = ?</div><div class="opts">${opts.map(v => `<button class="opt" data-v="${v}" style="font-size:30px;min-width:110px">${v} ₪</button>`).join('')}</div>`, b => b.querySelectorAll('[data-v]').forEach(btn => btn.onclick = () => {
+    const ok = +btn.dataset.v === g.total; closePanel(); g.mathOk = ok; mode = 'shop';
+    say(grocer, 'המוכר', ok ? `נכון! ${g.total} שקלים. איזה ${G('חשבונאי', 'חשבונאית')}!` : `כמעט — זה ${g.total} שקלים. לא נורא!`, 3000); if (ok) sfx.star(); setTimeout(() => endShop(), 1300);
+  })), 700);
+}
+function endShop() {
+  const g = sh; if (!g) return; sh = null; const b = $('#slist'); if (b) b.remove(); $('#book').style.display = ''; $('#mg').classList.remove('on'); me.carry = false; mode = 'play';
+  const frac = g.got.length / g.list.length, stars = frac === 1 ? (g.time > [100, 80, 75, 70][g.tr] * 0.3 ? 3 : 2) : frac >= 0.5 ? 1 : 0;
+  results(stars ? 'קניות מוצלחות!' : 'כמעט!', stars, `מצאת ${g.got.length} מתוך ${g.list.length} דברים`, () => {
+    if (stars && !P.done.shop) { P.req.shop = true; completeMission('shop', stars); setTimeout(() => { notify('ima', `תודה על הקניות! הנה ${stars + (g.mathOk ? 1 : 0)} מטבעות עודף בשבילך`); addCoins(stars + (g.mathOk ? 1 : 0)); }, 1500); }
+    else if (stars) { toast('כבר עשית קניות היום — אבל היה כיף!'); if (g.mathOk) addCoins(1); }
+  });
+}
+const TREATS = [{ id: 'lolly', name: 'סוכרייה על מקל', ico: '🍭', price: 2 }, { id: 'cocoa', name: 'שוקו חם', ico: '☕', price: 3 }, { id: 'pop', name: 'פופקורן', ico: '🍿', price: 3 }, { id: 'bagel', name: 'בייגלה', ico: '🥨', price: 4 }];
+function openTreats() {
+  openPanel('מה לקנות לי?', `<div class="wal"><span>יש לי: ${COIN} ${P.coins || 0}</span></div><div class="opts">${TREATS.map(t => `<button class="opt" data-t="${t.id}" ${(P.coins || 0) < t.price ? 'disabled style="opacity:.45"' : ''}><span style="font-size:44px">${t.ico}</span><span>${t.name}</span><small>${COIN.replace('<svg', '<svg style="width:18px;height:18px"')} ${t.price}</small></button>`).join('')}</div><div style="text-align:center;color:#5b6b8b">לפני שאוכלים — לא לשכוח ברכה!</div>`,
+    b => b.querySelectorAll('[data-t]').forEach(btn => btn.onclick = () => { const t = TREATS.find(x => x.id === btn.dataset.t); if ((P.coins || 0) < t.price) return; closePanel(); P.coins -= t.price; hud(); savePlayer(P); sfx.coin(); grocer.setPose('give', 1); me.setPose('cheer', 1); setTimeout(() => { plusAt(me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0)), '', `<span style="font-size:40px">${t.ico}</span>`); say(me, '', t.id === 'cocoa' || t.id === 'lolly' ? 'שהכל נהיה בדברו! ממממ' : t.id === 'bagel' ? 'בורא מיני מזונות! ממממ' : 'בורא פרי האדמה! ממממ', 2600); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 16); }, 500); }));
+}
+
+/* ---------- the park: build a snowman ---------- */
+let sg = null;
+const SNOW_NEED = [[7, 5, 3.5], [10, 7, 5], [12, 8, 6], [14, 10, 7]]; // metres of rolling for the big, middle and small ball
+function startSnow() {
+  const tr = TIER(); mode = 'snow'; dropCarry();
+  sg = { tr, part: 0, roll: 0, time: [150, 120, 110, 100][tr], ball: null, last: me.root.position.clone(), built: [], need: SNOW_NEED[tr] };
+  newBall(); $('#mg').classList.add('on'); $('#prompt').classList.remove('on');
+  say(me, '', 'מגלגלים כדור שלג! הולכים בשלג והכדור גדל — ואז מביאים אותו לעיגול', 3800); sfx.whoosh();
+}
+function newBall() { sg.ball = mesh(new THREE.SphereGeometry(1, 20, 14), T('#ffffff')); sg.ball.scale.setScalar(0.15); scene.add(sg.ball); sg.roll = 0; }
+function snowTick(dt) {
+  const p = me.root.position, inPark = p.z > 7.6 && p.z < 19, moved = Math.hypot(p.x - sg.last.x, p.z - sg.last.z); sg.last.copy(p);
+  const target = [0.6, 0.44, 0.31][sg.part];
+  if (inPark && sg.roll < sg.need[sg.part]) sg.roll = Math.min(sg.need[sg.part], sg.roll + moved);
+  const r = 0.15 + (target - 0.15) * (sg.roll / sg.need[sg.part]); sg.ball.scale.setScalar(r);
+  const fwd = new THREE.Vector3(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)); sg.ball.position.set(p.x + fwd.x * (0.45 + r), r, p.z + fwd.z * (0.45 + r)); sg.ball.rotation.x += moved / Math.max(0.2, r);
+  const site = W.deco.snowSite, full = sg.roll >= sg.need[sg.part];
+  if (full && !sg.fullSaid) { sg.fullSaid = true; sfx.star(); toast(['הכדור הגדול מוכן! לעיגול', 'הכדור האמצעי מוכן! לעיגול', 'הראש מוכן! לעיגול'][sg.part], 2000); }
+  if (full && Math.hypot(site.x - p.x, site.z - p.z) < 1.6) {
+    const ys = [0.6, 0.6 * 2 + 0.44 - 0.12, 0.6 * 2 + 0.44 * 2 + 0.31 - 0.24]; sg.ball.position.set(site.x, ys[sg.part], site.z); sg.built.push(sg.ball); sparkle(sg.ball.position.clone(), 20); sfx.pop();
+    sg.part++; sg.fullSaid = false; if (sg.part < 3) newBall(); else { sg.ball = null; return decorateSnowman(); }
+  }
+  sg.time -= dt; const tl = Math.max(0, Math.ceil(sg.time)); $('#mgTime').textContent = `⏱ ${tl}`; $('#mgTime').classList.toggle('warn', tl <= 10);
+  $('#mgScore').textContent = `${['כדור גדול', 'כדור אמצעי', 'ראש'][sg.part]} ${Math.round(sg.roll / sg.need[sg.part] * 100)}%`;
+  if (sg.time <= 0) endSnow(false);
+}
+function decorateSnowman() {
+  mode = 'dialog'; const site = W.deco.snowSite, head = new THREE.Vector3(site.x, 2.5, site.z); closeUp(head.clone().add(new THREE.Vector3(0, -0.6, 0)), { dist: 3.4, face: 0.3, h: 0.4, dur: 2.2 });
+  openPanel('איך לקשט את איש השלג?', `<div style="text-align:center;font-weight:700;margin-bottom:6px">כובע</div><div class="opts" id="hatO">${[['#1d1d22', 'שחור'], ['#e05a4f', 'אדום'], ['#2f5a9e', 'כחול']].map(([c, n]) => `<button class="opt" data-h="${c}"><span class="sw" style="display:block;width:50px;height:34px;border-radius:8px;background:${c}"></span>${n}</button>`).join('')}</div><div style="text-align:center;font-weight:700;margin:6px 0">צעיף</div><div class="opts" id="scO">${[['#f0b941', 'צהוב'], ['#38b07a', 'ירוק'], ['#a568c9', 'סגול']].map(([c, n]) => `<button class="opt" data-s="${c}"><span class="sw" style="display:block;width:50px;height:34px;border-radius:8px;background:${c}"></span>${n}</button>`).join('')}</div>`, b => {
+    let hat = null, sc = null; const done = () => { if (hat && sc) { closePanel(); dressSnowman(hat, sc); } };
+    b.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { hat = x.dataset.h; b.querySelectorAll('[data-h]').forEach(y => y.classList.toggle('sel', y === x)); sfx.pop(); done(); });
+    b.querySelectorAll('[data-s]').forEach(x => x.onclick = () => { sc = x.dataset.s; b.querySelectorAll('[data-s]').forEach(y => y.classList.toggle('sel', y === x)); sfx.pop(); done(); });
+  });
+}
+function dressSnowman(hat, scarf) {
+  const s = W.deco.snowSite, g = new THREE.Group(); g.position.set(s.x, 0, s.z); scene.add(g); sg.dress = g;
+  const yH = 0.6 * 2 + 0.44 * 2 + 0.31 - 0.24; g.add(mesh(new THREE.ConeGeometry(0.06, 0.3, 8), T('#f08a3a'), 0, yH, 0.38, { rx: Math.PI / 2 }));
+  for (const k of [-1, 1]) { g.add(mesh(new THREE.SphereGeometry(0.04, 8, 6), T('#222'), k * 0.1, yH + 0.1, 0.27)); g.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 6), T('#6b4630'), k * 0.65, 1.55, 0, { rz: k * 1.0 })); }
+  g.add(mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.12, 18), T(scarf), 0, yH - 0.3, 0)); g.add(mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.36, 18), T(hat), 0, yH + 0.42, 0)); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 18), T(hat), 0, yH + 0.26, 0));
+  for (const y of [1.05, 1.25, 1.45]) g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), T('#222'), 0, y, 0.43));
+  sparkle(new THREE.Vector3(s.x, 2.4, s.z), 50); sfx.fanfare(); setTimeout(() => endSnow(true), 1600);
+}
+function endSnow(ok) {
+  const g = sg; if (!g) return; sg = null; $('#mg').classList.remove('on'); mode = 'play'; if (g.ball) scene.remove(g.ball);
+  const tmax = [150, 120, 110, 100][g.tr], stars = ok ? (g.time > tmax * 0.45 ? 3 : g.time > tmax * 0.2 ? 2 : 1) : 0;
+  if (!ok) { g.built.forEach(b => scene.remove(b)); }
+  else setTimeout(() => { g.built.forEach(b => scene.remove(b)); if (g.dress) scene.remove(g.dress); }, 60000); // it melts after a minute
+  results(ok ? 'איזה איש שלג!' : 'נגמר הזמן', stars, ok ? 'בנית איש שלג משלך!' : 'אפשר לנסות שוב', () => bonusGame('snow', stars));
+}
+function bonusGame(id, stars) { // the extra games: stars once a day, coins every time (fewer after the first)
+  if (!stars) return; const first = !P.done['b_' + id]; P.done['b_' + id] = true;
+  if (first) giveStars(stars); addCoins(first ? stars : 1, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); hud(); savePlayer(P); checkAch();
+}
+
+/* ---------- memory cards ---------- */
+const MEM = ['🕯️', '🕎', '🍷', '🍎', '🍯', '📖', '⭐', '🎁', '🧸', '🚌', '⛄', '🦁', '🐟', '🌳', '🥨'];
+function startMemory() {
+  const tr = TIER(), pairs = [4, 6, 8, 10][tr], cols = [4, 4, 4, 5][tr];
+  const deck = MEM.slice().sort(() => Math.random() - 0.5).slice(0, pairs).flatMap(e => [e, e]).sort(() => Math.random() - 0.5);
+  const st = { open: [], found: 0, moves: 0, lock: false, pairs, t0: performance.now() };
+  openPanel('משחק זיכרון — למצוא זוגות', `<div id="memG" style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;max-width:${cols * 104}px;margin:0 auto">${deck.map((e, i) => `<button class="mc" data-i="${i}" data-e="${e}"><span>${e}</span></button>`).join('')}</div><div id="memS" style="text-align:center;margin-top:10px;font-weight:700;font-size:18px">מהלכים: 0</div>`, b => {
+    b.querySelectorAll('.mc').forEach(c => c.onclick = () => {
+      if (st.lock || c.classList.contains('up')) return; c.classList.add('up'); sfx.pop(); st.open.push(c);
+      if (st.open.length < 2) return; st.moves++; $('#memS').textContent = `מהלכים: ${st.moves}`; const [a, d] = st.open; st.open = [];
+      if (a.dataset.e === d.dataset.e) { st.found++; setTimeout(() => { a.classList.add('ok'); d.classList.add('ok'); sfx.star(); }, 200); if (st.found === st.pairs) setTimeout(() => { closePanel(); const extra = st.moves - st.pairs, stars = extra <= st.pairs * 0.6 ? 3 : extra <= st.pairs * 1.3 ? 2 : 1; results('מצאת את כל הזוגות!', stars, `ב־${st.moves} מהלכים`, () => bonusGame('memory', stars)); }, 900); }
+      else { st.lock = true; setTimeout(() => { a.classList.remove('up'); d.classList.remove('up'); st.lock = false; }, 850); }
+    });
+  });
+}
+
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
@@ -857,7 +988,7 @@ function drawMap(dt) {
 const v3 = new THREE.Vector3();
 function update(dt) {
   // movement relative to the camera
-  if (me && (mode === 'play' || mode === 'toys') && !cine) {
+  if (me && (mode === 'play' || mode === 'toys' || mode === 'shop' || mode === 'snow') && !cine) {
     let ix = 0, iz = 0;
     if (keys.ArrowUp || keys.KeyW) iz -= 1; if (keys.ArrowDown || keys.KeyS) iz += 1;
     if (keys.ArrowLeft || keys.KeyA) ix -= 1; if (keys.ArrowRight || keys.KeyD) ix += 1;
@@ -903,7 +1034,7 @@ function update(dt) {
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
-  storyTick(dt); busTick(dt);
+  storyTick(dt); busTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);
   // flying objects
@@ -923,4 +1054,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

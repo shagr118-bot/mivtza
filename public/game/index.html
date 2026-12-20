@@ -108,6 +108,12 @@ button{font:inherit;cursor:pointer}
 .note b{display:block;font-size:14px;color:#a8559b}
 .note.abba{border-color:#22252d}.note.abba b{color:#22252d}.note.both{border-color:var(--gold)}.note.both b{color:#8a5a0e}
 #call.on~#notes{top:162px}
+#slist{position:fixed;top:96px;right:16px;width:230px;background:#fffdf5;border-radius:18px;border:3px solid var(--gold);box-shadow:0 8px 20px rgba(0,0,0,.2);padding:10px 14px;z-index:4;font-size:19px;font-weight:700;color:var(--navy)}
+#slist h4{margin:0 0 6px;font-size:20px}#slist div{display:flex;align-items:center;gap:8px;padding:3px 0}#slist .e{font-size:26px}#slist small{margin-inline-start:auto;color:#8a5a0e}
+#slist div.got{text-decoration:line-through;color:#38b07a}#slist p{margin:6px 0 0;color:#e05a4f}
+.mc{aspect-ratio:1;border-radius:16px;border:4px solid #c9d6ec;background:linear-gradient(135deg,#4a7fc8,#2f5a9e);font-size:40px;display:flex;align-items:center;justify-content:center;transition:transform .25s,background .25s}
+.mc span{opacity:0;transition:opacity .2s}.mc.up{background:#fff;transform:rotateY(180deg)}.mc.up span{opacity:1;transform:rotateY(180deg)}.mc.ok{border-color:#38b07a;background:#e6f8ee}
+.mc:not(.up):hover{transform:scale(1.05)}
 @keyframes noteIn{from{opacity:0;transform:translateY(-30px) scale(.9)}}
 #call{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:#a8559b;color:#fff;border-radius:22px;padding:10px 20px 14px 12px;font-size:23px;font-weight:800;box-shadow:0 8px 0 #7a3a70,0 12px 24px rgba(0,0,0,.3);animation:ring 1s ease-in-out infinite}
 #call.on{display:flex}#call svg{width:56px;height:56px;flex:none;background:#fff;border-radius:50%}

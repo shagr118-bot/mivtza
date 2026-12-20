@@ -76,6 +76,7 @@ export const ROOMS = [
   { id: 'street', name: 'הרחוב', x0: 30, z0: -12, x1: 96, z1: 20, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
   { id: 'schoolst', name: 'רחוב בתי הספר', x0: 30, z0: 60, x1: 96, z1: 92, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
   { id: 'cheder', name: 'התלמוד תורה', x0: 30, z0: 30, x1: 40, z1: 38, wall: '#e3eefa', wains: '#c9dcef', floor: ['planks', '#d9b27e', '#bf955f'] },
+  { id: 'grocery', name: 'המכולת', x0: 62, z0: 30, x1: 72, z1: 38, wall: '#fff6e0', wains: '#f0d9a8', floor: ['tile', '#f4efe6', '#d8e6d0', 0.8] },
   { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 38, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
 ];
 // doorways: line 'z' = a wall running along x at z=c (opening a..b in x); line 'x' = a wall along z at x=c
@@ -92,6 +93,7 @@ export const DOORS = [
   { line: 'z', c: 5, a: -1, b: 0.4, rooms: ['entrance', 'dining'], into: 'dining' },
   { line: 'z', c: 9, a: -0.4, b: 1.0, rooms: ['entrance'], into: 'entrance', front: true },
   { line: 'z', c: 38, a: 34.3, b: 35.7, rooms: ['cheder'], into: 'cheder', front: true },
+  { line: 'z', c: 38, a: 66.3, b: 67.7, rooms: ['grocery'], into: 'grocery', front: true },
   { line: 'z', c: 38, a: 50.3, b: 51.7, rooms: ['gschool'], into: 'gschool', front: true },
 ];
 
@@ -609,10 +611,10 @@ export function buildWorld(scene) {
     street(r, 0, [[36, 9, 5.2, '#e9d3b0', '#a0522d', 'הבית שלנו'], [47, 7, 5.0, '#cfe6d6', '#3f7d62', ''], [58, 8, 5.6, '#f1dcc4', '#7a4f3a', ''], [69.5, 8, 4.4, '#f6d585', '#e05a4f', 'מכולת'], [83, 10, 6.8, '#f3e7cf', '#6b4630', 'בית כנסת', { door: '#6b4630' }]], (g, sol) => {
       const sm = new THREE.Group(); sm.position.set(66, 0, 12.5); g.add(sm); SP(sm, 0.6, snowMat, 0, 0.55, 0); SP(sm, 0.45, snowMat, 0, 1.4, 0); SP(sm, 0.32, snowMat, 0, 2.05, 0); mesh(new THREE.ConeGeometry(0.06, 0.32, 8), T('#f08a3a'), 0, 2.05, 0.42, { p: sm, rx: Math.PI / 2 }); for (const s2 of [-1, 1]) { SP(sm, 0.04, '#222', s2 * 0.11, 2.15, 0.28); CY(sm, 0.02, 0.02, 0.8, '#6b4630', s2 * 0.7, 1.55, 0, { rz: s2 * 1.0 }); } CY(sm, 0.35, 0.35, 0.1, '#e05a4f', 0, 1.78, 0); CY(sm, 0.2, 0.22, 0.4, '#1d1d22', 0, 2.5, 0); CY(sm, 0.32, 0.32, 0.04, '#1d1d22', 0, 2.3, 0); for (const y of [1.25, 1.45]) SP(sm, 0.05, '#222', 0, y, 0.44); sol(65.4, 11.9, 66.6, 13.1);
       { const b2 = new THREE.Group(); b2.position.set(72, 0, 11.5); g.add(b2); B(b2, 1.8, 0.08, 0.5, '#8a5a3c', 0, 0.45, 0); B(b2, 1.8, 0.5, 0.08, '#8a5a3c', 0, 0.75, -0.22); for (const sx of [-0.8, 0.8]) B(b2, 0.08, 0.45, 0.45, '#2b3240', sx, 0.22, 0); B(b2, 1.8, 0.08, 0.5, snowMat, 0, 0.52, 0); sol(71.1, 11.2, 72.9, 11.8); }
-      { const sl = new THREE.Group(); sl.position.set(60, 0, 11); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
+      { const sl = new THREE.Group(); sl.position.set(53.5, 0, 11.5); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
     });
     spots.push({ id: 'go', kind: 'go', x: 36, z: -1.3, r: 1.1, label: 'להיכנס הביתה', room: 'street', to: { room: 'entrance', x: 0.3, z: 7.5, h: Math.PI } });
-    spots.push({ id: 'info', kind: 'info', x: 69.5, z: -1.3, r: 1.1, label: 'המכולת', room: 'street', text: 'המכולת תיפתח בקרוב — יהיה אפשר לקנות בה בכסף שלך!' });
+    spots.push({ id: 'go', kind: 'go', x: 69.5, z: -1.3, r: 1.1, label: 'להיכנס למכולת', room: 'street', to: { room: 'grocery', x: 67, z: 36.9, h: Math.PI } });
     spots.push({ id: 'info', kind: 'info', x: 83, z: -1.3, r: 1.1, label: 'בית הכנסת', room: 'street', text: 'בית הכנסת — בקרוב נוכל להיכנס!' });
   }
   {
@@ -661,6 +663,48 @@ export function buildWorld(scene) {
     spots.push({ id: 'go', kind: 'go', x: cx, z: 37.2, r: 0.8, label: 'לצאת לרחוב', room: id, to: { room: 'schoolst', x: girl ? 63.5 : 49.5, z: 71.5, h: 0 } });
   }
   deco.quiz = QZ;
+  // the snowman-building place in the park, and the memory game on the living-room table
+  { const g = R.street.g; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 58 + Math.cos(a) * 0.9, 0.05, 12.6 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(58, 0, 12.6); }
+  spots.push({ id: 'snowgame', kind: 'snowgame', x: 58, z: 11.0, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
+  spots.push({ id: 'memory', kind: 'memory', x: -9.3, z: 2.3, r: 0.8, label: 'משחק זיכרון', room: 'living' });
+  // ---------- the grocery ----------
+  {
+    const r = R.grocery, g = r.g;
+    const prod = {}; deco.products = prod;
+    const at = (id, name, ico, price, x, z, build) => { const grp = new THREE.Group(); g.add(grp); build(grp); prod[id] = { id, name, ico, price, x, z, g: grp }; };
+    // fridges on the back wall
+    { const p = put(r, 67, 30.55, 0, [7.2, 0.75]); B(p, 7.2, 2.1, 0.7, '#e9f1f8', 0, 1.05, 0); for (const y of [0.55, 1.05, 1.55]) BX(p, 6.9, 0.03, 0.55, '#cfd8e2', 0, y, 0.02, { noline: true }); PL(p, 6.9, 1.7, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.3 }), 0, 1.05, 0.36); for (let k = 0; k < 4; k++) BX(p, 0.05, 1.7, 0.03, '#b8c6d4', -3.45 + k * 2.3, 1.05, 0.37, { noline: true }); PL(p, 2.2, 0.35, basic(tex('sign', 'מקרר')), 0, 2.3, 0.36); }
+    at('milk', 'חלב', '🥛', 5, 64.2, 31.5, q => { for (let k = 0; k < 6; k++) { const m = B(q, 0.16, 0.3, 0.14, '#ffffff', 63.6 + (k % 3) * 0.3, 0.73 + Math.floor(k / 3) * 0.5, 30.65); B(q, 0.16, 0.06, 0.14, '#4a7fc8', 63.6 + (k % 3) * 0.3, 0.83 + Math.floor(k / 3) * 0.5, 30.66); } });
+    at('cheese', 'גבינה', '🧀', 9, 67, 31.5, q => { for (let k = 0; k < 6; k++) CY(q, 0.12, 0.12, 0.1, '#ffd24a', 66.5 + (k % 3) * 0.45, 0.63 + Math.floor(k / 3) * 0.5, 30.65); });
+    at('juice', 'מיץ ענבים', '🍇', 10, 69.8, 31.5, q => { for (let k = 0; k < 6; k++) { CY(q, 0.07, 0.08, 0.32, '#7a2a5a', 69.3 + (k % 3) * 0.4, 0.74 + Math.floor(k / 3) * 0.5, 30.65); CY(q, 0.03, 0.03, 0.06, '#ffffff', 69.3 + (k % 3) * 0.4, 0.93 + Math.floor(k / 3) * 0.5, 30.65); } });
+    // wall shelves
+    { const p = put(r, 62.5, 34, Math.PI / 2, [4.2, 0.6]); B(p, 4.2, 1.9, 0.08, '#c99a66', 0, 0.95, -0.26); for (const y of [0.1, 0.6, 1.1, 1.6]) B(p, 4.2, 0.05, 0.56, '#c99a66', 0, y, 0); for (const sx of [-2.08, 2.08]) B(p, 0.06, 1.9, 0.56, '#c99a66', sx, 0.95, 0); }
+    at('rice', 'אורז', '🍚', 7, 63.4, 32.6, q => { for (let k = 0; k < 6; k++) B(q, 0.22, 0.3, 0.14, '#ffffff', 62.62, 0.28 + Math.floor(k / 3) * 0.5, 32.2 + (k % 3) * 0.3); for (let k = 0; k < 6; k++) B(q, 0.225, 0.1, 0.145, '#e05a4f', 62.62, 0.25 + Math.floor(k / 3) * 0.5, 32.2 + (k % 3) * 0.3); });
+    at('oil', 'שמן', '🫒', 12, 63.4, 34.0, q => { for (let k = 0; k < 6; k++) { CY(q, 0.08, 0.09, 0.38, '#c9b53a', 62.62, 0.3 + Math.floor(k / 3) * 0.5, 33.7 + (k % 3) * 0.3); CY(q, 0.03, 0.03, 0.06, '#38b07a', 62.62, 0.52 + Math.floor(k / 3) * 0.5, 33.7 + (k % 3) * 0.3); } });
+    at('cookies', 'עוגיות', '🍪', 6, 63.4, 35.4, q => { for (let k = 0; k < 6; k++) B(q, 0.12, 0.22, 0.26, ['#f0a030', '#a568c9'][k % 2], 62.62, 0.25 + Math.floor(k / 3) * 0.5, 35.1 + (k % 3) * 0.3); });
+    // island
+    { const p = put(r, 66.8, 34.4, 0, [0.9, 2.2]); B(p, 0.9, 1.3, 2.2, '#c99a66', 0, 0.65, 0); for (const y of [0.45, 0.9]) for (const sd of [-1, 1]) B(p, 0.25, 0.04, 2.1, '#e0b880', sd * 0.5, y, 0); }
+    at('candles', 'נרות שבת', '🕯️', 8, 65.8, 34.4, q => { for (let k = 0; k < 4; k++) { B(q, 0.2, 0.16, 0.3, '#ffffff', 66.28, 0.56, 33.8 + k * 0.4); B(q, 0.2, 0.16, 0.3, '#1f3f78', 66.28, 1.01, 33.8 + k * 0.4); } });
+    at('eggs', 'ביצים', '🥚', 11, 67.8, 34.4, q => { for (let k = 0; k < 4; k++) { B(q, 0.22, 0.1, 0.3, '#d8c6a6', 67.32, 0.52, 33.8 + k * 0.4); for (let e = 0; e < 3; e++) SP(q, 0.04, '#fff6ea', 67.32, 0.6, 33.7 + k * 0.4 + e * 0.1, { s: [1, 1.25, 1] }); } });
+    // fruit and vegetable crates
+    const crate = (z, c, n, sc = 1) => { const p = put(r, 71.3, z, -Math.PI / 2, [1.0, 0.8]); B(p, 1.0, 0.6, 0.7, '#b07a4a', 0, 0.45, 0, { rx: -0.25 }); for (let k = 0; k < n; k++) SP(p, 0.09 * sc, c, -0.35 + (k % 5) * 0.17, 0.82 + Math.floor(k / 5) * 0.06, -0.1 + Math.floor(k / 5) * 0.12 + (k % 2) * 0.03); return p; };
+    at('apples', 'תפוחים', '🍎', 6, 70.4, 32.4, q => crate(32.4, '#e05a4f', 12));
+    at('bananas', 'בננות', '🍌', 5, 70.4, 33.6, q => { const p = crate(33.6, '#f0d040', 0); for (let k = 0; k < 4; k++) mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, Math.PI * 0.8), T('#f0d040'), -0.3 + k * 0.2, 0.86, 0, { p, rx: Math.PI / 2, rz: 0.5 }); });
+    at('tomatoes', 'עגבניות', '🍅', 4, 70.4, 34.8, q => crate(34.8, '#d8392b', 12, 0.9));
+    // bread rack by the door
+    { const p = put(r, 64.5, 37.45, Math.PI, [2.2, 0.6]); B(p, 2.2, 1.4, 0.06, '#8a5a3c', 0, 0.7, -0.27); for (const y of [0.35, 0.8, 1.25]) B(p, 2.2, 0.04, 0.55, '#8a5a3c', 0, y, 0); for (const sx of [-1.08, 1.08]) B(p, 0.05, 1.4, 0.55, '#8a5a3c', sx, 0.7, 0); }
+    at('bread', 'לחם', '🍞', 6, 65.2, 36.6, q => { for (let k = 0; k < 4; k++) B(q, 0.32, 0.2, 0.2, '#c9884a', 65.4 + (k % 2) * 0.4, 0.48 + Math.floor(k / 2) * 0.45, 37.45); });
+    at('challah', 'חלה', '🥖', 8, 63.8, 36.6, q => { for (let k = 0; k < 4; k++) { const c = SP(q, 0.17, '#d99a4a', 63.6 + (k % 2) * 0.45, 0.48 + Math.floor(k / 2) * 0.45, 37.45, { s: [1.6, 0.8, 0.9] }); } });
+    // the counter
+    { const p = put(r, 70.3, 36.6, 0, [2.2, 0.7]); B(p, 2.2, 1.0, 0.7, '#7a4f3a', 0, 0.5, 0); B(p, 2.3, 0.06, 0.8, '#e8d3a6', 0, 1.02, 0); B(p, 0.5, 0.32, 0.4, '#3b3b44', 0.6, 1.2, 0); B(p, 0.4, 0.2, 0.05, '#7cc6ff', 0.6, 1.3, -0.2); CY(p, 0.14, 0.14, 0.32, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.4 }), -0.6, 1.2, 0, { noline: true }); for (let k = 0; k < 6; k++) SP(p, 0.04, ['#e05a4f', '#38b07a', '#f0b941'][k % 3], -0.6 + (k % 3 - 1) * 0.06, 1.12 + Math.floor(k / 3) * 0.08, (k % 2) * 0.05, { noline: true }); }
+    deco.shopkeeperAt = [70.5, 37.4];
+    PL(g, 1, 1, new THREE.MeshBasicMaterial({ visible: false }), 0, -5, 0);
+    picture(r, 'n', 64, 2.55, 1.6, 0.42, tex('sign', 'מכולת השכונה'), '#e05a4f');
+    windowOn(r, 'e', 36.6, 0.9, 0.8, 1.9, '#ffd56b');
+    spots.push({ id: 'shoplist', kind: 'shoplist', x: 69.6, z: 35.6, r: 0.8, label: 'רשימת קניות של אמא — משחקון', room: 'grocery' });
+    spots.push({ id: 'treats', kind: 'treats', x: 71.1, z: 35.6, r: 0.7, label: 'לקנות לי משהו טעים', room: 'grocery' });
+    spots.push({ id: 'go', kind: 'go', x: 67, z: 37.2, r: 0.7, label: 'לצאת לרחוב', room: 'grocery', to: { room: 'street', x: 69.5, z: -0.5, h: 0 } });
+  }
 
   /* ---------- showing one room at a time ---------- */
   let current = null;
