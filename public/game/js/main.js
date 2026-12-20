@@ -11,6 +11,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ---------- icons ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2 6.1 20.4l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd56b" stroke="#c98914" stroke-width="1.2"/></svg>';
 const ICON = {
+  school: '<svg viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z" fill="#2f5a9e"/><path d="M6 8v6c0 2 3 3.5 6 3.5s6-1.5 6-3.5V8l-6 2z" fill="#4a7fc8"/><rect x="19.2" y="6" width="1.3" height="7" fill="#f0b941"/></svg>',
   mezuzah: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="18" rx="2" fill="#d4dde9" stroke="#2f5a9e" stroke-width="1.5" transform="rotate(15 12 12)"/><circle cx="12.6" cy="8" r="1.4" fill="#2f5a9e"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="2" fill="#2f5a9e"/><rect x="9" y="11" width="6" height="1.6" fill="#13213f"/><circle cx="12" cy="6" r="4" fill="#ffd56b" stroke="#c98914"/></svg>',
   toy: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="18" height="9" rx="2" fill="#ffc95c" stroke="#c98914"/><rect x="5" y="6" width="6" height="6" rx="1" fill="#e05a4f"/><circle cx="16" cy="8" r="3.2" fill="#4a7fc8"/></svg>',
@@ -32,6 +33,7 @@ const MISSIONS = [
   { id: 'negel', title: 'נעגל וואסער', icon: 'cup', game: true },
   { id: 'bottle', title: 'בקבוק לשמוליק', icon: 'bottle', target: 1, stars: 3, req: true },
   { id: 'shoes', title: 'נעליים למאיר', icon: 'shoe', target: 1, stars: 3, req: true },
+  { id: 'school', title: 'שיעור בבית הספר', icon: 'school', target: 1, stars: 3 },
 ];
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffd56b" stroke="#c98914" stroke-width="1.6"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#e0a42a" stroke-width="1.3"/></svg>';
 const CUPSVG = c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="${c}" stroke="#8a5a0e" stroke-width="1"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="${c}" stroke-width="1.8"/><rect x="11" y="12.5" width="2" height="4" fill="${c}"/><rect x="7.5" y="16.5" width="9" height="3.5" rx="1" fill="#6b4630"/></svg>`;
@@ -102,6 +104,12 @@ const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.hea
 const book = rbox(0.34, 0.44, 0.08, '#1f3f78', 0, 0, 0); abba.arms[1].userData.hand.add(book); book.position.set(-0.12, 0, 0.1);
 const npcs = [{ c: ima, name: 'אמא', room: 'kitchen', present: false }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true, present: false }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
 const NPC = { ima: npcs[0], abba: npcs[2] };
+// teachers: the Rebbe in the Talmud Torah, the teacher in the girls' school
+function recolor(c, map) { c.root.traverse(o => { if (o.isMesh && o.material && o.material.color) { const k = '#' + o.material.color.getHexString(); if (map[k]) o.material = T(map[k]); } }); }
+const rebbe = new Char('abba'), morah = new Char('ima');
+recolor(rebbe, { '#22252d': '#2b2f3a', '#5a3a28': '#8a8a8a' }); recolor(morah, { '#a8559b': '#2f7a8a', '#8a3f80': '#245f6b', '#8fb8de': '#f3e7cf', '#34507a': '#4a4f5a' });
+for (const [c, k] of [[rebbe, 'boy'], [morah, 'girl']]) { const [x, z] = W.deco.school[k].teacherAt; c.root.position.set(x, 0, z); c.heading = 0; scene.add(c.root); npcs.push({ c, name: k === 'boy' ? 'הרבי' : 'המורה', room: W.deco.school[k].room }); W.obstacles.push({ x0: x - 0.3, z0: z - 0.3, x1: x + 0.3, z1: z + 0.3 }); }
+const teacher = () => P.kind === 'girl' ? morah : rebbe, tName = () => P.kind === 'girl' ? 'המורה' : 'הרבי';
 const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם אמא', room: 'kitchen', npc: 'ima' };
 W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
 W.spots.find(s => s.id === 'fridge').req = 'bottle'; W.spots.find(s => s.id === 'shoes').req = 'shoes'; // only when Ima asked
@@ -145,7 +153,7 @@ let P = null; // current player data
 let me = null; // player Char
 const keys = {}; let yaw = 0.35, pitch = 0.8, dist = 9.5, camTarget = new THREE.Vector3();
 let mode = 'menu'; // menu | play | toys | negel | dialog
-let camOverride = null; // test hook: [[x,y,z],[x,y,z]]
+let outK = 0, camOverride = null; // test hook: [[x,y,z],[x,y,z]]
 let carry = null, carryMesh = null, nearSpot = null, lastRoom = '', mg = null, bubbles = [];
 const clock = new THREE.Clock();
 
@@ -340,6 +348,10 @@ function interact() {
   const pos = new THREE.Vector3(s.x, 1.5, s.z);
   const wp = s.mesh ? s.mesh.getWorldPosition(new THREE.Vector3()) : s.at ? s.at : s.look ? new THREE.Vector3(s.look.x, s.look.y, s.look.z) : pos;
   face(wp);
+  if (s.kind === 'go') { goTo(s.to); return; }
+  if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
+  if (s.kind === 'quiz') { startQuiz(); return; }
+  if (s.kind === 'letters') { startLetters(); return; }
   if (s.kind === 'mezuzah') {
     me.setPose('kiss', 1.0); sfx.kiss(); closeUp(wp, { dist: 1.2, h: 0.05, ang: 1.0, dur: 1.7 });
     setTimeout(() => { sparkle(wp, 14); P.total.kisses++; if (!P.kissed[s.id]) { P.kissed[s.id] = 1; P.prog.mezuzah = (P.prog.mezuzah || 0) + 1; giveStars(1, wp.clone()); if (P.prog.mezuzah >= 3) completeMission('mezuzah', 3); else toast(`מזוזה ${P.prog.mezuzah} מתוך 3`); hud(); } else toast('כבר נישקת את המזוזה הזו היום — יש עוד מזוזות בבית'); checkAch(); savePlayer(P); }, 450);
@@ -671,15 +683,105 @@ function levelUp(L) {
   openPanel(`עלית לרמה ${L}!`, `<div class="lvlup"><div class="lvnum">⭐ ${L} ⭐</div><div style="font-size:22px;font-weight:800;margin:6px 0">${esc(P.name)} — ${esc(lvTitle(P))}</div><div class="wal"><span>מתנה: ${COIN} ${bonus} מטבעות</span></div>${opened.length ? `<div style="margin-top:10px;font-weight:700">עכשיו אפשר לקנות לחדר:</div><div class="unl">${opened.slice(0, 6).map(i => `<div class="it">${cardArt(i)}<span>${esc(i.name)}</span></div>`).join('')}</div>` : ''}</div>`);
 }
 
+/* ---------- going between the house, the street and the schools ---------- */
+function goTo(to) {
+  sfx.whoosh(); dropCarry(); fade.style.transition = 'none'; fade.style.opacity = '1';
+  setTimeout(() => { me.root.position.set(to.x, 0, to.z); me.heading = to.h; me.root.rotation.y = to.h; enterRoom(to.room, true); const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === to.room).name)}`; r.classList.add('on'); camTarget.copy(me.root.position); fade.style.transition = 'opacity .45s'; fade.style.opacity = '0';
+    if (to.room === 'street' && !P.seenStreet) { P.seenStreet = true; savePlayer(P); setTimeout(() => say(me, '', 'וואו, שלג! התלמוד תורה ובית הספר כאן ברחוב', 3400), 700); }
+    if (W.deco.school.boy.room === to.room || W.deco.school.girl.room === to.room) setTimeout(() => { teacher().setPose('wave', 1.4); say(teacher(), tName(), `שלום ${P.name}! ${W.deco.quiz.name ? `השבוע אנחנו לומדים פרשת ${W.deco.quiz.name}.` : ''} ${G('בוא', 'בואי')} לחידון, או לשחק בתופסים אותיות!`, 4200); }, 600);
+  }, 260);
+}
+/* ---------- school: a light parsha quiz ---------- */
+let qz = null;
+function startQuiz() {
+  const Q = W.deco.quiz, young = P.age < 7, pool = Q.qs.slice().sort(() => Math.random() - 0.5).slice(0, young ? 3 : 5);
+  qz = { i: 0, ok: 0, list: pool.map(([q, ...a]) => ({ q, right: a[0], opts: (young ? a.slice(0, 2).concat(a.slice(2, 3)) : a).slice().sort(() => Math.random() - 0.5) })) };
+  closeUp(teacher().root.position.clone().add(new THREE.Vector3(0, 1.5, 0)), { dist: 2.6, h: 0.1, face: 0, dur: 1.4 });
+  say(teacher(), tName(), Q.own ? `חידון על פרשת ${Q.name}! מוכנים?` : 'חידון קטן על התורה! מוכנים?', 2400);
+  setTimeout(quizStep, 900);
+}
+function quizStep() {
+  const it = qz.list[qz.i], Q = W.deco.quiz;
+  openPanel(`${Q.own ? `פרשת ${Q.name}` : 'חידון תורה'} · שאלה ${qz.i + 1} מתוך ${qz.list.length}`, `<div style="font-size:26px;font-weight:800;text-align:center;margin:8px 0 14px">${esc(it.q)}</div><div class="opts">${it.opts.map((o, k) => `<button class="opt qa" data-k="${k}" style="min-width:150px;font-size:22px">${esc(o)}</button>`).join('')}</div><div id="qFb" style="min-height:34px;text-align:center;font-size:21px;font-weight:800"></div>`,
+    b => b.querySelectorAll('[data-k]').forEach(btn => btn.onclick = () => quizAnswer(btn, it)));
+  speak(it.q + '. ' + it.opts.join(', '), voiceOn());
+}
+function quizAnswer(btn, it) {
+  if (qz.locked) return; qz.locked = true; const ok = btn.textContent === it.right;
+  $('#panelB').querySelectorAll('[data-k]').forEach(b => { if (b.textContent === it.right) { b.style.borderColor = '#38b07a'; b.style.background = '#e6f8ee'; } else if (b === btn) { b.style.borderColor = '#e05a4f'; b.style.background = '#fdecea'; } });
+  if (ok) { qz.ok++; sfx.star(); $('#qFb').innerHTML = ['נכון מאוד! ⭐', 'יפה מאוד! ⭐', 'צדקת! ⭐'][qz.i % 3]; teacher().setPose('cheer', 0.9); }
+  else { sfx.boop(); $('#qFb').innerHTML = `כמעט! התשובה: ${esc(it.right)}`; }
+  speak(ok ? 'נכון מאוד!' : `כמעט. התשובה: ${it.right}`, voiceOn());
+  setTimeout(() => { qz.locked = false; qz.i++; if (qz.i < qz.list.length) quizStep(); else quizEnd(); }, ok ? 1100 : 2000);
+}
+function quizEnd() {
+  const n = qz.list.length, ok = qz.ok, stars = ok === n ? 3 : ok >= Math.ceil(n / 2) ? 2 : ok > 0 ? 1 : 0; closePanel();
+  sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 30); teacher().setPose('cheer', 1.4);
+  say(teacher(), tName(), ok === n ? `מצוין! ענית נכון על הכול!` : `כל הכבוד! ${ok} תשובות נכונות מתוך ${n}`, 3400);
+  schoolDone(stars, ok);
+}
+function schoolDone(stars, coins) {
+  if (!P.done.school && stars) completeMission('school', stars);
+  else if (stars) toast('כבר קיבלת כוכבים על השיעור היום — אבל היה כיף!');
+  const pay = P.done.schoolPaid ? Math.min(coins, 2) : coins; P.done.schoolPaid = true;
+  if (pay > 0) setTimeout(() => { addCoins(pay, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); toast(`פרס מ${tName()}: ${pay} מטבעות`, 2400); }, 1200);
+  savePlayer(P);
+}
+/* ---------- school: catch the letters ---------- */
+const ALEF = 'אבגדהוזחטיכלמנסעפצקרשת', LOOK = { 'ב': 'כ', 'כ': 'ב', 'ד': 'ר', 'ר': 'ד', 'ו': 'ז', 'ז': 'ו', 'ח': 'ת', 'ת': 'ח', 'ה': 'ח', 'ס': 'ם', 'ע': 'צ', 'נ': 'ג', 'ג': 'נ' };
+let lg = null;
+function startLetters() {
+  mode = 'dialog'; const young = P.age < 7, c = document.createElement('canvas'); c.id = 'lgame';
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:60;background:linear-gradient(#bfe0ff,#eaf4ff)'; document.body.append(c); c.width = innerWidth; c.height = innerHeight;
+  lg = { c, x: c.getContext('2d'), t: young ? 50 : 45, score: 0, miss: 0, items: [], spawn: 0, px: innerWidth / 2, target: ALEF[Math.floor(Math.random() * (young ? 11 : 22))], left: 0, right: 0, young, last: performance.now(), pops: [] };
+  const say1 = () => speak(`${G('תפוס', 'תפסי')} את האות ${lg.target}`, voiceOn());
+  say1(); lg.newT = young ? 14 : 10; $('#hud').classList.remove('on');
+  lg.key = e => { if (e.code === 'ArrowLeft') lg.left = e.type === 'keydown'; if (e.code === 'ArrowRight') lg.right = e.type === 'keydown'; if (e.code === 'Escape' && e.type === 'keydown') endLetters(true); };
+  lg.mouse = e => { lg.px = e.clientX; }; addEventListener('keydown', lg.key); addEventListener('keyup', lg.key); c.addEventListener('mousemove', lg.mouse);
+  lg.say = say1; requestAnimationFrame(letterLoop);
+}
+function letterLoop(now) {
+  if (!lg) return; const g = lg, x = g.x, W2 = g.c.width, H = g.c.height, dt = Math.min(0.05, (now - g.last) / 1000); g.last = now;
+  g.t -= dt; g.spawn -= dt; g.newT -= dt;
+  if (g.newT < 0) { g.target = ALEF[Math.floor(Math.random() * (g.young ? 11 : 22))]; g.newT = g.young ? 14 : 10; g.say(); sfx.whoosh(); }
+  if (g.spawn < 0) { const right = Math.random() < 0.45, L = right ? g.target : (!g.young && LOOK[g.target] && Math.random() < 0.5 ? LOOK[g.target] : ALEF[Math.floor(Math.random() * 22)]); g.items.push({ L, x: 60 + Math.random() * (W2 - 120), y: -40, v: (g.young ? 110 : 150) + Math.random() * 60, c: ['#e05a4f', '#4a7fc8', '#38b07a', '#a568c9', '#f0a030'][Math.floor(Math.random() * 5)], w: Math.random() * 6 }); g.spawn = g.young ? 1.0 : 0.75; }
+  g.px += ((g.right ? 1 : 0) - (g.left ? 1 : 0)) * 620 * dt; g.px = Math.max(70, Math.min(W2 - 70, g.px));
+  x.clearRect(0, 0, W2, H);
+  // ground and basket
+  x.fillStyle = '#ffffff'; x.fillRect(0, H - 60, W2, 60);
+  const bx = g.px, by = H - 90; x.fillStyle = '#c98d5a'; x.beginPath(); x.moveTo(bx - 70, by - 30); x.lineTo(bx + 70, by - 30); x.lineTo(bx + 55, by + 30); x.lineTo(bx - 55, by + 30); x.closePath(); x.fill(); x.strokeStyle = '#8a5a3c'; x.lineWidth = 5; x.stroke(); x.beginPath(); x.ellipse(bx, by - 30, 70, 12, 0, 0, 7); x.stroke();
+  for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; it.y += it.v * dt; it.w += dt; const ix = it.x + Math.sin(it.w * 2) * 10;
+    x.strokeStyle = '#7f93a8'; x.lineWidth = 2; x.beginPath(); x.moveTo(ix, it.y + 40); x.quadraticCurveTo(ix + 8, it.y + 60, ix, it.y + 80); x.stroke();
+    x.fillStyle = it.c; x.beginPath(); x.ellipse(ix, it.y, 38, 44, 0, 0, 7); x.fill(); x.fillStyle = '#ffffff55'; x.beginPath(); x.ellipse(ix - 12, it.y - 16, 9, 13, -0.4, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 46px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.L, ix, it.y + 2);
+    if (it.y > by - 50 && it.y < by + 10 && Math.abs(ix - bx) < 75) { g.items.splice(i, 1); if (it.L === g.target) { g.score++; sfx.pop(); g.pops.push({ x: ix, y: it.y, t: 0, txt: '+1', c: '#38b07a' }); } else { g.miss++; sfx.boop(); g.pops.push({ x: ix, y: it.y, t: 0, txt: 'אופס!', c: '#e05a4f' }); } continue; }
+    if (it.y > H + 50) g.items.splice(i, 1); }
+  for (let i = g.pops.length - 1; i >= 0; i--) { const p = g.pops[i]; p.t += dt; x.globalAlpha = Math.max(0, 1 - p.t); x.fillStyle = p.c; x.font = 'bold 40px Arial'; x.fillText(p.txt, p.x, p.y - p.t * 80); x.globalAlpha = 1; if (p.t > 1) g.pops.splice(i, 1); }
+  // top bar
+  x.fillStyle = 'rgba(19,33,63,.88)'; x.beginPath(); x.roundRect(W2 / 2 - 150, 14, 300, 128, 26); x.fill();
+  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 26px Arial'; x.fillText(`${G('תפוס', 'תפסי')} את האות`, W2 / 2, 42); x.fillStyle = '#ffd56b'; x.font = 'bold 76px Arial'; x.fillText(g.target, W2 / 2, 98);
+  for (const [tx, txt] of [[90, `⏱ ${Math.max(0, Math.ceil(g.t))}`], [W2 - 90, `✓ ${g.score}`]]) { x.fillStyle = 'rgba(19,33,63,.88)'; x.beginPath(); x.roundRect(tx - 70, 20, 140, 60, 20); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 34px Arial'; x.fillText(txt, tx, 52); }
+  x.fillStyle = '#13213f'; x.font = '20px Arial'; x.fillText('חיצים או עכבר — להזיז את הסל · Esc — יציאה', W2 / 2, H - 25);
+  if (g.t <= 0) return endLetters();
+  requestAnimationFrame(letterLoop);
+}
+function endLetters(quit) {
+  const g = lg; if (!g) return; lg = null; removeEventListener('keydown', g.key); removeEventListener('keyup', g.key); g.c.remove(); mode = 'play'; $('#hud').classList.add('on');
+  if (quit) return;
+  const goals = g.young ? [3, 6, 9] : [5, 9, 13], stars = goals.filter(v => g.score >= v).length;
+  results(stars ? "כל הכבוד!" : "כמעט!", stars, `תפסת ${g.score} אותיות נכונות!`, () => schoolDone(stars, Math.min(3, stars)));
+}
+
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
 let mapT = 0;
 function drawMap(dt) {
   mapT -= dt; if (mapT > 0 || !me || mode === 'menu') return; mapT = 0.1;
+  const inHouse = !!MAPN[curRoom]; if (mode !== 'decor') mapC.style.display = inHouse ? '' : 'none'; if (!inHouse) return;
   const Wd = mapC.width, Hd = mapC.height, pad = 14, sx = (Wd - pad * 2) / 23, sz = (Hd - pad * 2) / 21, X = x => pad + (x + 12) * sx, Z = z => pad + (z + 12) * sz;
   mx.clearRect(0, 0, Wd, Hd); mx.lineWidth = 3; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.direction = 'rtl';
-  for (const r of W.rooms) { const cur = r.id === curRoom; mx.fillStyle = cur ? '#ffe7ab' : '#eef3fc'; mx.strokeStyle = cur ? '#f0b941' : '#9fb3d8'; mx.fillRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.strokeRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.fillStyle = cur ? '#13213f' : '#5b6b8b'; mx.font = `bold ${r.id === 'hall' ? 20 : 24}px Rubik, Arial`; mx.fillText(MAPN[r.id], X((r.x0 + r.x1) / 2), Z((r.z0 + r.z1) / 2) + (r.id === 'hall' ? 0 : 14)); }
+  for (const r of W.rooms) { if (!MAPN[r.id]) continue; const cur = r.id === curRoom; mx.fillStyle = cur ? '#ffe7ab' : '#eef3fc'; mx.strokeStyle = cur ? '#f0b941' : '#9fb3d8'; mx.fillRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.strokeRect(X(r.x0) + 2, Z(r.z0) + 2, (r.x1 - r.x0) * sx - 4, (r.z1 - r.z0) * sz - 4); mx.fillStyle = cur ? '#13213f' : '#5b6b8b'; mx.font = `bold ${r.id === 'hall' ? 20 : 24}px Rubik, Arial`; mx.fillText(MAPN[r.id], X((r.x0 + r.x1) / 2), Z((r.z0 + r.z1) / 2) + (r.id === 'hall' ? 0 : 14)); }
   const dot = (c, x, z, rad, label) => { mx.fillStyle = c; mx.beginPath(); mx.arc(X(x), Z(z), rad, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.stroke(); if (label) { mx.fillStyle = '#fff'; mx.font = 'bold 15px Rubik, Arial'; mx.fillText(label, X(x), Z(z) + 1); } };
   if (NPC.ima.present) { if (story.call) { mx.strokeStyle = '#e05a4f'; mx.lineWidth = 4; mx.beginPath(); mx.arc(X(ima.root.position.x), Z(ima.root.position.z), 14 + (performance.now() / 60) % 16, 0, 7); mx.stroke(); } dot('#a8559b', ima.root.position.x, ima.root.position.z, 11, 'א'); }
   if (NPC.abba.present) dot('#22252d', abba.root.position.x, abba.root.position.z, 11, 'א'); dot('#4a7fc8', meir.root.position.x, meir.root.position.z, 10, 'מ'); dot('#f0b941', baby.root.position.x, baby.root.position.z, 10, 'ש');
@@ -712,8 +814,9 @@ function update(dt) {
   if (me) {
     const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : me.root.position.clone().add(new THREE.Vector3(0, 0.9, 0));
     if (mode !== 'negel' && curRoom) { const r = W.rooms.find(q => q.id === curRoom); if (r.x1 - r.x0 < 10) tgt.x += ((r.x0 + r.x1) / 2 - tgt.x) * 0.45; if (r.z1 - r.z0 < 10) tgt.z += ((r.z0 + r.z1) / 2 - tgt.z) * 0.45; } // keep the room framed
-    camTarget.lerp(tgt, Math.min(1, dt * 6));
-    const dd = mode === 'negel' ? 4.0 : dist, pp = mode === 'negel' ? 0.5 : pitch, yy = mode === 'negel' ? Math.PI / 2 : yaw;
+    const out = curRoom === 'street'; if (out) { tgt.z -= 2.5; tgt.y += 1.2; } // outside: look up at the buildings
+    camTarget.lerp(tgt, Math.min(1, dt * 6)); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 3);
+    const dd = mode === 'negel' ? 4.0 : dist + outK * 3, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.3, yy = mode === 'negel' ? Math.PI / 2 : yaw * (1 - outK * 0.6);
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
     else if (cine) { // a short close-up, then back
@@ -754,4 +857,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
