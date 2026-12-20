@@ -212,6 +212,17 @@ button{font:inherit;cursor:pointer}
 #dTabs button.can{position:relative}#dTabs button.can::after{content:'';position:absolute;top:4px;left:4px;width:9px;height:9px;border-radius:50%;background:#38b07a}
 #blist li.deco{cursor:pointer;color:#b06a00;text-decoration:underline}
 #tClothes{height:56px!important;padding:0 16px!important;font-size:20px!important;background:#eef4ff!important;border:0!important;box-shadow:0 4px 0 #9fb3d8,0 6px 16px rgba(0,0,0,.15)!important;color:#1f3f78!important}
+
+#tAlbum{height:56px!important;padding:0 16px!important;font-size:20px!important;background:#fff1f4!important;border:0!important;box-shadow:0 4px 0 #e0a3b4,0 6px 16px rgba(0,0,0,.15)!important;color:#7a2f4d!important}
+.album{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:620px}
+.stk{background:#fffaf0;border-radius:14px;padding:6px 2px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.12);border:3px solid #e9d9b8}
+.stk span{display:block;font-size:34px;line-height:1.2}.stk small{display:block;font-size:12px;font-weight:700;color:#5b4a2a}
+.stk.r2{border-color:#9fc8ef;background:#f2f8ff}.stk.r3{border-color:#f0b941;background:linear-gradient(#fff8e0,#ffefc2)}
+.stk.empty{background:#eef0f4;border:3px dashed #c5cbd6;box-shadow:none}.stk.empty span{color:#b5bcc8}
+.stk.new{width:150px;margin:6px auto 10px;padding:14px 0;animation:stkIn .7s cubic-bezier(.2,1.6,.4,1)}.stk.new span{font-size:90px}
+@keyframes stkIn{from{transform:rotateY(180deg) scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:700px){.album{grid-template-columns:repeat(4,1fr)}}
+#panelB .btn{font-size:18px;padding:9px 20px;border-radius:14px;border:0;background:#ffe7a6;font-weight:800;color:#3a2600;box-shadow:0 3px 0 #c98914;cursor:pointer}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -264,7 +275,7 @@ button{font:inherit;cursor:pointer}
   <div id="prompt"><span id="promptT"></span><kbd>לחיצה · רווח</kbd></div>
   <div id="guide"></div>
   <div id="keys">חיצים — הליכה · רווח — פעולה · עכבר — לסובב את המצלמה · גלגלת — זום</div>
-  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button><button id="tClothes" class="chip big" title="ארון הבגדים">👕 בגדים</button></div>
+  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button><button id="tClothes" class="chip big" title="ארון הבגדים">👕 בגדים</button><button id="tAlbum" class="chip big" title="האלבום שלי">📒 אלבום</button></div>
   <div id="bubs"></div>
 </div>
 <script type="module" src="js/main.js"></script>
