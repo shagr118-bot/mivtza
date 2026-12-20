@@ -4,6 +4,7 @@ import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
 import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
+import { dressWorld } from './dress.js';
 import { sfx, sound, setMusic, setTheme, speak, hasVoice, setAmbience, naturalVoice } from './audio.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -105,6 +106,7 @@ const abba = new Char('abba'); abba.root.position.set(-4.65, 0, -1.6); abba.head
 const meir = new Char('meir'); meir.root.position.set(-7.4, 0, 2.4); meir.heading = 0.5; scene.add(meir.root); // playing on the rug
 const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.heading = 0; scene.add(baby.root); // in the crib
 const book = rbox(0.34, 0.44, 0.08, '#1f3f78', 0, 0, 0); abba.arms[1].userData.hand.add(book); book.position.set(-0.12, 0, 0.1);
+dressWorld(W).then(() => { window.__dressed = true; }).catch(e => { console.warn('models', e); window.__dressed = true; });
 const npcs = [{ c: ima, name: 'אמא', room: 'kitchen', present: false }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true, present: false }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
 const NPC = { ima: npcs[0], abba: npcs[2] };
 // teachers: the Rebbe in the Talmud Torah, the teacher in the girls' school
