@@ -1,7 +1,7 @@
 // The house: nine furnished rooms. Only the room the player is in is shown;
 // walls between the camera and the player drop down low so the room is always visible.
 import * as THREE from 'three';
-import { T, mesh, toonGrad } from './chars.js';
+import { T, mesh, toonGrad, mat } from './chars.js';
 import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 import { quizFor } from './parsha.js';
 
@@ -134,13 +134,13 @@ export function buildWorld(scene) {
   for (const r of ROOMS) {
     const t = floorTex(r.floor); t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = r.floor[3] || 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep);
     if (r.floor[0] === 'tile') t.magFilter = THREE.NearestFilter;
-    PL(r.g, r.x1 - r.x0, r.z1 - r.z0, new THREE.MeshToonMaterial({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, 0.01, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
+    PL(r.g, r.x1 - r.x0, r.z1 - r.z0, mat({ map: t, gradientMap: toonGrad }), (r.x0 + r.x1) / 2, 0.01, (r.z0 + r.z1) / 2, { rx: -Math.PI / 2, recv: true });
   }
 
   /* walls: every room has its own four walls, each with a tall and a low version */
   for (const r of ROOMS) {
     if (r.outdoor) { r.sides = {}; continue; }
-    const wallMat = (r.id === 'boys' || r.id === 'girls') ? new THREE.MeshToonMaterial({ color: r.wall, gradientMap: toonGrad }) : T(r.wall); r.wallMat = wallMat; const _u = 0, wainsMat = r.wains ? T(r.wains) : null, cap = T('#ffffff');
+    const wallMat = (r.id === 'boys' || r.id === 'girls') ? mat({ color: r.wall, gradientMap: toonGrad }) : T(r.wall); r.wallMat = wallMat; const _u = 0, wainsMat = r.wains ? T(r.wains) : null, cap = T('#ffffff');
     const defs = {
       n: { ax: 'x', a0: r.x0, a1: r.x1, c: r.z0, at: m => [m, r.z0 + TH / 2] },
       s: { ax: 'x', a0: r.x0, a1: r.x1, c: r.z1, at: m => [m, r.z1 - TH / 2] },
@@ -351,7 +351,7 @@ export function buildWorld(scene) {
     windowOn(r, 'w', -7.3, 1.2, 1.0, 1.5, '#9fd0f5'); windowOn(r, 'n', -6.55, 0.95, 0.8, 1.8, '#9fd0f5');
     const pics = [picture(r, 'n', -9.4, 1.6, 1.0, 0.75, tex('tzivos', false), '#f0b941'), picture(r, 'e', -6.9, 1.55, 0.9, 0.65, tex('alefbet'), '#e05a4f'), picture(r, 'n', -8.0, 1.7, 0.55, 0.7, tex('landscape'))];
     const shelf = shelfOnWall(r, 'e', -10.6, 1.45, 1.2, () => { });
-    const custom = { r, blankets: bk.userData.blankets, rugs: rg, pics, floor: [{ x: -7.25, z: -9.6 }, { x: -10.7, z: -5.75 }], shelf: [{ g: shelf }], bedAt: [-11.27, 0.9, -10.6], center: [-8.7, -8.5] };
+    const custom = { r, blankets: bk.userData.blankets, rugs: rg, pics, floor: [{ x: -7.25, z: -9.6 }, { x: -10.7, z: -5.75 }], shelf: [{ g: shelf }], furn: [{ x: -7.75, z: -11.4, ry: 0 }, { x: -11.45, z: -8.2, ry: Math.PI / 2 }, { x: -6.5, z: -5.6, ry: Math.PI }], bedAt: [-11.27, 0.9, -10.6], center: [-8.7, -8.5] };
     const ns = negelSet(r.g, -10.42, -8.85); negelSet(r.g, -8.35, -10.75);
     const mess = [['#e05a4f', -9.1, -6.9, 0], ['#4a7fc8', -7.5, -8.7, 1], ['#38b07a', -9.8, -8.0, 0], ['#a568c9', -7.3, -6.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
     const cab = trophyCab(put(r, -11.6, -5.85, Math.PI / 2, [0.9, 0.45]), '#cfe0f0');
@@ -359,6 +359,7 @@ export function buildWorld(scene) {
     spots.push({ id: 'wardrobe', kind: 'wardrobe', gender: 'boy', x: -6.75, z: -9.1, r: 0.9, label: 'ארון הבגדים — להחליף בגדים', room: 'boys', at: new THREE.Vector3(-5.97, 1.1, -9.1) });
     kidsRoom(r, 'boy', { custom, cab, dests: { toy: { x: -6.65, z: -6.9, mark: [-6.0, 1.25, -6.9] }, book: { x: -6.55, z: -10.4, mark: [-6.55, 1.45, -11.47] }, clothes: { x: -6.65, z: -9.1, mark: [-5.97, 2.35, -9.1] } }, mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -10.97, z: -8.85 }, spawn: { x: -8.6, z: -7.0 }, area: [-11.5, -9.3, -6.6, -5.6] });
     spots.push({ id: 'toys', kind: 'toys', gender: 'boy', x: -6.9, z: -6.9, r: 1.0, label: 'לסדר את החדר — משחקון', room: 'boys' });
+    spots.push({ id: 'sleep', kind: 'sleep', eve: true, gender: 'boy', x: -9.4, z: -10.2, r: 0.9, label: 'קריאת שמע ולישון 🌙', room: 'boys' });
     spots.push({ id: 'negel', kind: 'negel', gender: 'boy', x: -10.6, z: -8.4, r: 0.9, label: 'נעגל וואסער — משחקון', room: 'boys' });
   }
   // ---------- girls ----------
@@ -379,7 +380,7 @@ export function buildWorld(scene) {
     windowOn(r, 'n', -3.55, 0.9, 0.85, 1.75, '#ffc0d4');
     const pics = [picture(r, 'w', -10.3, 1.6, 0.9, 0.68, tex('tzivos', true), '#f0b941'), picture(r, 'e', -8.6, 1.65, 0.6, 0.72, tex('flowers')), picture(r, 'n', -1.45, 1.75, 0.6, 0.7, tex('landscape'))];
     const shelf = shelfOnWall(r, 'w', -8.6, 1.5, 1.0, () => { });
-    const custom = { r, blankets: gb, rugs: rg, pics, floor: [{ x: -1.0, z: -5.8 }, { x: -3.55, z: -10.4 }], shelf: [{ g: shelf }], bedAt: [-3.55, 0.8, -10.85], center: [-2.25, -8.5] };
+    const custom = { r, blankets: gb, rugs: rg, pics, floor: [{ x: -1.0, z: -5.8 }, { x: -3.55, z: -10.4 }], shelf: [{ g: shelf }], furn: [{ x: -1.3, z: -11.4, ry: 0 }, { x: 0.5, z: -10.4, ry: -Math.PI / 2 }, { x: -4.9, z: -5.6, ry: Math.PI }], bedAt: [-3.55, 0.8, -10.85], center: [-2.25, -8.5] };
     const ns = negelSet(r.g, -4.15, -9.35);
     const mess = [['#ff8fb1', -3.3, -7.0, 0], ['#ffd56b', -1.5, -8.0, 1], ['#a568c9', -2.0, -6.2, 0], ['#38b07a', -3.9, -8.3, 1]].map(([c, x, z, s], i) => s ? SP(r.g, 0.17, c, x, 0.17, z) : B(r.g, 0.3, 0.3, 0.3, c, x, 0.15, z, { ry: i }));
     const cab = trophyCab(put(r, 0.6, -7.25, -Math.PI / 2, [0.9, 0.45]), '#f3d9e8');
@@ -387,6 +388,7 @@ export function buildWorld(scene) {
     spots.push({ id: 'wardrobe', kind: 'wardrobe', gender: 'girl', x: -4.25, z: -7.3, r: 0.9, label: 'ארון הבגדים — להחליף בגדים', room: 'girls', at: new THREE.Vector3(-5.03, 1.1, -7.3) });
     kidsRoom(r, 'girl', { custom, cab, dests: { toy: { x: -4.3, z: -5.85, mark: [-4.95, 1.25, -5.85] }, book: { x: -0.4, z: -10.95, mark: [-0.4, 2.2, -11.62] }, clothes: { x: -4.4, z: -7.3, mark: [-5.03, 2.35, -7.3] } }, mess, toyBox: tb, cup: ns.cup, basin: ns.basin, stand: { x: -4.7, z: -9.35 }, spawn: { x: -2.6, z: -7.0 }, area: [-4.9, -9.2, -0.7, -5.6] });
     spots.push({ id: 'toys', kind: 'toys', gender: 'girl', x: -4.15, z: -5.85, r: 1.0, label: 'לסדר את החדר — משחקון', room: 'girls' });
+    spots.push({ id: 'sleep', kind: 'sleep', eve: true, gender: 'girl', x: -3.55, z: -10.35, r: 0.9, label: 'קריאת שמע ולישון 🌙', room: 'girls' });
     spots.push({ id: 'negel', kind: 'negel', gender: 'girl', x: -4.5, z: -8.95, r: 0.9, label: 'נעגל וואסער — משחקון', room: 'girls' });
   }
   // ---------- parents ----------
@@ -501,6 +503,7 @@ export function buildWorld(scene) {
     picture(r, 'w', -1.6, 1.6, 0.8, 0.55, tex('landscape')); picture(r, 'w', 3.6, 1.6, 0.6, 0.72, tex('flowers'));
     plant(put(r, -2.45, 4.4, 0, [0.45, 0.45]), 1.2); plant(put(r, 3.45, 4.45, 0, [0.45, 0.45]), 1.0);
     rug(r, 0.5, 1.0, 4.6, 2.8, '#2f4d7a', '#3f6aa0');
+    spots.push({ id: 'dinner', kind: 'dinner', eve: true, x: 0.5, z: -0.75, r: 1.1, label: 'לשבת לארוחת ערב עם המשפחה', room: 'dining' });
   }
   // ---------- kitchen ----------
   {
@@ -575,8 +578,8 @@ export function buildWorld(scene) {
       const front = d / 2 + 0.02;
       if (opts.flat) { // a city building: flat roof, rows of windows, balconies
         const floors = Math.max(1, Math.round((h - 3.2) / 2.1)), cols = Math.max(2, Math.round(w / 2.4)), ft = tex('facade', color, floors, cols, Math.round(cx * 7) + 3);
-        PL(b, w - 0.3, h - 3.4, new THREE.MeshToonMaterial({ map: ft, gradientMap: toonGrad }), 0, 3.2 + (h - 3.4) / 2, front + 0.01);
-        for (const sd of [-1, 1]) PL(b, d - 0.4, h - 3.4, new THREE.MeshToonMaterial({ map: ft, gradientMap: toonGrad }), sd * (w / 2 + 0.01), 3.2 + (h - 3.4) / 2, 0, { ry: sd * Math.PI / 2 });
+        PL(b, w - 0.3, h - 3.4, mat({ map: ft, gradientMap: toonGrad }), 0, 3.2 + (h - 3.4) / 2, front + 0.01);
+        for (const sd of [-1, 1]) PL(b, d - 0.4, h - 3.4, mat({ map: ft, gradientMap: toonGrad }), sd * (w / 2 + 0.01), 3.2 + (h - 3.4) / 2, 0, { ry: sd * Math.PI / 2 });
         B(b, w + 0.3, 0.35, d + 0.3, '#eef3fa', 0, h + 0.1, 0); B(b, w + 0.25, 0.14, d + 0.25, snowMat, 0, h + 0.33, 0);
         for (let k = 0; k < 2; k++) { B(b, 1.0, 0.6, 0.6, '#d7dee8', -w / 4 + k * w / 2, h + 0.7, -1); CY(b, 0.25, 0.25, 1.0, '#ffffff', -w / 4 + k * w / 2 + 0.9, h + 0.7, -1, { rz: Math.PI / 2 }); }
         B(b, w, 0.25, 0.4, opts.band || '#5b6b8b', 0, 3.05, front + 0.15);
@@ -612,7 +615,7 @@ export function buildWorld(scene) {
     for (const [x, z, sc] of [[32, 13, 1.2], [35, 17, 1.4], [41, 14, 1], [44, 17.5, 1.3], [62, 16, 1.2], [70, 17, 1.4], [79, 13, 1.1], [84, 17, 1.3], [93, 12, 1.2], [31, -9, 1.1], [42, -9.5, 1.2], [56.3, -9, 1], [70, -9, 1.1], [82, -9.5, 1.2], [94.5, -9, 1]]) tree(x, z, sc);
     for (let k = 0; k < 26; k++) SP(g, 0.5 + (k % 4) * 0.15, snowMat, 30.8 + (k * 2.6) % 65, 0.1, k % 2 ? 19 : 9.6 + (k % 3) * 0.5, { s: [1.6, 0.45, 1] });
     // the city behind: tall buildings in the distance
-    for (let k = 0; k < 11; k++) { const x = 30 + k * 6.4 + (k % 2) * 1.5, h = 12 + ((k * 7) % 5) * 2.6, w = 5.6, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -17 - (k % 3) * 2); g.add(bb); B(bb, w, h, 5, col, 0, h / 2, 0); PL(bb, w - 0.3, h - 1, new THREE.MeshToonMaterial({ map: tex('facade', col, Math.round(h / 2.1), 3, k * 13 + 5), gradientMap: toonGrad }), 0, h / 2, 2.52); B(bb, w + 0.2, 0.25, 5.2, snowMat, 0, h + 0.1, 0); }
+    for (let k = 0; k < 11; k++) { const x = 30 + k * 6.4 + (k % 2) * 1.5, h = 12 + ((k * 7) % 5) * 2.6, w = 5.6, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -17 - (k % 3) * 2); g.add(bb); B(bb, w, h, 5, col, 0, h / 2, 0); PL(bb, w - 0.3, h - 1, mat({ map: tex('facade', col, Math.round(h / 2.1), 3, k * 13 + 5), gradientMap: toonGrad }), 0, h / 2, 2.52); B(bb, w + 0.2, 0.25, 5.2, snowMat, 0, h + 0.1, 0); }
     // crosswalk, traffic lights, benches, bins
     for (let k = 0; k < 7; k++) BX(g, 0.5, 0.025, 4.2, '#ffffff', 45 + k * 0.9, 0.03, 3.75, { noline: true, cast: false });
     for (const [x, z, ry] of [[44.3, 1.0, Math.PI], [51.5, 6.5, 0]]) { const tl = new THREE.Group(); tl.position.set(x, 0, z); tl.rotation.y = ry; g.add(tl); CY(tl, 0.06, 0.07, 3.0, '#2b3240', 0, 1.5, 0); B(tl, 0.36, 0.95, 0.3, '#2b3240', 0, 3.1, 0); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#e05a4f' }), 0, 3.4, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#5a5a3a' }), 0, 3.1, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#38e07a' }), 0, 2.8, 0.16, { noline: true }); }

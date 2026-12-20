@@ -1,13 +1,14 @@
 // Dressing the world with real models: products on the supermarket shelves, things on tables and counters.
 import * as THREE from 'three';
 import { loadModels, place, instances, sizeOf } from './models.js';
+import { MODELS as DECOR_MODELS } from './decor.js';
 
 const F = n => 'food/' + n, U = n => 'furn/' + n;
 const NEED = ['bag', 'can', 'canSmall', 'peanutButter', 'bottleKetchup', 'bottleMusterd', 'bottleOil', 'wineRed', 'wineWhite', 'honey', 'sodaBottle', 'soda', 'sodaCan', 'chocolateWrapper', 'candyBar', 'cookieChocolate', 'donut', 'carton', 'cartonSmall', 'cheese', 'loaf', 'loafRound', 'loafBaguette', 'croissant', 'muffin', 'cupcake', 'apple', 'banana', 'tomato', 'broccoli', 'orange', 'pear', 'lemon', 'plate', 'glassWine', 'mug', 'grapes', 'watermelon', 'pineapple', 'lollypop'].map(F)
   .concat(['kitchenMicrowave', 'kitchenCoffeeMachine', 'toaster', 'books', 'lampRoundTable', 'lampRoundFloor', 'pottedPlant', 'plantSmall1', 'plantSmall2', 'plantSmall3', 'laptop', 'radio', 'bear', 'rugRound', 'speakerSmall'].map(U));
 
 export async function dressWorld(W) {
-  await loadModels(NEED);
+  await loadModels([...new Set(NEED.concat(DECOR_MODELS))]);
   const R = W.R, d = W.deco;
   supermarket(R.grocery.g, d);
   home(R, d);

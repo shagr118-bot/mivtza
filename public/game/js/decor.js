@@ -1,7 +1,8 @@
 // Room decoration: the catalog of things a child can buy for their own room, and how they look.
 import * as THREE from 'three';
-import { T, mesh, rbox, toonGrad } from './chars.js';
+import { T, mesh, rbox, toonGrad, mat } from './chars.js';
 import { tex as wtex } from './world.js';
+import { place as placeModel, has as hasModel } from './models.js';
 
 /* ---------- textures ---------- */
 function cv(w, h, draw) {
@@ -30,6 +31,7 @@ export const CATS = [
   { id: 'blanket', name: 'שמיכה', icon: '🛏️' },
   { id: 'rug', name: 'שטיח', icon: '🟠' },
   { id: 'pic', name: 'תמונות', icon: '🖼️', slots: 3 },
+  { id: 'furn', name: 'רהיטים', icon: '🛋️', slots: 3 },
   { id: 'floor', name: 'חפצים לחדר', icon: '🧸', slots: 2 },
   { id: 'shelf', name: 'על המדף', icon: '⏰', slots: 1 },
 ];
@@ -74,6 +76,19 @@ export const CATALOG = [
   { id: 'pic_sn', cat: 'pic', name: 'הרים מושלגים', price: 30, lvl: 4, pic: 'snow' },
   { id: 'pic_rb', cat: 'pic', name: 'ה׳ שומר עליי', price: 35, lvl: 5, pic: 'shalom' },
   { id: 'pic_sp', cat: 'pic', name: 'חללית', price: 40, lvl: 6, pic: 'space' },
+  { id: 'fu_none', cat: 'furn', name: 'מקום ריק', price: 0, lvl: 1, model: null },
+  { id: 'fu_plant', cat: 'furn', name: 'עציץ ירוק', price: 12, lvl: 1, model: [['pottedPlant', 1.1]], ico: '🪴' },
+  { id: 'fu_coat', cat: 'furn', name: 'מתלה מעילים', price: 12, lvl: 1, model: [['coatRackStanding', 1.7]], ico: '🧥' },
+  { id: 'fu_lamp', cat: 'furn', name: 'מנורה עומדת', price: 18, lvl: 1, model: [['lampRoundFloor', 1.5]], ico: '💡' },
+  { id: 'fu_bear', cat: 'furn', name: 'דובי גדול', price: 20, lvl: 1, model: [['bear', 0.75]], ico: '🧸' },
+  { id: 'fu_night', cat: 'furn', name: 'שידה עם מנורה', price: 25, lvl: 2, model: [['sideTableDrawers', 0.55], ['lampSquareTable', 0.42, 0, 0.55]], ico: '🛏️' },
+  { id: 'fu_books', cat: 'furn', name: 'כוננית ספרים', price: 30, lvl: 2, model: [['bookcaseOpenLow', 0.8], ['books', 0.14, 0, 0.8]], ico: '📚' },
+  { id: 'fu_pouf', cat: 'furn', name: 'הדום רך', price: 22, lvl: 2, model: [['loungeSofaOttoman', 0.42]], ico: '🟫' },
+  { id: 'fu_chair', cat: 'furn', name: 'כורסה נוחה', price: 35, lvl: 3, model: [['loungeChair', 0.85]], ico: '🪑' },
+  { id: 'fu_table', cat: 'furn', name: 'שולחן קטן עם עציץ', price: 28, lvl: 3, model: [['tableCoffee', 0.45, 0, 0, 0.9], ['plantSmall2', 0.25, 0, 0.45]], ico: '🌱' },
+  { id: 'fu_dchair', cat: 'furn', name: 'כורסת מעצבים', price: 45, lvl: 4, model: [['loungeDesignChair', 0.85]], ico: '💺' },
+  { id: 'fu_round', cat: 'furn', name: 'כיסא עגול', price: 30, lvl: 4, model: [['chairRounded', 0.9]], ico: '🪑' },
+  { id: 'fu_sofa', cat: 'furn', name: 'ספה קטנה', price: 70, lvl: 6, model: [['loungeDesignSofa', 0.85, 0, 0, 1.6]], ico: '🛋️' },
   { id: 'fl_none', cat: 'floor', name: 'מקום ריק', price: 0, lvl: 1, build: null },
   { id: 'fl_plant', cat: 'floor', name: 'עציץ גדול', price: 15, lvl: 1, build: 'plant', ico: '🪴' },
   { id: 'fl_bear', cat: 'floor', name: 'דובי ענק', price: 20, lvl: 1, build: 'bear', ico: '🧸' },
@@ -97,7 +112,8 @@ export const CATALOG = [
   { id: 'sh_pushka', cat: 'shelf', name: 'קופת צדקה מוזהבת', price: 45, lvl: 7, build: 'gpushka', ico: '🪙' },
 ];
 export const item = id => CATALOG.find(i => i.id === id);
-export const defaultRoom = g => ({ paint: 'paint0', blanket: 'bl0', rug: 'rug0', pic: g === 'girl' ? ['pic_tzg', 'pic_fl', 'pic_none'] : ['pic_tz', 'pic_ab', 'pic_none'], floor: ['fl_none', 'fl_none'], shelf: ['sh_none'] });
+export const defaultRoom = g => ({ paint: 'paint0', blanket: 'bl0', rug: 'rug0', pic: g === 'girl' ? ['pic_tzg', 'pic_fl', 'pic_none'] : ['pic_tz', 'pic_ab', 'pic_none'], floor: ['fl_none', 'fl_none'], shelf: ['sh_none'], furn: ['fu_none', 'fu_none', 'fu_none'] });
+export const MODELS = [...new Set(CATALOG.filter(i => i.model).flatMap(i => i.model.map(m => 'furn/' + m[0])))];
 export const FREE = new Set(CATALOG.filter(i => i.price === 0).map(i => i.id));
 
 /* ---------- patterns ---------- */
@@ -114,7 +130,7 @@ function pattern(kind, color) {
     if (kind === 'rainbow') { const cs = ['#e05a4f', '#f0a030', '#f0d040', '#38b07a', '#4a7fc8', '#a568c9']; for (let i = 0; i < 6; i++) { x.strokeStyle = cs[i]; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 58 - i * 9, 0, 7); x.stroke(); } }
   });
 }
-const patMat = (kind, color, rep = 1) => { const t = pattern(kind, color).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return new THREE.MeshToonMaterial({ map: t, gradientMap: toonGrad }); };
+const patMat = (kind, color, rep = 1) => { const t = pattern(kind, color).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return mat({ map: t, gradientMap: toonGrad }); };
 
 /* ---------- small 3D things to put in the room ---------- */
 const S = (r, c, x, y, z, o) => mesh(new THREE.SphereGeometry(r, 16, 12), T(c), x, y, z, o);
@@ -141,7 +157,9 @@ const BUILD = {
   kos: g => { g.add(C(0.06, 0.07, 0.02, '#d7dee8', 0, 0.01, 0)); g.add(C(0.012, 0.015, 0.1, '#d7dee8', 0, 0.07, 0)); g.add(C(0.06, 0.035, 0.1, '#d7dee8', 0, 0.17, 0)); },
   gpushka: g => { g.add(R(0.16, 0.2, 0.12, '#ffd24a', 0, 0.1, 0)); g.add(mesh(new THREE.BoxGeometry(0.08, 0.01, 0.02), T('#1a1a22'), 0, 0.205, 0)); },
 };
-export function buildItem(id) { const it = item(id), g = new THREE.Group(); if (it && it.build) BUILD[it.build](g); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+export function buildItem(id) { const it = item(id), g = new THREE.Group();
+  if (it && it.model) { if (!it.model.every(m => hasModel('furn/' + m[0]))) return null; for (const [n, h, dx = 0, y = 0, w] of it.model) placeModel('furn/' + n, g, dx, y, 0, w ? { w } : { h }); return g; }
+  if (it && it.build) BUILD[it.build](g); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
 
 /* ---------- applying a room's choices ---------- */
 const orig = new WeakMap();
@@ -156,8 +174,9 @@ export function applyRoom(custom, cfg) {
   custom.pics.forEach((p, i) => { const pi = it(cfg.pic[i]); p.visible = !!pi.pic; if (pi.pic) p.userData.plane.material = new THREE.MeshBasicMaterial({ map: picTex(pi.pic) }); });
   // things on the floor and on the shelf
   custom.placed ||= {};
-  const place = (key, parent, pos, id) => { const old = custom.placed[key]; if (old && old.userData.id === id) return; if (old) old.parent.remove(old); delete custom.placed[key]; if (!id || !item(id) || !item(id).build) return; const g = buildItem(id); g.userData.id = id; g.position.copy(pos); parent.add(g); custom.placed[key] = g; };
+  const place = (key, parent, pos, id, ry = 0) => { const old = custom.placed[key]; if (old && old.userData.id === id) return; if (old) old.parent.remove(old); delete custom.placed[key]; if (!id || !item(id) || !(item(id).build || item(id).model)) return; const g = buildItem(id); if (!g) return; g.userData.id = id; g.position.copy(pos); g.rotation.y = ry; parent.add(g); custom.placed[key] = g; };
   custom.floor.forEach((f, i) => place('f' + i, r.g, new THREE.Vector3(f.x, 0, f.z), cfg.floor[i]));
+  (custom.furn || []).forEach((f, i) => place('m' + i, r.g, new THREE.Vector3(f.x, 0, f.z), (cfg.furn || [])[i], f.ry));
   custom.shelf.forEach((s, i) => place('s' + i, s.g, new THREE.Vector3(0, 0.03, 0.13), cfg.shelf[i]));
 }
 export function animateRoom(custom, t) {

@@ -8,9 +8,16 @@ const gmF = new THREE.DataTexture(new Uint8Array([205, 235, 255]), 3, 1, THREE.R
 gmF.minFilter = gmF.magFilter = THREE.NearestFilter; gmF.needsUpdate = true;
 export const toonGrad = gm;
 const matCache = new Map();
+// soft, warm, natural look: lit materials (no cartoon bands), colours a little calmer and warmer
+const WARM = new THREE.Color('#f3e4cc');
+export function soften(col) { const c = new THREE.Color(col), h = {}; c.getHSL(h); c.setHSL(h.h, h.s * 0.8, h.l); return c.lerp(WARM, 0.07); }
+export function mat(o = {}) {
+  const { gradientMap, ...rest } = o; if (rest.color !== undefined && !rest.map) rest.color = soften(rest.color);
+  const m = new THREE.MeshLambertMaterial(rest); if (rest.map && !rest.transparent) { m.emissiveMap = rest.map; m.emissive = new THREE.Color('#ffffff'); m.emissiveIntensity = 0.18; } return m;
+}
 export function T(c, o) {
-  if (!o) { if (!matCache.has(c)) matCache.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: gm })); return matCache.get(c); }
-  return new THREE.MeshToonMaterial({ color: c, gradientMap: gm, ...o });
+  if (!o) { if (!matCache.has(c)) matCache.set(c, mat({ color: c })); return matCache.get(c); }
+  return mat({ color: c, ...o });
 }
 export function mesh(geo, mat, x = 0, y = 0, z = 0, o = {}) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);

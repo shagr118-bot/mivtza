@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { OutlineEffect } from '../lib/OutlineEffect.js';
-import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
+import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat } from './chars.js';
 import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
@@ -13,6 +12,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ---------- icons ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2 6.1 20.4l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd56b" stroke="#c98914" stroke-width="1.2"/></svg>';
 const ICON = {
+  meal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="#fff" stroke="#2f5a9e" stroke-width="1.6"/><circle cx="12" cy="13" r="4" fill="#f0b941"/><path d="M3 4v6M5 4v6M3 7h2M4 10v10M20 4c-2 1-2 5 0 6v10" stroke="#2f5a9e" stroke-width="1.4" fill="none"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M15 3a9 9 0 100 18 7 7 0 010-18z" fill="#f0b941"/><circle cx="18" cy="6" r="1" fill="#2f5a9e"/><circle cx="20" cy="11" r=".8" fill="#2f5a9e"/></svg>',
   cart: '<svg viewBox="0 0 24 24"><path d="M3 4h3l2 10h10l2-7H7" fill="none" stroke="#2f5a9e" stroke-width="2"/><circle cx="9" cy="19" r="1.8" fill="#e05a4f"/><circle cx="17" cy="19" r="1.8" fill="#e05a4f"/></svg>',
   school: '<svg viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z" fill="#2f5a9e"/><path d="M6 8v6c0 2 3 3.5 6 3.5s6-1.5 6-3.5V8l-6 2z" fill="#4a7fc8"/><rect x="19.2" y="6" width="1.3" height="7" fill="#f0b941"/></svg>',
   mezuzah: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="18" rx="2" fill="#d4dde9" stroke="#2f5a9e" stroke-width="1.5" transform="rotate(15 12 12)"/><circle cx="12.6" cy="8" r="1.4" fill="#2f5a9e"/></svg>',
@@ -38,6 +39,8 @@ const MISSIONS = [
   { id: 'shoes', title: 'נעליים למאיר', icon: 'shoe', target: 1, stars: 3, req: true },
   { id: 'school', title: 'שיעור בבית הספר', icon: 'school', target: 1, stars: 3 },
   { id: 'shop', title: 'קניות במכולת', icon: 'cart', target: 1, stars: 3, req: true },
+  { id: 'dinner', title: 'ארוחת ערב עם המשפחה', icon: 'meal', target: 1, stars: 2 },
+  { id: 'sleep', title: 'קריאת שמע ולישון', icon: 'moon', target: 1, stars: 2 },
 ];
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffd56b" stroke="#c98914" stroke-width="1.6"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#e0a42a" stroke-width="1.3"/></svg>';
 const CUPSVG = c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="${c}" stroke="#8a5a0e" stroke-width="1"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="${c}" stroke-width="1.8"/><rect x="11" y="12.5" width="2" height="4" fill="${c}"/><rect x="7.5" y="16.5" width="9" height="3.5" rx="1" fill="#6b4630"/></svg>`;
@@ -73,7 +76,7 @@ async function loadPlayers() {
 }
 let saveT = 0;
 function savePlayer(p) {
-  p.updated = Date.now(); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
+  p.updated = Date.now(); if (p === P && mode !== 'menu') p.gm = Math.round(gm); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
   lsSet(LOCAL, JSON.stringify(players)); clearTimeout(saveT);
   saveT = setTimeout(() => { if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
 }
@@ -88,11 +91,11 @@ const rankName = p => `רמה ${levelOf(p.stars || 0)} · ${lvTitle(p)}`;
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
-const fx = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultColor: [0.16, 0.11, 0.14] });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
-{ const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#8fb3ea'); g.addColorStop(1, '#eaf1ff'); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
-scene.add(new THREE.HemisphereLight('#ffffff', '#e8c9a0', 1.5));
-const sun = new THREE.DirectionalLight('#fff1d6', 2.4); sun.position.set(6, 14, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+{ const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#9dbbe0'); g.addColorStop(0.7, '#e9e4dc'); g.addColorStop(1, '#f3e9da'); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+const hemi = new THREE.HemisphereLight('#e4ecff', '#b89470', 1.7); scene.add(hemi); scene.fog = new THREE.Fog('#ece4d6', 45, 140);
+const sun = new THREE.DirectionalLight('#ffe4c0', 2.6); sun.position.set(6, 14, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -106,7 +109,7 @@ const abba = new Char('abba'); abba.root.position.set(-4.65, 0, -1.6); abba.head
 const meir = new Char('meir'); meir.root.position.set(-7.4, 0, 2.4); meir.heading = 0.5; scene.add(meir.root); // playing on the rug
 const baby = new Char('baby'); baby.root.position.copy(W.deco.cribPos); baby.heading = 0; scene.add(baby.root); // in the crib
 const book = rbox(0.34, 0.44, 0.08, '#1f3f78', 0, 0, 0); abba.arms[1].userData.hand.add(book); book.position.set(-0.12, 0, 0.1);
-dressWorld(W).then(() => { window.__dressed = true; }).catch(e => { console.warn('models', e); window.__dressed = true; });
+dressWorld(W).then(() => { window.__dressed = true; if (P) applyRoom(K().custom, P.room); }).catch(e => { console.warn('models', e); window.__dressed = true; });
 const npcs = [{ c: ima, name: 'אמא', room: 'kitchen', present: false }, { c: meir, name: 'מאיר', room: 'living' }, { c: abba, name: 'אבא', room: 'living', fixed: true, present: false }, { c: baby, name: 'שמוליק', room: 'parents', fixed: true }];
 const NPC = { ima: npcs[0], abba: npcs[2] };
 // teachers: the Rebbe in the Talmud Torah, the teacher in the girls' school
@@ -163,18 +166,20 @@ function sparkle(pos, n = 18, color = '#ffd56b', up = 2.5) {
 function water(pos) { for (let i = 0; i < 10; i++) { const m = new THREE.SpriteMaterial({ map: glowTex, color: '#7cc6ff', depthWrite: false, transparent: true }); const s = new THREE.Sprite(m); s.position.copy(pos); s.position.x += (Math.random() - 0.5) * 0.1; s.scale.setScalar(0.12); scene.add(s); parts.push({ s, v: new THREE.Vector3((Math.random() - 0.5) * 0.5, -1 - Math.random(), (Math.random() - 0.5) * 0.5), life: 0.5, t: 0, g: true }); } }
 // floating stars to look at in the house
 const starGeo = (() => { const ss = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? 0.12 : 0.27; i ? ss.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ss.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return new THREE.ExtrudeGeometry(ss, { depth: 0.07, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 }); })();
-const goldMat = new THREE.MeshToonMaterial({ color: '#ffd24a', emissive: '#c88a10', emissiveIntensity: 0.5, gradientMap: T('#fff').gradientMap });
+const goldMat = mat({ color: '#ffd24a', emissive: '#c88a10', emissiveIntensity: 0.5, gradientMap: T('#fff').gradientMap });
 
 /* ---------- state ---------- */
 let P = null; // current player data
 let me = null; // player Char
-const keys = {}; let yaw = 0.35, pitch = 0.8, dist = 9.5, camTarget = new THREE.Vector3();
+const keys = {}; let yaw = 0.35, pitch = 0.68, dist = 9.2, camTarget = new THREE.Vector3();
 let mode = 'menu'; // menu | play | toys | negel | dialog
+let gm = 7 * 60; // game minutes of the current game day
+let seq = null; // a short scripted scene (dinner, bedtime)
 let outK = 0, camOverride = null; // test hook: [[x,y,z],[x,y,z]]
 let carry = null, carryMesh = null, nearSpot = null, lastRoom = '', mg = null, bubbles = [];
 const clock = new THREE.Clock();
 
-function resetDay() { if (P.day !== today()) { P.day = today(); P.done = {}; P.prog = {}; P.kissed = {}; P.gave = false; } P.done ||= {}; P.prog ||= {}; P.kissed ||= {}; if (P.reqDay !== today()) { P.reqDay = today(); P.req = {}; P.treats = 0; } P.best ||= {}; P.ach ||= {}; P.coins ||= 0; P.total = Object.assign({ given: 0, kisses: 0, tidy: 0, negel: 0, help: 0, alldays: 0 }, P.total || {}); }
+function resetDay() { P.gday ||= 1; P.done ||= {}; P.prog ||= {}; P.kissed ||= {}; P.req ||= {}; P.best ||= {}; P.ach ||= {}; P.coins ||= 0; P.total = Object.assign({ given: 0, kisses: 0, tidy: 0, negel: 0, help: 0, alldays: 0 }, P.total || {}); }
 function voiceOn() { return P && (P.voice ?? P.age < 8); }
 const voiceKind = c => !c ? 'f' : c === me ? (P && P.kind === 'girl' ? 'cf' : 'cm') : c.kind === 'abba' ? 'm' : c.kind === 'ima' ? 'f' : c.kind === 'girl' ? 'cf' : 'cm';
 function say(c, who, text, ms = 3200) {
@@ -194,8 +199,8 @@ function completeMission(id, stars) {
   allDoneCheck(); return true;
 }
 function allDoneCheck() {
-  if (!P.alldone && MISSIONS.every(x => P.done[x.id])) { P.alldone = today(); }
-  if (P.alldone === today() && !P.done._all) { P.done._all = true; P.total.alldays++; savePlayer(P); setTimeout(() => { notify('ima', `וואו ${P.name}! סיימת את כל המשימות של היום!`); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 60); }, 1500); }
+  if (P.alldone !== P.gday && MISSIONS.every(x => P.done[x.id])) { P.alldone = P.gday; }
+  if (P.alldone === P.gday && !P.done._all) { P.done._all = true; P.total.alldays++; savePlayer(P); setTimeout(() => { notify('ima', `וואו ${P.name}! סיימת את כל המשימות של היום!`); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 60); }, 1500); }
   checkAch();
 }
 /* ---------- wallet ---------- */
@@ -254,15 +259,16 @@ function hud() {
   if (!P) return;
   $('#meName').textContent = P.name; $('#coins').innerHTML = COIN + (P.coins || 0); $('#meRank').textContent = rankName(P); { const L = levelOf(P.stars || 0), a = LV_NEED(L), b = LV_NEED(L + 1); $('#meXp').style.width = Math.min(100, ((P.stars || 0) - a) / (b - a) * 100) + '%'; }
   $('#stars').innerHTML = STAR + (P.stars || 0);
+  { const L = levelOf(P.stars || 0), n = CATALOG.filter(i => i.price > 0 && i.lvl <= L && !(P.inv || []).includes(i.id) && i.price <= (P.coins || 0) && !(i.pic === 'tzivosG' && P.kind !== 'girl')).length, b = $('#tDecor'); b.dataset.n = n > 9 ? '9+' : n; b.classList.toggle('hot', n > 0); }
   const ph = phaseIdx();
   const dots = `<li class="phases">${PHASES.map((p, k) => `<span class="${k < ph ? 'ok' : k === ph ? 'now' : ''}" title="${p.title}">${p.icon}</span>`).join('<b></b>')}</li><li class="ptitle">${PHASES[ph].title}</li>`;
-  const list = ph === 3 ? FREE_IDEAS.map(t => `<li class="idea">${t}</li>`).join('') : PHASES[ph].ms.map(id => MISSIONS.find(m => m.id === id)).map(m => {
+  const list = ph === 3 ? `<li class="idea" style="color:#8a5a0e">⏳ עד הערב (18:30) — זמן שלך!</li>` + FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : PHASES[ph].ms.map(id => MISSIONS.find(m => m.id === id)).map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
     if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>אמא תבקש בקרוב</em></li>`;
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
-  $('#blist').innerHTML = dots + list;
+  $('#blist').innerHTML = dots + list; $('#bday').textContent = `יום ${P.gday || 1} · ${hhmm(gm)}`;
   if (lastPhase !== null && ph > lastPhase) { const was = lastPhase; lastPhase = ph; setTimeout(() => onPhase(ph, was), 1800); }
 }
 function tools() {
@@ -277,7 +283,7 @@ $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.o
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
 $('#tExit').onclick = () => { if (mode === 'play') showPlayers(); };
-$('#book').onclick = () => $('#book').classList.toggle('min');
+$('#book').onclick = e => { if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
 
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res' || id === 'panel'); }
@@ -309,7 +315,7 @@ $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
 function startGame(p) {
-  P = p; resetDay(); savePlayer(P);
+  const savedGm = p.gm; P = p; resetDay(); gm = savedGm ?? 7 * 60; savePlayer(P);
   if (me) scene.remove(me.root);
   const k = K(); makeMe(); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; me.root.rotation.y = 0.3;
   P.room = Object.assign(defaultRoom(P.kind === 'girl' ? 'girl' : 'boy'), P.room || {}); P.inv ||= [];
@@ -322,11 +328,10 @@ function startGame(p) {
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
   NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
-  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; gm = 7 * 60 + 30; busOver = {}; ride = null;
+  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   setTimeout(() => notify('ima', first ? `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} הביתה. המשימות של היום כתובות בפנקס. במשך היום אבקש ממך עוד דברים — תקשיב${G('', 'י')} כשאני קוראת!` : `שלום ${P.name}! טוב ש${G('באת', 'באת')}`), 600);
-  if (P.allowDay !== today()) { P.allowDay = today(); savePlayer(P); setTimeout(() => { notify('both', `קיבלת דמי כיס מאבא ואמא: ${ALLOWANCE} מטבעות. זה הכסף שלך — ואפשר לתת ממנו גם צדקה!`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 3200); }
-  $('#keys').style.opacity = 1; setTimeout(() => $('#keys').style.opacity = 0.0, 14000);
+  if (P.allowDay !== P.gday) { P.allowDay = P.gday; savePlayer(P); setTimeout(() => { notify('both', `קיבלת דמי כיס מאבא ואמא: ${ALLOWANCE} מטבעות. זה הכסף שלך — ואפשר לתת ממנו גם צדקה!`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 3200); }
 }
 
 function makeMe() {
@@ -380,6 +385,8 @@ function interact() {
   if (s.kind === 'bus') { if (s.wait) boardBus(s); else { const nb = nextBus(s.room); toast(`קו 5 — כל רבע שעה. האוטובוס הבא ב־${hhmm(nb)}, עוד ${Math.max(1, Math.ceil(nb - gm))} דקות`, 3000); } return; }
   if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
   if (s.kind === 'quiz') { startQuiz(); return; }
+  if (s.kind === 'dinner') { startDinner(); return; }
+  if (s.kind === 'sleep') { startSleep(); return; }
   if (s.kind === 'letters') { startLetters(); return; }
   if (s.kind === 'shoplist') { startShop(); return; }
   if (s.kind === 'treats') { openTreats(); return; }
@@ -420,7 +427,7 @@ function interact() {
       if (n) lines.push(`חנוכה שמח! ראית את החנוכייה ליד הדלת? הערב מדליקים ${NIGHTS[n]}`, `חנוכה שמח! הערב מדליקים ${NIGHTS[n]}`);
       say(abba, 'אבא', lines[Math.floor(Math.random() * lines.length)], 3600); break;
     }
-    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id] && (!m.req || P.req[m.id])); const hint = { mezuzah: 'יש מזוזה על כל משקוף בבית (חוץ מחדר הרחצה) — תנשק שלוש מזוזות', tzedakah: 'יש לך מטבעות בארנק — אפשר לתת מהם צדקה. יש קופה כמעט בכל חדר!', toys: 'החדר שלך מבולגן... צעצועים לארגז, ספרים למדף, בגדים לארון!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה שלך', bottle: 'שמוליק רעב! הבקבוק כאן, במקרר', shoes: 'מאיר בסלון מחפש את הנעליים שלו — הן על המדף בכניסה' }; say(ima, 'אמא', next ? hint[next.id] : 'סיימת הכול היום! איזה חייל/חיילת!', 3800); break; }
+    case 'ima': { ima.setPose('wave', 1.4); const next = MISSIONS.find(m => !P.done[m.id] && (!m.req || P.req[m.id])); const hint = { mezuzah: 'יש מזוזה על כל משקוף בבית (חוץ מחדר הרחצה) — תנשק שלוש מזוזות', tzedakah: 'יש לך מטבעות בארנק — אפשר לתת מהם צדקה. יש קופה כמעט בכל חדר!', toys: 'החדר שלך מבולגן... צעצועים לארגז, ספרים למדף, בגדים לארון!', negel: 'הספל והקערה של הנעגל וואסער ליד המיטה שלך', bottle: 'שמוליק רעב! הבקבוק כאן, במקרר', shoes: 'מאיר בסלון מחפש את הנעליים שלו — הן על המדף בכניסה' }; say(ima, 'אמא', next ? (hint[next.id] || `עכשיו: ${next.title}`) : 'סיימת הכול היום! איזה חייל/חיילת!', 3800); break; }
     case 'toys': startToys(); break;
     case 'negel': startNegel(); break;
     case 'window': {
@@ -568,7 +575,7 @@ function endMini(quit) {
   if (quit || !g) { if (!P.done.toys) K().mess.forEach(m => m.visible = true); return; }
   let stars = 0, text = '';
   if (g.kind === 'toys') { stars = g.score >= g.goals[2] ? 3 : g.score >= g.goals[1] ? 2 : g.score >= g.goals[0] ? 1 : 0; text = `סידרת ${g.score} דברים במקום!`; if (stars) P.total.tidy++; P.best.toys = Math.max(P.best.toys || 0, g.score); if (!stars) K().mess.forEach(m => m.visible = !P.done.toys); }
-  if (g.kind === 'negel') { P.total.negel++; setTimeout(() => { if (P) addCoins(g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); }, 1200); stars = g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1; text = g.mistakes === 0 ? 'בלי אף טעות!' : `${g.mistakes} טעויות — בפעם הבאה יותר טוב`; }
+  if (g.kind === 'negel') { P.total.negel++; if (!P.done.negel) setTimeout(() => { if (P) addCoins(g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1, me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0))); }, 1200); stars = g.mistakes === 0 ? 3 : g.mistakes <= 2 ? 2 : 1; text = g.mistakes === 0 ? 'בלי אף טעות!' : `${g.mistakes} טעויות — בפעם הבאה יותר טוב`; }
   const first = !P.done[g.kind] && stars > 0;
   results(stars ? 'כל הכבוד!' : 'כמעט!', stars, text + (stars ? '' : ` צריך לפחות ${g.goals[0]}`), () => {
     if (first) { P.done[g.kind] = true; giveStars(stars); me.setPose('cheer', 1.2); sfx.fanfare(); hud(); savePlayer(P);
@@ -597,7 +604,7 @@ FACE.both = `<svg viewBox="0 0 60 60"><g transform="translate(-2 4) scale(.62)">
 const WHO = { ima: 'הודעה מאמא', abba: 'הודעה מאבא', both: 'מאבא ואמא' };
 function notify(who, text, ms = 6500) {
   const el = document.createElement('div'); el.className = 'note ' + who; el.innerHTML = `${FACE[who]}<div><b>${WHO[who]}</b>${esc(text)}</div>`;
-  $('#notes').append(el); sfx.talk(); speak(text, voiceOn(), who === 'abba' ? 'm' : 'f');
+  $('#notes').append(el); { const all = [...$('#notes').children]; all.slice(0, -2).forEach(n => n.remove()); } sfx.talk(); speak(text, voiceOn(), who === 'abba' ? 'm' : 'f');
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
 }
 // Ima's requests during the day; she sometimes calls you to come to her
@@ -632,7 +639,7 @@ function storyTick(dt) {
   if (NPC.ima.present && story.leaveT > 0) { story.leaveT -= dt; if (story.leaveT <= 0 && curRoom !== NPC.ima.room) { NPC.ima.present = false; ima.root.visible = false; } else if (story.leaveT <= 0) story.leaveT = 3; }
   story.nextT -= dt; if (story.nextT > 0) return;
   const req = nextRequest();
-  if (!req && (phaseIdx() < 3 || (P.treats || 0) >= 2)) { story.nextT = 20; return; }
+  if (!req && (phaseIdx() !== 3 || (P.treats || 0) >= 2)) { story.nextT = 20; return; }
   if (req && Math.random() < 0.35) { P.req[req] = true; hud(); savePlayer(P); notify('ima', REQS[req].say()); story.nextT = 80 + Math.random() * 50; return; }
   // Ima calls you to come to her
   let room = req ? REQS[req].rooms[Math.floor(Math.random() * REQS[req].rooms.length)] : 'kitchen';
@@ -666,6 +673,7 @@ function decorCamFor(cat, slot) {
   const cu = K().custom, [cx, cz] = cu.center;
   if (cat === 'pic') { const p = cu.pics[slot], w = p.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(p.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(2.6)).add(new THREE.Vector3(0, 0.3, 0)), look: w }; }
   if (cat === 'shelf') { const w = cu.shelf[slot].g.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(cu.shelf[slot].g.getWorldQuaternion(new THREE.Quaternion())); return { pos: w.clone().add(n.multiplyScalar(1.8)).add(new THREE.Vector3(0, 0.2, 0)), look: w.clone().add(new THREE.Vector3(0, 0.15, 0)) }; }
+  if (cat === 'furn') { const f = cu.furn[slot], look = new THREE.Vector3(f.x, 0.5, f.z), d = new THREE.Vector3(cx - f.x, 0, cz - f.z).normalize(); return { pos: look.clone().add(d.multiplyScalar(2.8)).add(new THREE.Vector3(0, 1.7, 0)), look }; }
   if (cat === 'floor') { const f = cu.floor[slot], look = new THREE.Vector3(f.x, 0.4, f.z), d = new THREE.Vector3(cx - f.x, 0, cz - f.z).normalize(); return { pos: look.clone().add(d.multiplyScalar(2.4)).add(new THREE.Vector3(0, 1.6, 0)), look }; }
   if (cat === 'blanket') { const [x, y, z] = cu.bedAt; return { pos: new THREE.Vector3(x + 2.6, y + 1.8, z + 1.8), look: new THREE.Vector3(x, y, z) }; }
   return { pos: new THREE.Vector3(cx + 1.2, 6.2, cz + 5.2), look: new THREE.Vector3(cx, 0.6, cz - 0.4) };
@@ -682,21 +690,23 @@ function closeDecor() {
 }
 function renderDecor() {
   const L = levelOf(P.stars || 0), cat = CATS.find(c => c.id === dec.cat);
-  $('#dWal').innerHTML = `<span>${COIN} ${P.coins || 0}</span><span>${STAR} רמה ${L}</span><button class="ghost" id="dX">✕</button>`;
+  const owned = P.inv.filter(id => (item(id) || {}).price > 0).length;
+  $('#dWal').innerHTML = `<span>${COIN} ${P.coins || 0}</span><span>${STAR} רמה ${L}</span><span title="דברים שקנית לחדר">🏠 ${owned}</span><button class="ghost" id="dX">✕</button>`;
   $('#dX').onclick = closeDecor;
-  $('#dTabs').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === dec.cat ? 'on' : ''}">${c.icon} ${c.name}</button>`).join('');
+  const canIn = c => CATALOG.some(i => i.cat === c && i.price > 0 && i.lvl <= L && !P.inv.includes(i.id) && i.price <= (P.coins || 0));
+  $('#dTabs').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === dec.cat ? 'on' : ''}${canIn(c.id) ? ' can' : ''}">${c.icon} ${c.name}</button>`).join('');
   $('#dTabs').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { dec.cat = b.dataset.c; dec.slot = 0; dec.sel = null; applyRoom(K().custom, P.room); sfx.pop(); renderDecor(); });
   $('#dSlots').innerHTML = cat.slots ? `איזה מקום? ${Array.from({ length: cat.slots }, (_, i) => `<button data-s="${i}" class="${i === dec.slot ? 'on' : ''}">${i + 1}</button>`).join('')}` : '';
   $('#dSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { dec.slot = +b.dataset.s; dec.sel = null; applyRoom(K().custom, P.room); sfx.pop(); renderDecor(); });
   const list = CATALOG.filter(i => i.cat === dec.cat && !(i.pic === 'tzivosG' && P.kind !== 'girl') && !(i.pic === 'tzivos' && P.kind === 'girl'));
   const cur = curOf(dec.cat, dec.slot);
-  $('#dGrid').innerHTML = list.map(i => { const own = has(i.id), lock = !own && i.lvl > L; return `<button class="it${i.id === (dec.sel || cur) ? ' sel' : ''}${i.id === cur ? ' cur' : ''}${lock ? ' lock' : ''}" data-i="${i.id}">${cardArt(i)}<span>${esc(i.name)}</span><small>${own ? (i.price ? 'שלי' : 'חינם') : lock ? `🔒 רמה ${i.lvl}` : `${COIN} ${i.price}`}</small></button>`; }).join('');
+  $('#dGrid').innerHTML = list.map(i => { const own = has(i.id), lock = !own && i.lvl > L; const can = !own && !lock && i.price <= (P.coins || 0); return `<button class="it${i.id === (dec.sel || cur) ? ' sel' : ''}${i.id === cur ? ' cur' : ''}${lock ? ' lock' : ''}${can ? ' can' : ''}" data-i="${i.id}">${cardArt(i)}<span>${esc(i.name)}</span><small>${own ? (i.price ? 'שלי' : 'חינם') : lock ? `🔒 רמה ${i.lvl}` : `${COIN} ${i.price}`}</small></button>`; }).join('');
   $('#dGrid').querySelectorAll('[data-i]').forEach(b => b.onclick = () => pickDecor(b.dataset.i));
   decorBar();
 }
 function decorBar() {
   const id = dec.sel, bar = $('#dBar');
-  if (!id) { bar.innerHTML = `<span class="msg">${dec.cat === 'pic' || dec.cat === 'floor' || dec.cat === 'shelf' ? 'בוחרים מקום, ואז לוחצים על משהו כדי לראות איך זה נראה' : 'לוחצים על משהו כדי לראות איך זה נראה בחדר'}</span><button class="go" id="dDone">סיימתי</button>`; $('#dDone').onclick = closeDecor; return; }
+  if (!id) { bar.innerHTML = `<span class="msg">${dec.cat === 'pic' || dec.cat === 'floor' || dec.cat === 'shelf' || dec.cat === 'furn' ? 'בוחרים מקום, ואז לוחצים על משהו כדי לראות איך זה נראה' : 'לוחצים על משהו כדי לראות איך זה נראה בחדר'}</span><button class="go" id="dDone">סיימתי</button>`; $('#dDone').onclick = closeDecor; return; }
   const it = item(id), L = levelOf(P.stars || 0);
   if (it.lvl > L && !has(id)) bar.innerHTML = `<span class="msg">🔒 נפתח ברמה ${it.lvl} — עוד ${LV_NEED(it.lvl) - (P.stars || 0)} כוכבים</span><button class="ghost" id="dBack">חזרה</button>`;
   else if ((P.coins || 0) < it.price) bar.innerHTML = `<span class="msg">חסרים לך ${it.price - (P.coins || 0)} מטבעות. אפשר להרוויח בסידור החדר ובמשחקונים!</span><button class="ghost" id="dBack">חזרה</button>`;
@@ -722,7 +732,6 @@ function levelUp(L) {
 }
 
 /* ---------- the clock and the bus (line 5: home ⇄ Talmud Torah / girls' school) ---------- */
-let gm = 7 * 60 + 30; // game minutes; 1 game minute = 4 seconds
 const GM_RATE = 1 / 4, BUS_ARR = 1, BUS_WAIT = 3, BUS_LEAVE = 1.2;
 const BUS_OFF = { street: 0, schoolst: 7 }; // arrives every 15 minutes: at home on :00 :15 :30 :45, at school on :07 :22 ...
 const hhmm = m => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -743,7 +752,7 @@ function busX(area) {
   return null;
 }
 function busTick(dt) {
-  if (mode !== 'menu') gm += dt * GM_RATE;
+  dayClock(dt);
   for (const area of ['street', 'schoolst']) {
     const b = W.deco.buses[area]; if (busOver[area]) busOver[area].t += dt;
     const st = busX(area); b.g.visible = !!st && curRoom === area; if (st) { b.g.position.x = st.x; b.door.position.x = 2.0 - st.door * 1.3; b.g.position.y = st.door === 0 && st.x !== b.stopX ? Math.sin(performance.now() / 70) * 0.02 : 0; }
@@ -784,20 +793,109 @@ const PHASES = [
   { id: 'school', icon: '🏫', title: '🏫 הולכים לבית הספר', ms: ['school'] },
   { id: 'afternoon', icon: '🌇', title: '🌇 אחר הצהריים', ms: ['shop', 'shoes', 'tzedakah'] },
   { id: 'free', icon: '🎈', title: '🎈 זמן חופשי — מה בא לך?', ms: [] },
+  { id: 'evening', icon: '🌙', title: '🌙 ערב בבית', ms: ['dinner', 'sleep'] },
 ];
+const EVENING = 18 * 60 + 30;
 const FREE_IDEAS = ['📚 לקרוא סיפור בספרייה', '⛄ לבנות איש שלג בגינה', '🧠 משחק זיכרון בסלון', '🎨 לקשט את החדר שלי', '🍭 לקנות משהו טעים בסופר', '🔤 תופסים אותיות בבית הספר'];
 let lastPhase = null;
-const phaseIdx = () => { if (!P) return 0; const i = PHASES.findIndex(ph => ph.ms.some(id => !P.done[id])); return i < 0 ? 3 : i; };
+const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => !P.done[id])) return i; return P.done._eve || gm >= EVENING ? 4 : 3; };
 function onPhase(ph) {
   if (!P || mode === 'menu') return; sfx.fanfare();
   if (ph === 1) { busGoal = nextBus('street', gm + 3); notify('ima', `בוקר מצוין! עכשיו — לבית הספר. האוטובוס (קו 5) יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אל ${G('תאחר', 'תאחרי')}!`, 8000); }
   if (ph === 2) { notify('ima', `כל הכבוד על השיעור! ${G('חזור', 'חזרי')} הביתה באוטובוס — יש לי כמה בקשות לאחר הצהריים`, 7000); story.nextT = 15; }
+  if (ph === 4) { P.done._eve = true; savePlayer(P); NPC.abba.present = true; enterRoom(curRoom, true); notify('ima', `${P.name}, ערב טוב! ארוחת הערב מוכנה — ${G('בוא', 'בואי')} לפינת האוכל. כולם כבר מחכים 🍽️`, 8000); }
   if (ph === 3) notify('both', `איזה יום! סיימת את כל המשימות. עכשיו זמן חופשי — ספרייה, איש שלג, משחק זיכרון או לקשט את החדר`, 8000);
 }
+/* ---------- the clock of the game day, and its light ---------- */
+const RATE = [1 / 4, 1 / 4, 1 / 3, 1 / 1.5, 1 / 3], CAP = [8 * 60 + 40, 12 * 60 + 50, 17 * 60 + 45, 24 * 60, 21 * 60 + 30];
+let lastMin = -1;
+function dayClock(dt) {
+  if (!P || seq || !(mode === 'play' || mode === 'ride')) return;
+  const ph = phaseIdx(); if (gm < CAP[ph]) gm = Math.min(CAP[ph], gm + dt * RATE[ph]);
+  if (Math.floor(gm) !== lastMin) { lastMin = Math.floor(gm); hud(); }
+}
+const LIGHT = { // sun colour, sun strength, sky colour, ground colour, sky strength
+  night: ['#7d8fd0', 0.25, '#7f8fc0', '#3a3040', 0.55], dawn: ['#ffc89a', 1.8, '#d8e0f5', '#a88a6a', 1.4], day: ['#ffe4c0', 2.6, '#e4ecff', '#b89470', 1.7],
+  gold: ['#ffb070', 2.2, '#f0dcc8', '#a07850', 1.45], dusk: ['#ff8a60', 0.9, '#a8a8d8', '#604858', 0.9], lamp: ['#ffcf90', 0.9, '#ffe0b8', '#7a5a40', 1.25],
+};
+const LKEYS = [[0, 'night'], [6 * 60 + 15, 'night'], [6 * 60 + 50, 'dawn'], [7 * 60 + 40, 'day'], [16 * 60, 'day'], [17 * 60 + 45, 'gold'], [19 * 60, 'dusk'], [20 * 60, 'night'], [24 * 60, 'night']];
+const SKY = {};
+for (const [k, a, b] of [['day', '#9dbbe0', '#f3e9da'], ['dusk', '#5a5f9a', '#f0a878'], ['night', '#0f1a3a', '#34406a']]) { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; SKY[k] = t; }
+const Lcur = { sun: new THREE.Color(), si: 2.6, sky: new THREE.Color(), gnd: new THREE.Color(), hi: 1.7 };
+function lightTarget() {
+  const t = ((gm % 1440) + 1440) % 1440; let i = 0; while (i < LKEYS.length - 2 && LKEYS[i + 1][0] <= t) i++;
+  const [t0, a] = LKEYS[i], [t1, b] = LKEYS[i + 1], k = t1 > t0 ? (t - t0) / (t1 - t0) : 0, A = LIGHT[a], B = LIGHT[b];
+  const o = { sun: new THREE.Color(A[0]).lerp(new THREE.Color(B[0]), k), si: A[1] + (B[1] - A[1]) * k, sky: new THREE.Color(A[2]).lerp(new THREE.Color(B[2]), k), gnd: new THREE.Color(A[3]).lerp(new THREE.Color(B[3]), k), hi: A[4] + (B[4] - A[4]) * k };
+  const r = curRoom && W.rooms.find(q => q.id === curRoom), indoor = r && !r.outdoor && !['street', 'schoolst'].includes(curRoom);
+  if (indoor) { const L = LIGHT.lamp, dark = Math.max(0, Math.min(1, (1.6 - o.si) / 1.3)); o.sun.lerp(new THREE.Color(L[0]), dark); o.si += (L[1] - o.si) * dark; o.sky.lerp(new THREE.Color(L[2]), dark); o.gnd.lerp(new THREE.Color(L[3]), dark); o.hi += (L[4] - o.hi) * dark; } // lamps are on inside in the evening
+  o.bg = t < 6 * 60 + 30 || t >= 19 * 60 + 45 ? 'night' : t >= 17 * 60 + 50 || t < 7 * 60 + 5 ? 'dusk' : 'day'; return o;
+}
+function lightApply() { sun.color.copy(Lcur.sun); sun.intensity = Lcur.si; hemi.color.copy(Lcur.sky); hemi.groundColor.copy(Lcur.gnd); hemi.intensity = Lcur.hi; }
+function lightNow() { const o = lightTarget(); Object.assign(Lcur, { si: o.si, hi: o.hi }); Lcur.sun.copy(o.sun); Lcur.sky.copy(o.sky); Lcur.gnd.copy(o.gnd); scene.background = SKY[o.bg]; lightApply(); }
+function lightTick(dt) { if (!P || mode === 'menu') return; const o = lightTarget(), k = 1 - Math.pow(0.2, dt); Lcur.sun.lerp(o.sun, k); Lcur.sky.lerp(o.sky, k); Lcur.gnd.lerp(o.gnd, k); Lcur.si += (o.si - Lcur.si) * k; Lcur.hi += (o.hi - Lcur.hi) * k; scene.background = SKY[o.bg]; lightApply(); }
+
+/* ---------- evening: dinner with the family, then Shema and bed, then a new day ---------- */
+function fadeDo(fn, hold = 450) { fade.style.transition = 'opacity .45s'; fade.style.opacity = '1'; setTimeout(() => { fn(); fade.style.opacity = '0'; }, hold); }
+const sitAt = (c, x, z, h, drop = 0.06) => { c.root.position.set(x, 0, z); c.heading = h; c.root.rotation.y = h; c.sit = true; c.sitDrop = drop; };
+function startDinner() {
+  if (seq) return; mode = 'seq'; dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on'); $('#call').classList.remove('on'); story.call = null;
+  seq = { kind: 'dinner', abba: [abba.root.position.clone(), abba.heading, abba.sitDrop, npcs[2].room], meir: [meir.root.position.clone(), meir.heading, npcs[1].room] };
+  fadeDo(() => {
+    sitAt(me, 0.5, -0.05, 0); sitAt(abba, 2.55, 1.0, -Math.PI / 2); sitAt(ima, -1.55, 1.0, Math.PI / 2); sitAt(meir, 1.6, 2.05, Math.PI, 0.02);
+    npcs[2].room = 'dining'; NPC.abba.present = true; NPC.ima.room = 'dining'; NPC.ima.present = true; npcs[1].room = 'dining'; npcs[0].fixed = npcs[1].fixed = true;
+    enterRoom('dining', true); gm = Math.max(gm, 18 * 60 + 45);
+    seq.cam = [new THREE.Vector3(0.9, 3.4, 4.3), new THREE.Vector3(0.5, 0.7, 0.9)];
+  });
+  const pn = W.deco.quiz && W.deco.quiz.own && W.deco.quiz.name, learned = pn ? `למדנו על פרשת ${pn}!` : 'למדנו דברים מעניינים!';
+  const T0 = [[1300, () => say(abba, 'אבא', `${P.name}, מה ${G('למדת', 'למדת')} היום ב${P.kind === 'girl' ? 'בית הספר' : 'תלמוד תורה'}?`, 3200)],
+    [4800, () => { say(me, '', learned, 3000); me.setPose('wave', 1.2); }],
+    [8200, () => { say(ima, 'אמא', `כל הכבוד! ${G('אתה', 'את')} ${G('ממש חכם', 'ממש חכמה')} 😊`, 3000); sparkle(new THREE.Vector3(0.5, 1.4, 1.0), 26); }],
+    [11400, () => { say(meir, 'מאיר', 'אני רוצה עוד פתיתים!', 2600); meir.bounce(); sfx.pop(); }],
+    [14600, () => fadeDo(endDinner)]];
+  for (const [ms, f] of T0) setTimeout(() => { if (seq && seq.kind === 'dinner') f(); }, ms);
+}
+function endDinner() {
+  const s = seq; seq = null; me.sit = false; me.root.position.set(0.5, 0, -0.75); me.heading = Math.PI; me.root.rotation.y = Math.PI;
+  abba.root.position.copy(s.abba[0]); abba.heading = s.abba[1]; abba.sitDrop = s.abba[2]; npcs[2].room = s.abba[3]; abba.root.rotation.y = abba.heading; abba.sit = true;
+  meir.sit = false; meir.root.position.copy(s.meir[0]); meir.heading = s.meir[1]; npcs[1].room = s.meir[2]; npcs[0].fixed = npcs[1].fixed = false;
+  ima.sit = false; NPC.ima.present = false; ima.root.visible = false; enterRoom('dining', true); mode = 'play'; camTarget.copy(me.root.position);
+  gm = Math.max(gm, 19 * 60 + 30); completeMission('dinner', 2);
+  setTimeout(() => notify('ima', `איזו ארוחה נעימה! עכשיו — ${G('לך', 'לכי')} לחדר, קריאת שמע ולישון. מחר יום חדש 🌙`, 7000), 2200);
+}
+function startSleep() {
+  if (seq) return; mode = 'seq'; dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on');
+  const girl = P.kind === 'girl', at = girl ? [-4.02, -10.6, Math.PI / 2] : [-9.4, -10.75, 0];
+  seq = { kind: 'sleep' };
+  fadeDo(() => {
+    sitAt(me, at[0], at[1], at[2], 0.04); gm = Math.max(gm, 20 * 60 + 30); lightNow();
+    const f = new THREE.Vector3(Math.sin(at[2]), 0, Math.cos(at[2])), p = me.root.position;
+    seq.cam = [new THREE.Vector3(p.x + f.x * 2.3, 1.5, p.z + f.z * 2.3), new THREE.Vector3(p.x, 0.75, p.z)];
+  });
+  const T0 = [[1500, () => { say(me, '', 'שמע ישראל, ה׳ אלוקינו, ה׳ אחד', 4200); me.setPose('kiss', 1.4); }],
+    [6200, () => { completeMission('sleep', 2); }],
+    [9000, () => night()]];
+  for (const [ms, f] of T0) setTimeout(() => { if (seq && seq.kind === 'sleep') f(); }, ms);
+}
+function night() {
+  const el = document.createElement('div'); el.id = 'nightT'; el.innerHTML = `<div class="moon">🌙</div><b>לילה טוב, ${esc(P.name)}</b><small>מחר — יום ${(P.gday || 1) + 1}</small>`; document.body.append(el);
+  requestAnimationFrame(() => el.classList.add('on')); sfx.whoosh();
+  setTimeout(() => { newDay(); }, 3200);
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 900); }, 4200);
+}
+function newDay() {
+  P.gday = (P.gday || 1) + 1; P.done = {}; P.prog = {}; P.kissed = {}; P.req = {}; P.treats = 0; P.gave = false;
+  gm = 7 * 60; lastPhase = 0; lastMin = -1; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null;
+  for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
+  seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
+  NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
+  mode = 'play'; lightNow(); hud(); P.allowDay = P.gday; savePlayer(P);
+  setTimeout(() => { notify('both', `בוקר טוב ${P.name}! ☀️ יום ${P.gday} מתחיל. דמי כיס: ${ALLOWANCE} מטבעות`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 1500);
+}
+
 // where the next task is, and the way there
 function spotOf(f) { const g = P.kind === 'girl' ? 'girl' : 'boy'; return W.spots.find(s => f(s) && (!s.gender || s.gender === g)); }
 function nextTask() {
-  if (!P) return null; const ph = phaseIdx(); if (ph === 3) return null;
+  if (!P) return null; const ph = phaseIdx(); if (ph === 3 || seq) return null;
   for (const id of PHASES[ph].ms) {
     if (P.done[id]) continue; const m = MISSIONS.find(x => x.id === id);
     if (m.req && !P.req[id]) continue;
@@ -809,6 +907,8 @@ function nextTask() {
     if (id === 'shoes') s = carry === 'shoes' ? spotOf(x => x.id === 'meir') : spotOf(x => x.id === 'shoes');
     if (id === 'school') s = ['cheder', 'gschool'].includes(curRoom) ? spotOf(x => x.id === 'quiz' && x.room === curRoom) : spotOf(x => x.kind === 'go' && x.room === 'schoolst' && x.to && (x.to.room === 'cheder' || x.to.room === 'gschool'));
     if (id === 'shop') s = spotOf(x => x.id === 'shoplist');
+    if (id === 'dinner') s = spotOf(x => x.id === 'dinner');
+    if (id === 'sleep') s = spotOf(x => x.id === 'sleep');
     if (id === 'tzedakah') s = W.spots.find(x => x.kind === 'pushka' && x.room === curRoom) || W.spots.find(x => x.kind === 'pushka' && x.room === 'hall');
     if (s) return { m, s, room: [].concat(s.room)[0] === undefined ? curRoom : ([].concat(s.room).includes(curRoom) ? curRoom : [].concat(s.room)[0]) };
   }
@@ -940,9 +1040,9 @@ function quizEnd() {
   schoolDone(stars, ok);
 }
 function schoolDone(stars, coins) {
-  if (!P.done.school && stars) completeMission('school', stars);
+  if (!P.done.school && stars) { completeMission('school', stars); if (gm < 13 * 60) setTimeout(() => { gm = 13 * 60; toast('הלימודים נגמרו — השעה 13:00. אפשר לנסוע הביתה 🚌', 3600); }, 2600); }
   else if (stars) toast('כבר קיבלת כוכבים על השיעור היום — אבל היה כיף!');
-  const pay = P.done.schoolPaid ? Math.min(coins, 2) : coins; P.done.schoolPaid = true;
+  const pay = P.done.schoolPaid ? 0 : coins; P.done.schoolPaid = true;
   if (pay > 0) setTimeout(() => { addCoins(pay, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); toast(`פרס מ${tName()}: ${pay} מטבעות`, 2400); }, 1200);
   savePlayer(P);
 }
@@ -1096,7 +1196,7 @@ function endSnow(ok) {
 }
 function bonusGame(id, stars) { // the extra games: stars once a day, coins every time (fewer after the first)
   if (!stars) return; const first = !P.done['b_' + id]; P.done['b_' + id] = true;
-  if (first) giveStars(stars); addCoins(first ? stars : 1, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); hud(); savePlayer(P); checkAch();
+  if (!first) { toast('כבר קיבלת פרס על המשחק הזה היום — מחר יש שוב!', 2600); return; } giveStars(stars); addCoins(stars, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); hud(); savePlayer(P); checkAch();
 }
 
 /* ---------- memory cards ---------- */
@@ -1210,13 +1310,15 @@ function update(dt) {
       me.root.visible = camera.position.distanceTo(me.root.position.clone().add(new THREE.Vector3(0, 1.1, 0))) > 1.3; // don't block the view
     } else { camera.lookAt(camTarget); me.root.visible = true; }
   } else { const t = performance.now() / 12000; camera.position.set(-0.5 + Math.sin(t) * 21, 19, -1.5 + Math.cos(t) * 21); camera.lookAt(-0.5, 0, -1.5); }
+  if (seq && seq.cam) { const k = 1 - Math.pow(0.05, dt); seq.cp = (seq.cp || camera.position.clone()).lerp(seq.cam[0], k); seq.cl = (seq.cl || camTarget.clone()).lerp(seq.cam[1], k); camera.position.copy(seq.cp); camera.lookAt(seq.cl); }
   if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
+  lightTick(dt);
   W.update(dt, camera.position);
   // nearest interactive spot
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
-    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 4 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
     goCool -= dt; if (best && best.kind === 'go' && bd < 0.6 && goCool <= 0) { goCool = 1.6; interact(); }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
@@ -1238,7 +1340,7 @@ function update(dt) {
   // the toy box breathes a little, the mezuzot glint
   sun.position.set(camTarget.x + 6, 14, camTarget.z + 9); sun.target.position.copy(camTarget); sun.target.updateMatrixWorld();
 }
-function loop() { const dt = Math.min(0.05, clock.getDelta()); update(dt); fx.render(scene, camera); requestAnimationFrame(loop); }
+function loop() { const dt = Math.min(0.05, clock.getDelta()); update(dt); renderer.render(scene, camera); requestAnimationFrame(loop); }
 
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
@@ -1246,4 +1348,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

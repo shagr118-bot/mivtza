@@ -1,13 +1,13 @@
 // Real 3D models (Kenney, CC0): loaded once, recoloured in the game's toon style, then cloned or instanced.
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
-import { toonGrad } from './chars.js';
+import { mat } from './chars.js';
 
 const loader = new GLTFLoader(), protos = {}, mats = new Map();
 function toonOf(m) {
-  const c = m.color ? m.color.clone() : new THREE.Color('#cccccc'); c.offsetHSL(0, 0.06, 0.1); // a little brighter and more cheerful
+  const c = m.color ? m.color.clone() : new THREE.Color('#cccccc'); c.offsetHSL(0, 0, 0.04);
   const k = c.getHexString() + (m.transparent ? 't' : '');
-  if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: toonGrad, transparent: !!m.transparent, opacity: m.opacity ?? 1 }));
+  if (!mats.has(k)) mats.set(k, mat({ color: '#' + c.getHexString(), transparent: !!m.transparent, opacity: m.opacity ?? 1 }));
   return mats.get(k);
 }
 export function loadModels(list) { // list of 'dir/name'
@@ -23,11 +23,11 @@ export const sizeOf = path => protos[path] && protos[path].size;
 // one copy, scaled so its height is h (or by s), standing on y
 export function place(path, parent, x, y, z, { h, s, ry = 0, w, outline = true } = {}) {
   const p = protos[path]; if (!p) return null;
-  const k = s ?? (h ? h / p.size.y : w ? w / Math.max(p.size.x, p.size.z) : 1);
-  const o = p.root.clone(true); o.scale.setScalar(k); o.rotation.y = ry;
-  o.position.set(x, y - p.box.min.y * k, z);
+  const k = s ?? (h ? h / p.size.y : w ? w / Math.max(p.size.x, p.size.z) : 1), c = p.box.getCenter(new THREE.Vector3());
+  const g = new THREE.Group(), o = p.root.clone(true); o.scale.setScalar(k); o.position.set(-c.x * k, -p.box.min.y * k, -c.z * k); g.add(o); // stand it on its middle
+  g.position.set(x, y, z); g.rotation.y = ry;
   o.traverse(m => { if (m.isMesh) { m.castShadow = true; if (!outline) m.userData.outlineParameters = { visible: false }; } });
-  parent.add(o); return o;
+  parent.add(g); return g;
 }
 // many copies at once (a shelf full of products): one InstancedMesh per part
 export function instances(path, parent, list, { h, s, w } = {}) { // list: [x, y, z, ry]

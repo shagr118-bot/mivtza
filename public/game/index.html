@@ -190,6 +190,27 @@ button{font:inherit;cursor:pointer}
 #res .s3 svg.on{opacity:1;transform:scale(1)}
 #res p{font-size:22px;margin:6px 0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfe5ff;z-index:40;font-size:28px;font-weight:800}
+
+#nightT{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 40%,#22305e,#0a1028);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .8s;pointer-events:none}
+#nightT.on{opacity:1}#nightT .moon{font-size:90px;animation:bob 2.4s ease-in-out infinite}#nightT b{font-size:42px}#nightT small{font-size:22px;color:#c9d6ff}
+#keys{display:none!important}
+
+/* calmer HUD */
+#me{border:0!important;background:rgba(255,251,244,.94)!important;box-shadow:0 4px 16px rgba(40,30,20,.18)!important}
+#me img{border:2px solid #e9d9b8!important}
+#stars{border:0!important;background:rgba(40,46,66,.82)!important;font-size:26px!important;padding:5px 16px 5px 12px!important}
+#book{border:0!important;background:rgba(255,251,244,.93)!important;box-shadow:0 4px 16px rgba(40,30,20,.16)!important;width:270px!important}
+#book h4{color:#8a6a3a!important}#book h4 small{color:#6b7a95!important;font-weight:700!important;font-size:14px!important}
+#map{border:0!important;width:190px!important;height:174px!important;background:rgba(255,251,244,.85)!important;box-shadow:0 4px 14px rgba(40,30,20,.15)!important}
+
+/* my room: the big button and what you can buy now */
+#tDecor{position:relative;height:56px!important;padding:0 20px!important;font-size:21px!important;background:linear-gradient(#ffe7a6,#f6c760)!important;border:0!important;box-shadow:0 4px 0 #c98914,0 6px 16px rgba(0,0,0,.2)!important;color:#3a2600!important}
+#tDecor.hot{animation:hot 1.6s ease-in-out infinite}
+#tDecor.hot::after{content:attr(data-n);position:absolute;top:-9px;left:-9px;min-width:26px;height:26px;border-radius:13px;background:#e05a4f;color:#fff;font-size:15px;display:grid;place-items:center;border:2px solid #fff;padding:0 5px}
+@keyframes hot{50%{transform:scale(1.07)}}
+#dGrid .it.can{box-shadow:0 0 0 3px #38b07a inset}#dGrid .it.can small{color:#1f8a52;font-weight:800}
+#dTabs button.can{position:relative}#dTabs button.can::after{content:'';position:absolute;top:4px;left:4px;width:9px;height:9px;border-radius:50%;background:#38b07a}
+#blist li.deco{cursor:pointer;color:#b06a00;text-decoration:underline}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -231,7 +252,7 @@ button{font:inherit;cursor:pointer}
   <div id="coins" title="הארנק שלי"></div>
   <div id="clock"></div>
   <canvas id="map" width="480" height="440"></canvas>
-  <div id="book" class="chip"><h4><span>המשימות של היום</span><small>M — לפתוח/לסגור</small></h4><ul id="blist"></ul></div>
+  <div id="book" class="chip"><h4><span>המשימות של היום</span><small id="bday"></small></h4><ul id="blist"></ul></div>
   <div id="room"></div>
   <div id="toast"></div>
   <aside id="decor"><header><h3>🎨 החדר שלי</h3><div class="wal" id="dWal"></div></header><div id="dTabs"></div><div id="dSlots"></div><div id="dGrid"></div><div id="dBar"></div></aside>
