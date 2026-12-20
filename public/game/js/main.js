@@ -3,8 +3,8 @@ import { OutlineEffect } from '../lib/OutlineEffect.js';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
 import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
-import { buildWorld, collide, roomAt } from './world.js';
-import { sfx, sound, setMusic, speak, hasVoice } from './audio.js';
+import { buildWorld, collide, roomAt, DOORS } from './world.js';
+import { sfx, sound, setMusic, setTheme, speak, hasVoice } from './audio.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,7 +127,7 @@ function enterRoom(id, quiet) {
   curRoom = id; W.setRoom(id);
   for (const n of npcs) n.c.root.visible = n.room === id && n.present !== false;
   if (quiet) return;
-  fade.style.transition = 'none'; fade.style.opacity = '0.5'; requestAnimationFrame(() => { fade.style.transition = 'opacity .3s'; fade.style.opacity = '0'; });
+  fade.style.transition = 'none'; fade.style.opacity = '0.15'; requestAnimationFrame(() => { fade.style.transition = 'opacity .3s'; fade.style.opacity = '0'; });
   const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === id).name)}`; r.classList.add('on'); r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
 }
 function showHouse() { $('#room').classList.remove('on'); curRoom = null; W.setRoom(null); for (const n of npcs) n.c.root.visible = false; } // the menu screens cover the scene
@@ -241,18 +241,24 @@ function hud() {
   if (!P) return;
   $('#meName').textContent = P.name; $('#coins').innerHTML = COIN + (P.coins || 0); $('#meRank').textContent = rankName(P); { const L = levelOf(P.stars || 0), a = LV_NEED(L), b = LV_NEED(L + 1); $('#meXp').style.width = Math.min(100, ((P.stars || 0) - a) / (b - a) * 100) + '%'; }
   $('#stars').innerHTML = STAR + (P.stars || 0);
-  $('#blist').innerHTML = MISSIONS.map(m => {
+  const ph = phaseIdx();
+  const dots = `<li class="phases">${PHASES.map((p, k) => `<span class="${k < ph ? 'ok' : k === ph ? 'now' : ''}" title="${p.title}">${p.icon}</span>`).join('<b></b>')}</li><li class="ptitle">${PHASES[ph].title}</li>`;
+  const list = ph === 3 ? FREE_IDEAS.map(t => `<li class="idea">${t}</li>`).join('') : PHASES[ph].ms.map(id => MISSIONS.find(m => m.id === id)).map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
-    if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>מחכה לבקשה של אמא</em></li>`;
+    if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>אמא תבקש בקרוב</em></li>`;
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
+  $('#blist').innerHTML = dots + list;
+  if (lastPhase !== null && ph > lastPhase) { const was = lastPhase; lastPhase = ph; setTimeout(() => onPhase(ph, was), 1800); }
 }
 function tools() {
   $('#tSound').innerHTML = ICON.sound; $('#tMusic').innerHTML = ICON.music; $('#tVoice').innerHTML = ICON.voice; $('#tExit').innerHTML = ICON.exit;
   $('#tSound').classList.toggle('off', !sound.on); $('#tMusic').classList.toggle('off', !sound.music); $('#tVoice').classList.toggle('off', !voiceOn());
   $('#tVoice').title = hasVoice() ? 'הקראה בקול' : 'הקראה בקול (אין קול עברי במחשב הזה)';
 }
+$('#guide').onclick = e => { if (e.target.id === 'goBtn') { e.stopPropagation(); autoNav = !autoNav; if (autoNav) sfx.pop(); } };
+$('#prompt').onclick = e => { e.stopPropagation(); if (mode === 'play' && !cine) interact(); };
 $('#tDecor').onclick = () => { if (mode === 'play' && !cine) openDecor(); };
 $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.on ? '1' : '0'); tools(); };
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
@@ -285,7 +291,7 @@ $('#pform').onsubmit = e => {
   const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
   savePlayer(p); startGame(p);
 };
-$('#startBtn').onclick = () => { sfx.pop(); setMusic(lsGet('game-music') !== '0'); showPlayers(); };
+$('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
 function startGame(p) {
@@ -302,8 +308,8 @@ function startGame(p) {
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
   NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
-  story = { nextT: 35 + Math.random() * 15, call: null, leaveT: 0 }; gm = 7 * 60 + 30; busOver = {}; ride = null;
-  if (!P.done.ontime && !P.done.school) { busGoal = nextBus('street', gm + 4); setTimeout(() => notify('ima', `האוטובוס ל${P.kind === 'girl' ? 'בית הספר' : 'תלמוד תורה'} (קו 5) יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אל ${G('תאחר', 'תאחרי')}!`), 9000); }
+  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; gm = 7 * 60 + 30; busOver = {}; ride = null;
+  lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   setTimeout(() => notify('ima', first ? `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} הביתה. המשימות של היום כתובות בפנקס. במשך היום אבקש ממך עוד דברים — תקשיב${G('', 'י')} כשאני קוראת!` : `שלום ${P.name}! טוב ש${G('באת', 'באת')}`), 600);
   if (P.allowDay !== today()) { P.allowDay = today(); savePlayer(P); setTimeout(() => { notify('both', `קיבלת דמי כיס מאבא ואמא: ${ALLOWANCE} מטבעות. זה הכסף שלך — ואפשר לתת ממנו גם צדקה!`); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 3200); }
   $('#keys').style.opacity = 1; setTimeout(() => $('#keys').style.opacity = 0.0, 14000);
@@ -339,9 +345,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.006; pitch = Math.max(0.45, Math.min(1.35, pitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerup', () => drag = null);
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return; drag.moved = true; yaw -= (e.clientX - drag.x) * 0.006; pitch = Math.max(0.45, Math.min(1.35, pitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', e => { if (drag && !drag.moved && performance.now() - drag.t < 600) clickWalk(e.clientX, e.clientY); drag = null; });
 canvas.addEventListener('wheel', e => { dist = Math.max(4.5, Math.min(14, dist + Math.sign(e.deltaY) * 0.8)); e.preventDefault(); }, { passive: false });
 $$('#hands button').forEach(b => b.onclick = () => negelPress(b.dataset.h));
 
@@ -594,7 +600,7 @@ function imaGoTo(room) {
   NPC.ima.room = room; NPC.ima.present = true; imaSpot.room = room; imaSpot.x = x + Math.sin(h) * 0.9; imaSpot.z = z + Math.cos(h) * 0.9;
   ima.root.visible = curRoom === room;
 }
-function nextRequest() { return ['bottle', 'shoes', 'shop', 'toys'].find(id => !P.req[id] && !P.done[id]); }
+function nextRequest() { const ph = phaseIdx(), away = ['schoolst', 'cheder', 'gschool', 'library'].includes(curRoom); const allowed = ph === 0 ? ['bottle'] : ph === 2 && !away ? ['shop', 'shoes'] : []; return allowed.find(id => !P.req[id] && !P.done[id]); }
 function storyTick(dt) {
   if (mode !== 'play' || cine || !me) return;
   const c = story.call;
@@ -612,7 +618,7 @@ function storyTick(dt) {
   if (NPC.ima.present && story.leaveT > 0) { story.leaveT -= dt; if (story.leaveT <= 0 && curRoom !== NPC.ima.room) { NPC.ima.present = false; ima.root.visible = false; } else if (story.leaveT <= 0) story.leaveT = 3; }
   story.nextT -= dt; if (story.nextT > 0) return;
   const req = nextRequest();
-  if (!req && (P.treats || 0) >= 2) { story.nextT = 9999; return; }
+  if (!req && (phaseIdx() < 3 || (P.treats || 0) >= 2)) { story.nextT = 20; return; }
   if (req && Math.random() < 0.35) { P.req[req] = true; hud(); savePlayer(P); notify('ima', REQS[req].say()); story.nextT = 80 + Math.random() * 50; return; }
   // Ima calls you to come to her
   let room = req ? REQS[req].rooms[Math.floor(Math.random() * REQS[req].rooms.length)] : 'kitchen';
@@ -758,8 +764,129 @@ function rideCam() { // follow the bus from the side
   camera.position.lerp(new THREE.Vector3(p.x - 3, 5.5, p.z + 13), 0.08); camera.lookAt(p);
 }
 
+/* ---------- the day in order: morning at home → school → afternoon → free time ---------- */
+const PHASES = [
+  { id: 'morning', icon: '☀️', title: '☀️ בוקר בבית', ms: ['negel', 'mezuzah', 'toys', 'bottle'] },
+  { id: 'school', icon: '🏫', title: '🏫 הולכים לבית הספר', ms: ['school'] },
+  { id: 'afternoon', icon: '🌇', title: '🌇 אחר הצהריים', ms: ['shop', 'shoes', 'tzedakah'] },
+  { id: 'free', icon: '🎈', title: '🎈 זמן חופשי — מה בא לך?', ms: [] },
+];
+const FREE_IDEAS = ['📚 לקרוא סיפור בספרייה', '⛄ לבנות איש שלג בגינה', '🧠 משחק זיכרון בסלון', '🎨 לקשט את החדר שלי', '🍭 לקנות משהו טעים בסופר', '🔤 תופסים אותיות בבית הספר'];
+let lastPhase = null;
+const phaseIdx = () => { if (!P) return 0; const i = PHASES.findIndex(ph => ph.ms.some(id => !P.done[id])); return i < 0 ? 3 : i; };
+function onPhase(ph) {
+  if (!P || mode === 'menu') return; sfx.fanfare();
+  if (ph === 1) { busGoal = nextBus('street', gm + 3); notify('ima', `בוקר מצוין! עכשיו — לבית הספר. האוטובוס (קו 5) יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אל ${G('תאחר', 'תאחרי')}!`, 8000); }
+  if (ph === 2) { notify('ima', `כל הכבוד על השיעור! ${G('חזור', 'חזרי')} הביתה באוטובוס — יש לי כמה בקשות לאחר הצהריים`, 7000); story.nextT = 15; }
+  if (ph === 3) notify('both', `איזה יום! סיימת את כל המשימות. עכשיו זמן חופשי — ספרייה, איש שלג, משחק זיכרון או לקשט את החדר`, 8000);
+}
+// where the next task is, and the way there
+function spotOf(f) { const g = P.kind === 'girl' ? 'girl' : 'boy'; return W.spots.find(s => f(s) && (!s.gender || s.gender === g)); }
+function nextTask() {
+  if (!P) return null; const ph = phaseIdx(); if (ph === 3) return null;
+  for (const id of PHASES[ph].ms) {
+    if (P.done[id]) continue; const m = MISSIONS.find(x => x.id === id);
+    if (m.req && !P.req[id]) continue;
+    let s = null;
+    if (id === 'negel') s = spotOf(x => x.id === 'negel');
+    if (id === 'toys') s = spotOf(x => x.id === 'toys');
+    if (id === 'mezuzah') { const list = W.spots.filter(x => x.kind === 'mezuzah' && !P.kissed[x.id]); s = list.find(x => [].concat(x.room).includes(curRoom)) || list[0]; }
+    if (id === 'bottle') s = carry === 'bottle' ? spotOf(x => x.id === 'baby') : spotOf(x => x.id === 'fridge');
+    if (id === 'shoes') s = carry === 'shoes' ? spotOf(x => x.id === 'meir') : spotOf(x => x.id === 'shoes');
+    if (id === 'school') s = ['cheder', 'gschool'].includes(curRoom) ? spotOf(x => x.id === 'quiz' && x.room === curRoom) : spotOf(x => x.kind === 'go' && x.room === 'schoolst' && x.to && (x.to.room === 'cheder' || x.to.room === 'gschool'));
+    if (id === 'shop') s = spotOf(x => x.id === 'shoplist');
+    if (id === 'tzedakah') s = W.spots.find(x => x.kind === 'pushka' && x.room === curRoom) || W.spots.find(x => x.kind === 'pushka' && x.room === 'hall');
+    if (s) return { m, s, room: [].concat(s.room)[0] === undefined ? curRoom : ([].concat(s.room).includes(curRoom) ? curRoom : [].concat(s.room)[0]) };
+  }
+  return null;
+}
+let navEdges = null;
+function buildNav() {
+  navEdges = []; const g = P.kind === 'girl' ? 'girl' : 'boy';
+  const R0 = id => W.rooms.find(r => r.id === id);
+  for (const o of DOORS) if (o.rooms.length === 2) { const c = o.line === 'z' ? [(o.a + o.b) / 2, o.c] : [o.c, (o.a + o.b) / 2];
+    for (const [a, b] of [[o.rooms[0], o.rooms[1]], [o.rooms[1], o.rooms[0]]]) { const rb = R0(b), into = o.line === 'z' ? Math.sign((rb.z0 + rb.z1) / 2 - o.c) : Math.sign((rb.x0 + rb.x1) / 2 - o.c); navEdges.push({ a, b, x: c[0], z: c[1], px: o.line === 'z' ? c[0] : c[0] + into * 0.9, pz: o.line === 'z' ? c[1] + into * 0.9 : c[1], door: o }); } }
+  for (const s of W.spots) { if (s.gender && s.gender !== g) continue; if (s.kind === 'go') navEdges.push({ a: s.room, b: s.to.room, x: s.x, z: s.z, spot: s }); if (s.kind === 'bus') navEdges.push({ a: s.room, b: s.room === 'street' ? 'schoolst' : 'street', x: s.x, z: s.z, spot: s, bus: true }); }
+}
+function routeNext(from, to) { // first step of the shortest way between two places
+  if (!navEdges) buildNav(); if (from === to) return null;
+  const prev = { [from]: null }, q = [from];
+  while (q.length) { const r = q.shift(); if (r === to) break; for (const e of navEdges) if (e.a === r && !(e.b in prev)) { prev[e.b] = e; q.push(e.b); } }
+  if (!(to in prev)) return null; let e = prev[to]; while (e && e.a !== from) e = prev[e.a]; return e;
+}
+const guide = new THREE.Group(); scene.add(guide); guide.visible = false;
+{ const gm2 = new THREE.MeshBasicMaterial({ color: '#ffc341' }); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 16), gm2); cone.rotation.x = Math.PI; cone.position.y = 2.3; guide.add(cone); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 32), gm2); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; guide.add(ring); guide.userData = { cone, ring }; }
+let guideAt = null, autoNav = false;
+function guideTick(dt) {
+  guideAt = null; const t = nextTask(), gEl = $('#guide');
+  if (!t || mode !== 'play' || !me) { guide.visible = false; gEl.classList.remove('on'); autoNav = false; return; }
+  let x = t.s.x, z = t.s.z, where = '';
+  let wx = x, wz = z;
+  if (t.room !== curRoom) { const e = routeNext(curRoom, t.room); if (e) { x = e.x; z = e.z; wx = e.px ?? e.x; wz = e.pz ?? e.z; where = e.bus ? 'לתחנת האוטובוס' : `אל ${W.rooms.find(r => r.id === e.b).name}`; } }
+  guideAt = { x, z, final: t.room === curRoom, spot: t.s };
+  const near = Math.hypot(me.root.position.x - x, me.root.position.z - z) < 1.0;
+  guide.visible = !near || !guideAt.final; guide.position.set(x, 0, z); const k = performance.now() / 1000; guide.userData.cone.position.y = 2.3 + Math.sin(k * 4) * 0.15; guide.userData.ring.scale.setScalar(1 + Math.sin(k * 4) * 0.08);
+  const html = `<span>➡️ ${esc(t.m.title)}${where ? ` · ${esc(where)}` : ''}</span><button id="goBtn">${autoNav ? '⏸ עצור' : '🧭 קח אותי'}</button>`; if (gEl._h !== html) { gEl._h = html; gEl.innerHTML = html; } gEl.classList.add('on');
+  const close = Math.hypot(me.root.position.x - wx, me.root.position.z - wz) < 0.4;
+  if (autoNav) { if (guideAt.final && close) { autoNav = false; moveTo = null; sfx.pop(); } else if (!moveTo || !moveTo.auto || Math.abs(moveTo.x - wx) + Math.abs(moveTo.z - wz) > 0.01) moveTo = { x: wx, z: wz, auto: true }; }
+}
+// walking by clicking or tapping on the floor
+let moveTo = null, stuckT = 0, goCool = 0;
+const ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function clickWalk(cx, cy) {
+  if (!me || !['play', 'toys', 'shop', 'snow'].includes(mode) || cine) return;
+  const v = new THREE.Vector2(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(v, camera);
+  const pt = new THREE.Vector3(); if (!ray.ray.intersectPlane(floorPlane, pt)) return;
+  let target = { x: pt.x, z: pt.z };
+  if (mode === 'play') { const g = P.kind === 'girl' ? 'girl' : 'boy'; let best = null, bd = 1.1; for (const s of W.spots) { if (s.room && ![].concat(s.room).includes(curRoom)) continue; if (s.gender && s.gender !== g) continue; const d = Math.hypot(s.x - pt.x, s.z - pt.z); if (d < bd) { bd = d; best = s; } } if (best) target = { x: best.x, z: best.z, spot: best }; }
+  moveTo = target; autoNav = false; stuckT = 0; clickFx(pt);
+}
+const clickRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.32, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); clickRing.rotation.x = -Math.PI / 2; clickRing.visible = false; scene.add(clickRing);
+function clickFx(p) { clickRing.position.set(p.x, 0.04, p.z); clickRing.visible = true; clickRing.scale.setScalar(0.5); clickRing.userData.t = 0; }
+// a walking grid for each room, so the character goes around furniture
+const grids = {};
+function roomGrid(id) {
+  if (grids[id]) return grids[id]; const r = W.rooms.find(q => q.id === id), c = 0.25, m = 1.4, x0 = r.x0 - m, z0 = r.z0 - m, nx = Math.ceil((r.x1 - r.x0 + 2 * m) / c), nz = Math.ceil((r.z1 - r.z0 + 2 * m) / c), bl = new Uint8Array(nx * nz), rad = 0.3;
+  const obs = W.obstacles.filter(b => b.x1 > x0 - 1 && b.x0 < x0 + nx * c + 1 && b.z1 > z0 - 1 && b.z0 < z0 + nz * c + 1);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * c, z = z0 + (j + 0.5) * c; for (const b of obs) if (x > b.x0 - rad && x < b.x1 + rad && z > b.z0 - rad && z < b.z1 + rad) { bl[j * nx + i] = 1; break; } }
+  return (grids[id] = { x0, z0, c, nx, nz, bl });
+}
+function findPath(from, to) {
+  const G = roomGrid(curRoom), { x0, z0, c, nx, nz, bl } = G, cell = (x, z) => [Math.floor((x - x0) / c), Math.floor((z - z0) / c)];
+  let [si, sj] = cell(from.x, from.z), [ti, tj] = cell(to.x, to.z); if (si < 0 || sj < 0 || si >= nx || sj >= nz || ti < 0 || tj < 0 || ti >= nx || tj >= nz) return null;
+  const free = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !bl[j * nx + i];
+  if (!free(ti, tj)) { let best = null, bd = 1e9; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) if (free(ti + di, tj + dj) && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [ti + di, tj + dj]; } if (!best) return null; [ti, tj] = best; }
+  const N = nx * nz, g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), open = [], start = sj * nx + si, goal = tj * nx + ti, h = k => Math.hypot(k % nx - ti, Math.floor(k / nx) - tj);
+  g[start] = 0; open.push([h(start), start]); let it = 0;
+  while (open.length && it++ < 20000) {
+    let bi = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k; const [, cur] = open.splice(bi, 1)[0];
+    if (cur === goal) break; const ci = cur % nx, cj = Math.floor(cur / nx);
+    for (const [di, dj, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]]) { const ni = ci + di, nj = cj + dj; if (!free(ni, nj) && !(ni === si && nj === sj)) continue; if (di && dj && (!free(ci + di, cj) || !free(ci, cj + dj))) continue; const nk = nj * nx + ni, ng = g[cur] + w; if (ng < g[nk]) { g[nk] = ng; came[nk] = cur; open.push([ng + h(nk), nk]); } }
+  }
+  if (came[goal] < 0 && goal !== start) return null;
+  const pts = []; for (let k = goal; k !== start && k >= 0; k = came[k]) pts.push({ x: x0 + (k % nx + 0.5) * c, z: z0 + (Math.floor(k / nx) + 0.5) * c }); pts.reverse();
+  const out = []; for (let k = 0; k < pts.length; k++) if (k === pts.length - 1 || k % 3 === 2) out.push(pts[k]); // fewer points
+  if (out.length) out[out.length - 1] = { x: to.x, z: to.z }; return out;
+}
+function walkGoal() { // where to head now: along a path around furniture, through doors to other rooms
+  if (!moveTo) return null; let T = moveTo; const tr = roomAt(W.rooms, moveTo.x, moveTo.z);
+  if (tr && tr.id !== curRoom && !moveTo.auto) { const e = routeNext(curRoom, tr.id); if (e && e.door) T = { x: e.px, z: e.pz }; }
+  const key = `${curRoom}:${T.x.toFixed(2)},${T.z.toFixed(2)}`;
+  if (moveTo.pathKey !== key) { moveTo.pathKey = key; moveTo.path = findPath(me.root.position, T) || [{ x: T.x, z: T.z }]; }
+  const p = me.root.position; while (moveTo.path.length > 1 && Math.hypot(moveTo.path[0].x - p.x, moveTo.path[0].z - p.z) < 0.3) moveTo.path.shift();
+  const g = moveTo.path[0]; g.last = moveTo.path.length === 1 && T === moveTo; return g;
+}
+// help through doorways: line up with the doorway when walking into it
+function doorAssist(p, dx, dz, dt) {
+  for (const o of DOORS) { if (!o.rooms.includes(curRoom)) continue;
+    const H = o.line === 'z', mid = (o.a + o.b) / 2, u = (H ? p.x : p.z) - mid, v = (H ? p.z : p.x) - o.c, across = Math.abs(H ? dz : dx);
+    if (Math.abs(v) < 1.1 && Math.abs(u) < (o.b - o.a) / 2 + 0.6 && across > 0.4) { const pull = Math.sign(u) * Math.min(Math.abs(u), dt * 3.2); if (H) p.x -= pull; else p.z -= pull; }
+  }
+}
+
 /* ---------- going between the house, the street and the schools ---------- */
 function goTo(to) {
+  goCool = 1.6; moveTo = null;
   for (const b of bubbles) b.el.remove(); bubbles.length = 0;
   sfx.whoosh(); dropCarry(); fade.style.transition = 'none'; fade.style.opacity = '1';
   setTimeout(() => { me.root.position.set(to.x, 0, to.z); me.heading = to.h; me.root.rotation.y = to.h; enterRoom(to.room, true); const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === to.room).name)}`; r.classList.add('on'); camTarget.copy(me.root.position); fade.style.transition = 'opacity .45s'; fade.style.opacity = '0';
@@ -1035,11 +1162,15 @@ function update(dt) {
     let ix = 0, iz = 0;
     if (keys.ArrowUp || keys.KeyW) iz -= 1; if (keys.ArrowDown || keys.KeyS) iz += 1;
     if (keys.ArrowLeft || keys.KeyA) ix -= 1; if (keys.ArrowRight || keys.KeyD) ix += 1;
-    const len = Math.hypot(ix, iz);
+    let len = Math.hypot(ix, iz), dx = 0, dz = 0;
+    if (len) { moveTo = null; autoNav = false; ix /= len; iz /= len; const cs = Math.cos(yaw), sn = Math.sin(yaw); dx = ix * cs + iz * sn; dz = -ix * sn + iz * cs; }
+    else if (moveTo) { const g = walkGoal(), p = me.root.position, ddx = g.x - p.x, ddz = g.z - p.z, d = Math.hypot(ddx, ddz);
+      if (d < 0.22 && g.last) { const sp2 = moveTo.spot; moveTo = null; if (sp2 && mode === 'play') setTimeout(() => { if (nearSpot === sp2 && mode === 'play') interact(); }, 120); }
+      else { dx = ddx / d; dz = ddz / d; len = 1; } }
     if (len) {
-      ix /= len; iz /= len; const cs = Math.cos(yaw), sn = Math.sin(yaw);
-      const dx = ix * cs + iz * sn, dz = -ix * sn + iz * cs, sp = mode === 'toys' ? 3.8 : 3.3;
-      const p = me.root.position; p.x += dx * sp * dt; p.z += dz * sp * dt; collide(W.obstacles, p, 0.3); if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
+      const sp = mode === 'toys' ? 3.8 : 3.3;
+      const p = me.root.position, ox = p.x, oz = p.z; p.x += dx * sp * dt; p.z += dz * sp * dt; doorAssist(p, dx, dz, dt); collide(W.obstacles, p, 0.26);
+      if (moveTo) { const moved = Math.hypot(p.x - ox, p.z - oz); stuckT = moved < sp * dt * 0.25 ? stuckT + dt : 0; if (stuckT > 0.7) { moveTo = null; autoNav = false; stuckT = 0; } } if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
       me.heading = Math.atan2(dx, dz); me.speed = Math.min(3, me.speed + dt * 12);
       me._step = (me._step || 0) + dt; if (me._step > 0.32) { me._step = 0; sfx.step(); }
     } else me.speed = Math.max(0, me.speed - dt * 14);
@@ -1072,11 +1203,14 @@ function update(dt) {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
     for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    goCool -= dt; if (best && best.kind === 'go' && bd < 0.6 && goCool <= 0) { goCool = 1.6; interact(); }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
+  guideTick(dt); if (clickRing.visible) { clickRing.userData.t += dt; clickRing.scale.setScalar(0.5 + clickRing.userData.t * 2); clickRing.material.opacity = Math.max(0, 0.8 - clickRing.userData.t * 1.6); if (clickRing.userData.t > 0.5) clickRing.visible = false; }
+  if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : curRoom === 'grocery' ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : ['street', 'schoolst'].includes(curRoom) ? 'street' : 'home');
   storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);
@@ -1097,4 +1231,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

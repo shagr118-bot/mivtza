@@ -35,19 +35,47 @@ export const sfx = {
   fanfare: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.6 : 0.18, i * 0.13, 'triangle', 0.2)); },
   tick: () => tone(1000, 0.04, 0, 'square', 0.05),
 };
-// gentle original tune (pentatonic), looped
-const MEL = [0, 2, 4, 7, 4, 2, 4, 9, 7, 4, 2, 0, 2, 4, 2, -3];
-const base = 392;
+// original background music, generated live: a different mood for every place
+const N = (root, semis) => root * Math.pow(2, semis / 12);
+const THEMES = {
+  home: { bpm: 92, root: 392, lead: 'sine', vol: 0.5, prog: [0, -5, -3, -7], scale: [0, 2, 4, 7, 9, 12], mel: [0, 2, 4, null, 7, 4, 2, null, 4, 7, 9, 7, 4, 2, 0, null], pad: true },
+  street: { bpm: 100, root: 440, lead: 'triangle', vol: 0.42, prog: [0, -3, -7, -5], scale: [0, 2, 4, 7, 9, 12], mel: [12, 9, 7, 9, 12, null, 9, 7, 4, 7, 9, null, 7, 4, 2, null], bells: true, tick: true },
+  school: { bpm: 116, root: 349, lead: 'square', vol: 0.18, prog: [0, 5, -3, 7], scale: [0, 2, 4, 5, 7, 9, 12], mel: [0, 4, 7, 4, 5, 9, 7, null, 4, 7, 12, 7, 5, 4, 2, null], bounce: true },
+  grocery: { bpm: 108, root: 330, lead: 'triangle', vol: 0.4, prog: [0, -5, -3, 2], scale: [0, 2, 4, 7, 9], mel: [7, null, 4, 7, 9, null, 7, 4, 2, 4, null, 0, 2, null, 4, null], swing: true, bounce: true, tick: true },
+  library: { bpm: 66, root: 294, lead: 'sine', vol: 0.38, prog: [0, -2, -4, -7], scale: [0, 2, 3, 7, 9, 12], mel: [0, null, 3, null, 7, null, 9, 7, 3, null, 2, null, 0, null, null, null], pad: true, arp: true },
+  game: { bpm: 132, root: 392, lead: 'square', vol: 0.16, prog: [0, -3, -5, -7], scale: [0, 2, 4, 7, 9, 12], mel: [0, 4, 7, 12, 7, 4, 9, 7, 4, 7, 12, 14, 12, 9, 7, 4], bounce: true, tick: true },
+};
+let theme = 'home', step = 0, nextT = 0, lookTimer = 0;
+export function setTheme(name) {
+  if (!THEMES[name] || name === theme) return; theme = name;
+  const c = ac(); if (!c || !musicGain) return; const t = c.currentTime;
+  musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0.0001, t + 0.5); musicGain.gain.linearRampToValueAtTime(0.09, t + 1.4);
+  step = 0; nextT = t + 0.55;
+}
+function scheduleStep(T, at) {
+  const th = THEMES[theme], bar = Math.floor(step / 16), beat = step % 16, chord = th.prog[bar % th.prog.length];
+  const swing = th.swing && beat % 2 ? 0.06 : 0;
+  // melody, with a little variation each time round
+  let m = th.mel[beat]; if (m !== null && bar % 4 === 3 && Math.random() < 0.35) m = th.scale[Math.floor(Math.random() * th.scale.length)];
+  if (m !== null) tone(N(th.root, m + (bar % 2 && th.bells ? 12 : 0)), th.bells ? 0.7 : 0.38, at + swing, th.lead, th.vol, 0, musicGain);
+  if (th.bells && beat % 4 === 2) tone(N(th.root, 24 + th.scale[(beat + bar) % th.scale.length]), 0.5, at + 0.05, 'sine', 0.12, 0, musicGain);
+  // bass
+  if (beat % 4 === 0 || (th.bounce && beat % 4 === 2)) tone(N(th.root / 4, chord + (th.bounce && beat % 4 === 2 ? 7 : 0)), th.bounce ? 0.25 : 0.9, at, 'triangle', 0.5, 0, musicGain);
+  // a soft chord pad at the start of each bar
+  if (th.pad && beat === 0) for (const k of [0, 4, 7]) tone(N(th.root / 2, chord + k), 2.4, at, 'sine', 0.12, 0, musicGain);
+  if (th.arp && beat % 2 === 1) tone(N(th.root, chord + [0, 7, 12, 7][(beat >> 1) % 4]), 0.6, at, 'sine', 0.1, 0, musicGain);
+  if (th.tick && beat % 2 === 0) { const c = ac(); const t0 = c.currentTime + at; const b = c.createBuffer(1, 800, c.sampleRate), ch = b.getChannelData(0); for (let k = 0; k < ch.length; k++) ch[k] = (Math.random() * 2 - 1) * (1 - k / ch.length); const s2 = c.createBufferSource(); s2.buffer = b; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000; const g = c.createGain(); g.gain.value = beat % 4 === 0 ? 0.18 : 0.08; s2.connect(f).connect(g).connect(musicGain); s2.start(t0); }
+  step++;
+}
 export function setMusic(on) {
-  sound.music = on; clearInterval(musicTimer); musicTimer = 0;
-  if (!on) return; const c = ac(); if (!c) return;
-  let i = 0;
-  musicTimer = setInterval(() => {
-    if (!sound.on || !sound.music || document.hidden) return;
-    const n = MEL[i % MEL.length]; tone(base * Math.pow(2, n / 12), 0.5, 0, 'sine', 0.5, 0, musicGain);
-    if (i % 4 === 0) tone(base / 2 * Math.pow(2, [0, -3, -5, -7][(i / 4) % 4] / 12), 1.4, 0, 'triangle', 0.35, 0, musicGain);
-    i++;
-  }, 420);
+  sound.music = on; clearInterval(lookTimer); lookTimer = 0;
+  if (!on) { if (musicGain) musicGain.gain.value = 0.0001; return; }
+  const c = ac(); if (!c) return; musicGain.gain.value = 0.09; nextT = c.currentTime + 0.1;
+  lookTimer = setInterval(() => { // schedule a little ahead so the music never stutters
+    if (!sound.on || !sound.music || document.hidden) { nextT = ctx.currentTime + 0.1; return; }
+    const spb = 60 / THEMES[theme].bpm / 4;
+    while (nextT < ctx.currentTime + 0.3) { scheduleStep(nextT, nextT - ctx.currentTime); nextT += spb; }
+  }, 60);
 }
 // spoken words for players who don't read yet (uses the computer's Hebrew voice when it has one)
 let heVoice = null;

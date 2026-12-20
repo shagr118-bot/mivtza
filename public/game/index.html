@@ -108,6 +108,13 @@ button{font:inherit;cursor:pointer}
 .note b{display:block;font-size:14px;color:#a8559b}
 .note.abba{border-color:#22252d}.note.abba b{color:#22252d}.note.both{border-color:var(--gold)}.note.both b{color:#8a5a0e}
 #call.on~#notes{top:162px}
+#prompt.on{pointer-events:auto;cursor:pointer;animation:pulse 1.6s ease-in-out infinite}#prompt:hover{background:#fff6dc;border-color:var(--gold)}#prompt:active{transform:translateX(-50%) scale(.95)}
+@keyframes pulse{0%,100%{box-shadow:0 8px 20px rgba(0,0,0,.25)}50%{box-shadow:0 8px 28px rgba(240,185,65,.8)}}
+#guide{position:absolute;bottom:138px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:rgba(19,33,63,.88);color:#fff;border-radius:16px;padding:6px 8px 6px 14px;font-size:18px;font-weight:700;pointer-events:auto;white-space:nowrap}
+#guide.on{display:flex}#guide button{background:var(--gold);color:var(--navy);border:none;border-radius:12px;padding:6px 12px;font-size:17px;font-weight:800;cursor:pointer}
+#blist li.phases{display:flex;align-items:center;justify-content:center;gap:2px;border:none;padding:2px 0}#blist li.phases span{font-size:18px;opacity:.35;filter:grayscale(1)}#blist li.phases span.ok{opacity:.7;filter:none}#blist li.phases span.now{opacity:1;filter:none;transform:scale(1.3)}#blist li.phases b{display:inline-block;width:12px;height:2px;background:#c9d6ec}
+#blist li.ptitle{justify-content:center;font-weight:800;color:#8a5a0e;border:none}
+#blist li.idea{font-weight:600}
 .spine{width:56px;border-radius:8px 8px 3px 3px;border:3px solid #0002;color:#fff;font-weight:900;font-size:20px;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;box-shadow:inset -6px 0 0 #0001;transition:transform .2s}
 .spine:hover{transform:translateY(-8px)}.spine.in{cursor:default}.spine.in:hover{transform:none}
 .spine.shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
@@ -231,7 +238,8 @@ button{font:inherit;cursor:pointer}
   <div id="notes"></div>
   <div id="mg"><div id="mgTime"></div><div id="mgScore"></div></div>
   <div id="hands"><div class="dots" id="hdots"></div><button id="hR" data-h="R"></button><button id="hL" data-h="L"></button></div>
-  <div id="prompt"><kbd>רווח</kbd><span id="promptT"></span></div>
+  <div id="prompt"><span id="promptT"></span><kbd>לחיצה · רווח</kbd></div>
+  <div id="guide"></div>
   <div id="keys">חיצים — הליכה · רווח — פעולה · עכבר — לסובב את המצלמה · גלגלת — זום</div>
   <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button></div>
   <div id="bubs"></div>
