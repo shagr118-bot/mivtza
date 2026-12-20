@@ -120,7 +120,7 @@ export function chanukahNight(now = new Date()) {
 
 export function buildWorld(scene) {
   const obstacles = [], spots = [], deco = { kids: {}, flames: [] };
-  const hour = new Date().getHours(), NIGHT = hour >= 17 || hour < 7, CH = chanukahNight(); deco.night = NIGHT;
+  const NIGHT = false, CH = chanukahNight(); deco.night = NIGHT; // the game has its own clock; windows show day
   const solid = (x0, z0, x1, z1) => obstacles.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) });
   const R = {}; ROOMS.forEach(r => { R[r.id] = r; r.g = new THREE.Group(); r.g.visible = false; scene.add(r.g); });
 
