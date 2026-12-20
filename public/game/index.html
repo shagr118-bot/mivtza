@@ -83,6 +83,7 @@ button{font:inherit;cursor:pointer}
 #room small{font-size:14px;opacity:.7}
 @keyframes pop{0%{transform:translateX(-50%) scale(.6)}100%{transform:translateX(-50%) scale(1)}}
 #coins{position:absolute;top:76px;left:16px;background:#fff;color:#8a5a0e;border-radius:99px;padding:4px 16px 4px 10px;font-size:24px;font-weight:800;display:flex;align-items:center;gap:6px;border:3px solid var(--gold);transition:transform .15s}
+#clock{position:absolute;top:128px;left:16px;background:rgba(19,33,63,.88);color:#fff;border-radius:16px;padding:6px 14px;font-size:22px;font-weight:800;display:none;flex-direction:column;gap:2px}#clock.on{display:flex}#clock small{font-size:15px;font-weight:600;color:#ffd56b}
 #coins.pulse{transform:scale(1.25)}#coins svg{width:26px;height:26px}
 #map{position:absolute;bottom:14px;right:14px;width:240px;height:220px;background:rgba(255,255,255,.92);border-radius:16px;border:3px solid var(--blue);box-shadow:0 6px 16px rgba(0,0,0,.2)}
 #panel{align-items:center;justify-content:center;background:rgba(19,33,63,.5)}
@@ -210,6 +211,7 @@ button{font:inherit;cursor:pointer}
   <div id="me" class="chip"><img id="meImg" alt=""><div><b id="meName"></b><span id="meRank"></span><div class="xp"><i id="meXp"></i></div></div></div>
   <div id="stars"></div>
   <div id="coins" title="הארנק שלי"></div>
+  <div id="clock"></div>
   <canvas id="map" width="480" height="440"></canvas>
   <div id="book" class="chip"><h4><span>המשימות של היום</span><small>M — לפתוח/לסגור</small></h4><ul id="blist"></ul></div>
   <div id="room"></div>
