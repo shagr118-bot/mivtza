@@ -4,7 +4,7 @@ import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
 import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
-import { sfx, sound, setMusic, setTheme, speak, hasVoice } from './audio.js';
+import { sfx, sound, setMusic, setTheme, speak, hasVoice, setAmbience, naturalVoice } from './audio.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +114,16 @@ recolor(rebbe, { '#22252d': '#2b2f3a', '#5a3a28': '#8a8a8a' }); recolor(morah, {
 for (const [c, k] of [[rebbe, 'boy'], [morah, 'girl']]) { const [x, z] = W.deco.school[k].teacherAt; c.root.position.set(x, 0, z); c.heading = 0; scene.add(c.root); npcs.push({ c, name: k === 'boy' ? 'הרבי' : 'המורה', room: W.deco.school[k].room }); W.obstacles.push({ x0: x - 0.3, z0: z - 0.3, x1: x + 0.3, z1: z + 0.3 }); }
 const grocer = new Char('abba'); recolor(grocer, { '#22252d': '#38b07a', '#ffffff': '#f6efe2', '#5a3a28': '#3a2a20' }); { const [x, z] = W.deco.shopkeeperAt; grocer.root.position.set(x, 0, z); grocer.heading = Math.PI; grocer.root.rotation.y = Math.PI; scene.add(grocer.root); npcs.push({ c: grocer, name: 'המוכר', room: 'grocery' }); }
 const librarian = new Char('ima'); recolor(librarian, { '#a8559b': '#38b07a', '#8a3f80': '#2c8a5c', '#8fb8de': '#fbf3df', '#34507a': '#5a3a28' }); { const [x, z] = W.deco.librarianAt; librarian.root.position.set(x, 0, z); librarian.heading = Math.PI; librarian.root.rotation.y = Math.PI; scene.add(librarian.root); npcs.push({ c: librarian, name: 'הספרנית', room: 'library' }); }
+// classmates: boys in the Talmud Torah, girls in the girls' school
+const classmates = [];
+for (const [k, room] of [['boy', 'cheder'], ['girl', 'gschool']]) {
+  const r = W.rooms.find(q => q.id === room), cx = (r.x0 + r.x1) / 2, outfits = OUTFITS[k].filter(o => !o.uniform);
+  [[cx - 2.9 - 0.35, 33.6], [cx - 2.9 + 0.35, 33.6], [cx + 0.35, 33.6], [cx + 2.9 - 0.35, 33.6], [cx - 2.9 + 0.35, 35.4], [cx - 0.35, 35.4], [cx + 2.9 - 0.35, 35.4], [cx + 2.9 + 0.35, 35.4]].forEach(([x, z], i) => {
+    const c = new Char(k, { outfit: outfits[i % outfits.length].id }); c.root.position.set(x, 0, z + 0.55); c.heading = Math.PI; c.root.rotation.y = Math.PI; c.sit = true; c.sitDrop = 0.07; c.root.scale.setScalar(0.92 + (i % 3) * 0.04);
+    scene.add(c.root); npcs.push({ c, name: '', room, fixed: true }); classmates.push({ c, room, t: Math.random() * 6 });
+  });
+}
+function classTick(dt) { for (const m of classmates) { if (m.room !== curRoom) continue; m.t -= dt; m.c.update(dt); if (m.t < 0) { m.t = 3 + Math.random() * 7; const r = Math.random(); if (r < 0.3) m.c.setPose('wave', 1.2); else if (r < 0.6) { m.c.heading = Math.PI + (Math.random() - 0.5) * 1.2; setTimeout(() => m.c.heading = Math.PI, 1500); } else m.c.bounce(); } let d = m.c.heading - m.c.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.c.root.rotation.y += d * Math.min(1, dt * 6); } }
 const teacher = () => P.kind === 'girl' ? morah : rebbe, tName = () => P.kind === 'girl' ? 'המורה' : 'הרבי';
 const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם אמא', room: 'kitchen', npc: 'ima' };
 W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
@@ -164,9 +174,10 @@ const clock = new THREE.Clock();
 
 function resetDay() { if (P.day !== today()) { P.day = today(); P.done = {}; P.prog = {}; P.kissed = {}; P.gave = false; } P.done ||= {}; P.prog ||= {}; P.kissed ||= {}; if (P.reqDay !== today()) { P.reqDay = today(); P.req = {}; P.treats = 0; } P.best ||= {}; P.ach ||= {}; P.coins ||= 0; P.total = Object.assign({ given: 0, kisses: 0, tidy: 0, negel: 0, help: 0, alldays: 0 }, P.total || {}); }
 function voiceOn() { return P && (P.voice ?? P.age < 8); }
+const voiceKind = c => !c ? 'f' : c === me ? (P && P.kind === 'girl' ? 'cf' : 'cm') : c.kind === 'abba' ? 'm' : c.kind === 'ima' ? 'f' : c.kind === 'girl' ? 'cf' : 'cm';
 function say(c, who, text, ms = 3200) {
   sfx.talk(); const el = document.createElement('div'); el.className = 'bub'; el.innerHTML = (who ? `<span class="who">${esc(who)}</span>` : '') + esc(text); $('#bubs').append(el);
-  bubbles.push({ el, c, t: ms / 1000 }); speak(text, voiceOn());
+  bubbles.push({ el, c, t: ms / 1000 }); speak(text, voiceOn(), voiceKind(c));
 }
 function toast(t, ms = 2200) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
 function plusAt(pos, text, html) { const v = pos.clone().project(camera); const el = document.createElement('div'); el.className = 'plus'; if (html) el.innerHTML = html; else el.textContent = text; el.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px'; $('#bubs').append(el); setTimeout(() => el.remove(), 1300); }
@@ -291,6 +302,7 @@ $('#pform').onsubmit = e => {
   const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
   savePlayer(p); startGame(p);
 };
+setTimeout(() => { if (!naturalVoice()) $('#voiceTip').style.display = 'block'; }, 1500);
 $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
@@ -583,7 +595,7 @@ FACE.both = `<svg viewBox="0 0 60 60"><g transform="translate(-2 4) scale(.62)">
 const WHO = { ima: 'הודעה מאמא', abba: 'הודעה מאבא', both: 'מאבא ואמא' };
 function notify(who, text, ms = 6500) {
   const el = document.createElement('div'); el.className = 'note ' + who; el.innerHTML = `${FACE[who]}<div><b>${WHO[who]}</b>${esc(text)}</div>`;
-  $('#notes').append(el); sfx.talk(); speak(text, voiceOn());
+  $('#notes').append(el); sfx.talk(); speak(text, voiceOn(), who === 'abba' ? 'm' : 'f');
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
 }
 // Ima's requests during the day; she sometimes calls you to come to her
@@ -909,14 +921,14 @@ function quizStep() {
   const it = qz.list[qz.i], Q = W.deco.quiz;
   openPanel(`${Q.own ? `פרשת ${Q.name}` : 'חידון תורה'} · שאלה ${qz.i + 1} מתוך ${qz.list.length}`, `<div style="font-size:26px;font-weight:800;text-align:center;margin:8px 0 14px">${esc(it.q)}</div><div class="opts">${it.opts.map((o, k) => `<button class="opt qa" data-k="${k}" style="min-width:150px;font-size:22px">${esc(o)}</button>`).join('')}</div><div id="qFb" style="min-height:34px;text-align:center;font-size:21px;font-weight:800"></div>`,
     b => b.querySelectorAll('[data-k]').forEach(btn => btn.onclick = () => quizAnswer(btn, it)));
-  speak(it.q + '. ' + it.opts.join(', '), voiceOn());
+  speak(it.q + '. ' + it.opts.join(', '), voiceOn(), P.kind === 'girl' ? 'f' : 'm');
 }
 function quizAnswer(btn, it) {
   if (qz.locked) return; qz.locked = true; const ok = btn.textContent === it.right;
   $('#panelB').querySelectorAll('[data-k]').forEach(b => { if (b.textContent === it.right) { b.style.borderColor = '#38b07a'; b.style.background = '#e6f8ee'; } else if (b === btn) { b.style.borderColor = '#e05a4f'; b.style.background = '#fdecea'; } });
   if (ok) { qz.ok++; sfx.star(); $('#qFb').innerHTML = ['נכון מאוד! ⭐', 'יפה מאוד! ⭐', 'צדקת! ⭐'][qz.i % 3]; teacher().setPose('cheer', 0.9); }
   else { sfx.boop(); $('#qFb').innerHTML = `כמעט! התשובה: ${esc(it.right)}`; }
-  speak(ok ? 'נכון מאוד!' : `כמעט. התשובה: ${it.right}`, voiceOn());
+  speak(ok ? 'נכון מאוד!' : `כמעט. התשובה: ${it.right}`, voiceOn(), P.kind === 'girl' ? 'f' : 'm');
   setTimeout(() => { qz.locked = false; qz.i++; if (qz.i < qz.list.length) quizStep(); else quizEnd(); }, ok ? 1100 : 2000);
 }
 function quizEnd() {
@@ -1211,6 +1223,7 @@ function update(dt) {
   if (mode === 'toys' && mg) updateToys(dt);
   guideTick(dt); if (clickRing.visible) { clickRing.userData.t += dt; clickRing.scale.setScalar(0.5 + clickRing.userData.t * 2); clickRing.material.opacity = Math.max(0, 0.8 - clickRing.userData.t * 1.6); if (clickRing.userData.t > 0.5) clickRing.visible = false; }
   if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : curRoom === 'grocery' ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : ['street', 'schoolst'].includes(curRoom) ? 'street' : 'home');
+  classTick(dt); setAmbience(['cheder', 'gschool'].includes(curRoom) && mode !== 'menu' && !$('#panel').classList.contains('on') ? 'class' : null);
   storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);

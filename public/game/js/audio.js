@@ -77,12 +77,41 @@ export function setMusic(on) {
     while (nextT < ctx.currentTime + 0.3) { scheduleStep(nextT, nextT - ctx.currentTime); nextT += spb; }
   }, 60);
 }
-// spoken words for players who don't read yet (uses the computer's Hebrew voice when it has one)
-let heVoice = null;
-function pickVoice() { const v = (window.speechSynthesis && speechSynthesis.getVoices()) || []; heVoice = v.find(x => /^he|iw/i.test(x.lang)) || null; }
-if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-export function speak(text, on) {
-  if (!on || !window.speechSynthesis || !heVoice) return false;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = heVoice; u.lang = heVoice.lang; u.rate = 0.95; u.pitch = 1.15; speechSynthesis.speak(u); return true; } catch (e) { return false; }
+// spoken words: picks the most natural Hebrew voice the computer has, a woman's voice for Ima,
+// teachers and girls, a man's voice for Abba and the Rebbe (Microsoft Edge has natural voices: Hila, Avri)
+let voices = [];
+function pickVoices() { voices = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^(he|iw)/i.test(v.lang)); }
+if (window.speechSynthesis) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
+const FEMALE = /hila|carmit|female|woman|zira|lihi|אישה/i, MALE = /avri|asaf|male|man\b|david|אבי/i, NATURAL = /natural|online|neural|google/i;
+function voiceFor(kind) {
+  if (!voices.length) return null; const fem = kind !== 'm' && kind !== 'cm';
+  const rank = v => (NATURAL.test(v.name) ? 4 : 0) + ((fem ? FEMALE : MALE).test(v.name) ? 2 : 0) + ((fem ? MALE : FEMALE).test(v.name) ? -3 : 0);
+  return voices.slice().sort((a, b) => rank(b) - rank(a))[0];
 }
-export const hasVoice = () => !!heVoice;
+export const naturalVoice = () => voices.some(v => NATURAL.test(v.name));
+export const femaleVoice = () => voices.some(v => FEMALE.test(v.name));
+// kind: 'f' woman (default), 'm' man, 'cf' girl, 'cm' boy
+export function speak(text, on, kind = 'f') {
+  if (!on || !window.speechSynthesis || !voices.length) return false;
+  try {
+    speechSynthesis.cancel(); const v = voiceFor(kind), u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang;
+    const nat = NATURAL.test(v.name), wantF = kind === 'f' || kind === 'cf', isF = FEMALE.test(v.name);
+    u.rate = nat ? 0.98 : 0.92;
+    u.pitch = kind === 'cf' || kind === 'cm' ? (nat ? 1.25 : 1.35) : wantF && !isF ? 1.45 : kind === 'm' && isF ? 0.75 : 1.0; // a higher voice for children
+    speechSynthesis.speak(u); return true;
+  } catch (e) { return false; }
+}
+export const hasVoice = () => voices.length > 0;
+// classroom noise: children chatting quietly, now and then a giggle
+let ambT = 0, amb = null;
+export function setAmbience(kind) {
+  if (kind === amb) return; amb = kind; clearInterval(ambT); ambT = 0; if (!kind) return;
+  ambT = setInterval(() => {
+    if (!sound.on || document.hidden) return; const c = ac(); if (!c) return;
+    for (let k = 0; k < 2; k++) { if (Math.random() < 0.35) continue; const t = c.currentTime + Math.random() * 0.25, d = 0.08 + Math.random() * 0.14;
+      const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; const p = 260 + Math.random() * 180; o.frequency.setValueAtTime(p, t); o.frequency.linearRampToValueAtTime(p * (0.85 + Math.random() * 0.4), t + d);
+      f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 1800; f.Q.value = 3; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.022, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+      o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + d + 0.05); }
+    if (Math.random() < 0.04) for (let k = 0; k < 4; k++) tone(600 + k * 90 + Math.random() * 60, 0.09, k * 0.1, 'sine', 0.035, 1.15);
+  }, 140);
+}
