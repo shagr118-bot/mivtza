@@ -4,7 +4,7 @@ import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
 import { dressWorld } from './dress.js';
-import { sfx, sound, setMusic, setTheme, speak, hasVoice, setAmbience, naturalVoice } from './audio.js';
+import { sfx, sound, setMusic, setTheme, speak, hasVoice, setAmbience, naturalVoice, setTTS, ttsReady } from './audio.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,7 +68,7 @@ const url = new URL(location.href);
 let famKey = url.searchParams.get('k') || lsGet('mivtza-family-key') || '';
 if (url.searchParams.get('k')) lsSet('mivtza-family-key', famKey);
 const LOCAL = 'game-players-local';
-let online = !!famKey;
+let online = !!famKey; setTTS(famKey);
 async function api(path, body) {
   const r = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'content-type': 'application/json', 'x-family-key': famKey }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(r.status); return r.json();
@@ -361,7 +361,7 @@ $('#pform').onsubmit = e => {
   const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
   savePlayer(p); startGame(p);
 };
-setTimeout(() => { if (!naturalVoice()) $('#voiceTip').style.display = 'block'; }, 1500);
+setTimeout(() => { if (!naturalVoice() && !ttsReady()) $('#voiceTip').style.display = 'block'; }, 2500);
 $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */

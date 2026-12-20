@@ -91,7 +91,22 @@ function voiceFor(kind) {
 export const naturalVoice = () => voices.some(v => NATURAL.test(v.name));
 export const femaleVoice = () => voices.some(v => FEMALE.test(v.name));
 // kind: 'f' woman (default), 'm' man, 'cf' girl, 'cm' boy
+// natural voices from the server (made once, then kept); the browser's own voice is the fallback
+const tts = { key: '', on: false, cache: new Map(), el: null, seq: 0 };
+export function setTTS(key) { tts.key = key; if (!key) return; fetch('/api/tts', { headers: { 'x-family-key': key } }).then(r => r.ok ? r.json() : null).then(j => { tts.on = !!(j && j.ready); }).catch(() => { }); }
+export const ttsReady = () => tts.on;
+async function serverSay(text, kind) {
+  const id = ++tts.seq, k = kind + '|' + text;
+  let url = tts.cache.get(k);
+  if (!url) { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-family-key': tts.key }, body: JSON.stringify({ text, kind }) }); if (!r.ok) throw new Error('tts ' + r.status); url = URL.createObjectURL(await r.blob()); tts.cache.set(k, url); }
+  if (id !== tts.seq) return; // a newer line came meanwhile
+  if (tts.el) tts.el.pause(); const a = new Audio(url); a.volume = 1; tts.el = a; await a.play();
+}
 export function speak(text, on, kind = 'f') {
+  if (on && tts.on && text) { if (window.speechSynthesis) speechSynthesis.cancel(); serverSay(String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim(), kind).catch(() => { tts.fails = (tts.fails || 0) + 1; if (tts.fails >= 3) tts.on = false; speakLocal(text, on, kind); }); return true; }
+  return speakLocal(text, on, kind);
+}
+function speakLocal(text, on, kind = 'f') {
   if (!on || !window.speechSynthesis || !voices.length) return false;
   try {
     speechSynthesis.cancel(); const v = voiceFor(kind), u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang;
