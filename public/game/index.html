@@ -108,6 +108,10 @@ button{font:inherit;cursor:pointer}
 .note b{display:block;font-size:14px;color:#a8559b}
 .note.abba{border-color:#22252d}.note.abba b{color:#22252d}.note.both{border-color:var(--gold)}.note.both b{color:#8a5a0e}
 #call.on~#notes{top:162px}
+.spine{width:56px;border-radius:8px 8px 3px 3px;border:3px solid #0002;color:#fff;font-weight:900;font-size:20px;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;box-shadow:inset -6px 0 0 #0001;transition:transform .2s}
+.spine:hover{transform:translateY(-8px)}.spine.in{cursor:default}.spine.in:hover{transform:none}
+.spine.shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.opt.book:hover{transform:translateY(-4px) rotate(-1deg)}
 #slist{position:fixed;top:96px;right:16px;width:230px;background:#fffdf5;border-radius:18px;border:3px solid var(--gold);box-shadow:0 8px 20px rgba(0,0,0,.2);padding:10px 14px;z-index:4;font-size:19px;font-weight:700;color:var(--navy)}
 #slist h4{margin:0 0 6px;font-size:20px}#slist div{display:flex;align-items:center;gap:8px;padding:3px 0}#slist .e{font-size:26px}#slist small{margin-inline-start:auto;color:#8a5a0e}
 #slist div.got{text-decoration:line-through;color:#38b07a}#slist p{margin:6px 0 0;color:#e05a4f}

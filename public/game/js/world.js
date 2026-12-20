@@ -53,6 +53,11 @@ const TEX = {
   sign: (t) => textTex(t, { w: 512, h: 146, bg: '#fffaf0', fg: '#1f3f78', size: 72, border: '#c9a35a' }),
   busnum: () => textTex(['5', 'תחנה'], { w: 256, h: 180, bg: '#38b07a', fg: '#ffffff', size: 90 }),
   busfront: () => textTex(['5', 'תלמוד תורה · בית ספר'], { w: 512, h: 150, bg: '#13213f', fg: '#ffd56b', size: 70 }),
+  facade: (color, floors, cols, seed0) => canvasTex(256, 64 * floors, (x, w, h) => { let q = seed0; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = color; x.fillRect(0, 0, w, h); x.fillStyle = '#00000010'; for (let y = 0; y < h; y += 8) x.fillRect(0, y, w, 1);
+    const cw = w / cols; for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) { const wx = c * cw + cw * 0.2, wy = f * 64 + 14, ww = cw * 0.6, wh = 34; x.fillStyle = '#ffffff'; x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6); x.fillStyle = rr() < 0.55 ? '#ffe39a' : '#9fc4e6'; x.fillRect(wx, wy, ww, wh); x.fillStyle = '#ffffff'; x.fillRect(wx + ww / 2 - 1, wy, 2, wh); x.fillStyle = '#eef3fa'; x.fillRect(wx - 5, wy + wh + 2, ww + 10, 4);
+      if (rr() < 0.3) { x.fillStyle = '#5b6b8b'; x.fillRect(wx - 6, wy + wh - 6, ww + 12, 3); for (let k = 0; k < 6; k++) x.fillRect(wx - 6 + k * (ww + 12) / 5, wy + wh - 6, 2, 14); x.fillRect(wx - 6, wy + wh + 8, ww + 12, 3); } } }),
+  storesign: () => textTex('סופרמרקט השכונה', { w: 768, h: 128, bg: '#38b07a', fg: '#ffffff', size: 84 }),
   welcome: () => textTex('ברוכים הבאים', { w: 512, h: 160, bg: '#fff6e0', fg: '#2f5a9e', size: 80, border: '#e05a4f' }),
   tzedaka: () => textTex('צדקה', { w: 128, h: 96, bg: '#2f5a9e', fg: '#ffffff', size: 52 }),
   milk: () => textTex('חלבי', { w: 256, h: 120, bg: '#dcecff', fg: '#2f5a9e', size: 76 }),
@@ -76,7 +81,8 @@ export const ROOMS = [
   { id: 'street', name: 'הרחוב', x0: 30, z0: -12, x1: 96, z1: 20, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
   { id: 'schoolst', name: 'רחוב בתי הספר', x0: 30, z0: 60, x1: 96, z1: 92, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
   { id: 'cheder', name: 'התלמוד תורה', x0: 30, z0: 30, x1: 40, z1: 38, wall: '#e3eefa', wains: '#c9dcef', floor: ['planks', '#d9b27e', '#bf955f'] },
-  { id: 'grocery', name: 'המכולת', x0: 62, z0: 30, x1: 72, z1: 38, wall: '#fff6e0', wains: '#f0d9a8', floor: ['tile', '#f4efe6', '#d8e6d0', 0.8] },
+  { id: 'grocery', name: 'הסופרמרקט', x0: 62, z0: 28, x1: 78, z1: 40, wall: '#f7fbff', wains: '#d9ecf7', floor: ['tile', '#ffffff', '#e8eef5', 1.0] },
+  { id: 'library', name: 'הספרייה', x0: 82, z0: 30, x1: 94, z1: 40, wall: '#fbf3e4', wains: '#e3c79d', floor: ['planks', '#c99a66', '#ad7f4f'] },
   { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 38, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
 ];
 // doorways: line 'z' = a wall running along x at z=c (opening a..b in x); line 'x' = a wall along z at x=c
@@ -93,7 +99,8 @@ export const DOORS = [
   { line: 'z', c: 5, a: -1, b: 0.4, rooms: ['entrance', 'dining'], into: 'dining' },
   { line: 'z', c: 9, a: -0.4, b: 1.0, rooms: ['entrance'], into: 'entrance', front: true },
   { line: 'z', c: 38, a: 34.3, b: 35.7, rooms: ['cheder'], into: 'cheder', front: true },
-  { line: 'z', c: 38, a: 66.3, b: 67.7, rooms: ['grocery'], into: 'grocery', front: true },
+  { line: 'z', c: 40, a: 69.3, b: 70.7, rooms: ['grocery'], into: 'grocery', front: true },
+  { line: 'z', c: 40, a: 87.3, b: 88.7, rooms: ['library'], into: 'library', front: true },
   { line: 'z', c: 38, a: 50.3, b: 51.7, rooms: ['gschool'], into: 'gschool', front: true },
 ];
 
@@ -559,20 +566,42 @@ export function buildWorld(scene) {
     BX(g, 66, 0.02, 4.5, '#6a7180', 63, 0.02, 3.75, { noline: true, cast: false });
     for (let x = 32; x < 96; x += 3) BX(g, 1.4, 0.022, 0.15, '#ffffff', x, 0.025, 3.75, { noline: true, cast: false });
     BX(g, 66, 0.04, 3.4, '#c9d2de', 63, 0.03, -0.3, { noline: true, cast: false }); BX(g, 66, 0.04, 1.6, '#c9d2de', 63, 0.03, 6.8, { noline: true, cast: false });
-    for (const z of [1.45, 6.0]) BX(g, 66, 0.12, 0.12, '#eef3fa', 63, 0.06, z, { noline: true });
+    for (const z of [1.45, 6.0]) BX(g, 66, 0.16, 0.16, '#b8c2cf', 63, 0.08, z, { noline: true });
+    for (let x = 31; x < 96; x += 1.2) BX(g, 1.15, 0.012, 3.3, (Math.floor(x) % 2) ? '#c3ccd8' : '#cfd7e2', x, 0.05, -0.3, { noline: true, cast: false });
     sol(29, -12, 30, 20); sol(96, -12, 97, 20); sol(30, -12, 96, -10.2); sol(30, 19.5, 96, 20);
     const building = (cx, w, h, color, roofC, label, opts = {}) => {
       const d = 8, cz = -6, b = new THREE.Group(); b.position.set(cx, 0, cz); g.add(b);
       B(b, w, h, d, color, 0, h / 2, 0); B(b, w + 0.2, 0.3, d + 0.2, '#ffffff', 0, 0.15, 0);
-      for (const sd of [-1, 1]) { B(b, w + 0.5, 0.22, d * 0.62, roofC, 0, h + 0.95, sd * d * 0.24, { rx: sd * 0.55 }); B(b, w + 0.55, 0.12, d * 0.6, snowMat, 0, h + 1.12, sd * d * 0.24 - sd * 0.02, { rx: sd * 0.55 }); }
-      B(b, w, 1.9, 0.2, color, 0, h + 0.7, d * 0.02);
       const front = d / 2 + 0.02;
-      B(b, 1.6, 2.5, 0.12, '#8a5a3c', 0, 1.25, front); B(b, 1.3, 2.25, 0.06, opts.door || '#b5653a', 0, 1.15, front + 0.07); SP(b, 0.06, '#f0b941', 0.45, 1.15, front + 0.12);
-      B(b, 2.2, 0.15, 0.6, '#ffffff', 0, 2.65, front + 0.3);
-      const lit = new THREE.MeshBasicMaterial({ color: NIGHT ? '#ffd87a' : '#cfe8ff' });
-      const rows = h > 5 ? [1.7, 3.9] : [1.7], cols = Math.max(1, Math.floor((w - 2.4) / 2.2));
-      for (const y of rows) for (let k = 0; k < cols * 2; k++) { const x = (k < cols ? -1 : 1) * (1.6 + (k % cols) * 2.0 + 0.4); if (Math.abs(x) > w / 2 - 0.6) continue; if (y < 2 && Math.abs(x) < 1.4) continue; B(b, 1.15, 1.25, 0.1, '#ffffff', x, y, front); PL(b, 0.95, 1.05, lit, x, y, front + 0.06); BX(b, 0.05, 1.05, 0.02, '#ffffff', x, y, front + 0.07, { noline: true }); B(b, 1.3, 0.12, 0.25, snowMat, x, y - 0.66, front + 0.1); }
-      if (label) PL(b, Math.min(4.2, w - 1), 0.9, basic(tex('sign', label)), 0, h - 0.75, front + 0.07);
+      if (opts.flat) { // a city building: flat roof, rows of windows, balconies
+        const floors = Math.max(1, Math.round((h - 3.2) / 2.1)), cols = Math.max(2, Math.round(w / 2.4)), ft = tex('facade', color, floors, cols, Math.round(cx * 7) + 3);
+        PL(b, w - 0.3, h - 3.4, new THREE.MeshToonMaterial({ map: ft, gradientMap: toonGrad }), 0, 3.2 + (h - 3.4) / 2, front + 0.01);
+        for (const sd of [-1, 1]) PL(b, d - 0.4, h - 3.4, new THREE.MeshToonMaterial({ map: ft, gradientMap: toonGrad }), sd * (w / 2 + 0.01), 3.2 + (h - 3.4) / 2, 0, { ry: sd * Math.PI / 2 });
+        B(b, w + 0.3, 0.35, d + 0.3, '#eef3fa', 0, h + 0.1, 0); B(b, w + 0.25, 0.14, d + 0.25, snowMat, 0, h + 0.33, 0);
+        for (let k = 0; k < 2; k++) { B(b, 1.0, 0.6, 0.6, '#d7dee8', -w / 4 + k * w / 2, h + 0.7, -1); CY(b, 0.25, 0.25, 1.0, '#ffffff', -w / 4 + k * w / 2 + 0.9, h + 0.7, -1, { rz: Math.PI / 2 }); }
+        B(b, w, 0.25, 0.4, opts.band || '#5b6b8b', 0, 3.05, front + 0.15);
+        if (!opts.store) { // ground floor: an entrance and two shop windows with awnings
+          const lit = new THREE.MeshBasicMaterial({ color: NIGHT ? '#ffd87a' : '#d6ecff' });
+          for (const sx of [-1, 1]) { const x = sx * w * 0.3; B(b, w * 0.28, 1.7, 0.1, '#ffffff', x, 1.45, front); PL(b, w * 0.26, 1.5, lit, x, 1.45, front + 0.06); for (let k = 0; k < 5; k++) B(b, w * 0.3 / 5, 0.1, 0.9, k % 2 ? '#ffffff' : opts.awning || '#38b07a', x - w * 0.12 + k * w * 0.06, 2.55, front + 0.4, { rx: 0.4 }); }
+        }
+      } else {
+        for (const sd of [-1, 1]) { B(b, w + 0.5, 0.22, d * 0.62, roofC, 0, h + 0.95, sd * d * 0.24, { rx: sd * 0.55 }); B(b, w + 0.55, 0.12, d * 0.6, snowMat, 0, h + 1.12, sd * d * 0.24 - sd * 0.02, { rx: sd * 0.55 }); }
+        B(b, w, 1.9, 0.2, color, 0, h + 0.7, d * 0.02);
+        const lit = new THREE.MeshBasicMaterial({ color: NIGHT ? '#ffd87a' : '#cfe8ff' });
+        const rows = h > 5 ? [1.7, 3.9] : [1.7], cols = Math.max(1, Math.floor((w - 2.4) / 2.2));
+        for (const y of rows) for (let k = 0; k < cols * 2; k++) { const x = (k < cols ? -1 : 1) * (1.6 + (k % cols) * 2.0 + 0.4); if (Math.abs(x) > w / 2 - 0.6) continue; if (y < 2 && Math.abs(x) < 1.4) continue; B(b, 1.15, 1.25, 0.1, '#ffffff', x, y, front); PL(b, 0.95, 1.05, lit, x, y, front + 0.06); BX(b, 0.05, 1.05, 0.02, '#ffffff', x, y, front + 0.07, { noline: true }); B(b, 1.3, 0.12, 0.25, snowMat, x, y - 0.66, front + 0.1); }
+      }
+      if (opts.store) { // a big-city supermarket front: glass all along, sliding doors, a lit sign
+        const glassM = new THREE.MeshBasicMaterial({ color: NIGHT ? '#fff1c4' : '#cfeaff' });
+        PL(b, w - 0.8, 2.4, glassM, 0, 1.55, front + 0.03); for (let k = 0; k <= 6; k++) B(b, 0.08, 2.5, 0.12, '#c7d3df', -(w - 0.8) / 2 + k * (w - 0.8) / 6, 1.55, front + 0.06);
+        for (let k = 0; k < 5; k++) for (let r2 = 0; r2 < 2; r2++) B(b, 0.6, 0.35, 0.3, ['#e05a4f', '#f0b941', '#38b07a', '#4a7fc8', '#a568c9'][(k + r2) % 5], -w / 2 + 1.4 + k * 0.8 + (k > 2 ? w - 5.6 : 0), 0.8 + r2 * 0.5, front - 0.2);
+        B(b, 2.2, 2.4, 0.08, '#9fd0f5', 0, 1.35, front + 0.08); BX(b, 0.04, 2.3, 0.02, '#7f93a8', 0, 1.35, front + 0.13, { noline: true });
+        B(b, w * 0.8, 1.1, 0.25, '#38b07a', 0, 3.6, front + 0.15); PL(b, w * 0.75, 0.9, basic(tex('storesign')), 0, 3.6, front + 0.29);
+      } else {
+        B(b, 1.6, 2.5, 0.12, '#8a5a3c', 0, 1.25, front); B(b, 1.3, 2.25, 0.06, opts.door || '#b5653a', 0, 1.15, front + 0.07); SP(b, 0.06, '#f0b941', 0.45, 1.15, front + 0.12);
+        B(b, 2.2, 0.15, 0.6, '#ffffff', 0, 2.65, front + 0.3);
+      }
+      if (label && !opts.store) PL(b, Math.min(4.2, w - 1), 0.9, basic(tex('sign', label)), 0, opts.flat ? 3.85 : h - 0.75, front + 0.07);
       sol(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
       return b;
     };
@@ -582,6 +611,16 @@ export function buildWorld(scene) {
     const tree = (x, z, sc = 1) => { CY(g, 0.12 * sc, 0.16 * sc, 0.8 * sc, '#6b4630', x, 0.4 * sc, z); for (let k = 0; k < 3; k++) { const y = (0.9 + k * 0.75) * sc, rr = (1.1 - k * 0.28) * sc; mesh(new THREE.ConeGeometry(rr, 1.1 * sc, 10), T('#2f7a52'), x, y + 0.4 * sc, z, { p: g }); mesh(new THREE.ConeGeometry(rr * 0.75, 0.4 * sc, 10), snowMat, x, y + 0.82 * sc, z, { p: g }); } sol(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
     for (const [x, z, sc] of [[32, 13, 1.2], [35, 17, 1.4], [41, 14, 1], [44, 17.5, 1.3], [62, 16, 1.2], [70, 17, 1.4], [79, 13, 1.1], [84, 17, 1.3], [93, 12, 1.2], [31, -9, 1.1], [42, -9.5, 1.2], [56.3, -9, 1], [70, -9, 1.1], [82, -9.5, 1.2], [94.5, -9, 1]]) tree(x, z, sc);
     for (let k = 0; k < 26; k++) SP(g, 0.5 + (k % 4) * 0.15, snowMat, 30.8 + (k * 2.6) % 65, 0.1, k % 2 ? 19 : 9.6 + (k % 3) * 0.5, { s: [1.6, 0.45, 1] });
+    // the city behind: tall buildings in the distance
+    for (let k = 0; k < 11; k++) { const x = 30 + k * 6.4 + (k % 2) * 1.5, h = 12 + ((k * 7) % 5) * 2.6, w = 5.6, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -17 - (k % 3) * 2); g.add(bb); B(bb, w, h, 5, col, 0, h / 2, 0); PL(bb, w - 0.3, h - 1, new THREE.MeshToonMaterial({ map: tex('facade', col, Math.round(h / 2.1), 3, k * 13 + 5), gradientMap: toonGrad }), 0, h / 2, 2.52); B(bb, w + 0.2, 0.25, 5.2, snowMat, 0, h + 0.1, 0); }
+    // crosswalk, traffic lights, benches, bins
+    for (let k = 0; k < 7; k++) BX(g, 0.5, 0.025, 4.2, '#ffffff', 45 + k * 0.9, 0.03, 3.75, { noline: true, cast: false });
+    for (const [x, z, ry] of [[44.3, 1.0, Math.PI], [51.5, 6.5, 0]]) { const tl = new THREE.Group(); tl.position.set(x, 0, z); tl.rotation.y = ry; g.add(tl); CY(tl, 0.06, 0.07, 3.0, '#2b3240', 0, 1.5, 0); B(tl, 0.36, 0.95, 0.3, '#2b3240', 0, 3.1, 0); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#e05a4f' }), 0, 3.4, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#5a5a3a' }), 0, 3.1, 0.16, { noline: true }); SP(tl, 0.1, new THREE.MeshBasicMaterial({ color: '#38e07a' }), 0, 2.8, 0.16, { noline: true }); }
+    for (const x of [40, 62, 80]) { const bn = new THREE.Group(); bn.position.set(x, 0, 0.9); bn.rotation.y = Math.PI; g.add(bn); B(bn, 1.6, 0.07, 0.45, '#8a5a3c', 0, 0.45, 0); B(bn, 1.6, 0.4, 0.06, '#8a5a3c', 0, 0.72, -0.2); for (const sx of [-0.7, 0.7]) B(bn, 0.07, 0.45, 0.4, '#2b3240', sx, 0.22, 0); CY(g, 0.22, 0.2, 0.7, '#38b07a', x + 1.3, 0.35, 0.9); }
+    // cars: some parked, two driving along the far lane
+    const car = (c) => { const cg = new THREE.Group(); B(cg, 3.0, 0.75, 1.5, c, 0, 0.62, 0); B(cg, 1.7, 0.6, 1.35, c, -0.2, 1.25, 0); for (const sd of [-1, 1]) PL(cg, 1.4, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), -0.2, 1.27, sd * 0.68, { ry: sd > 0 ? 0 : Math.PI }); PL(cg, 1.2, 0.45, new THREE.MeshBasicMaterial({ color: '#bfe3ff' }), 0.66, 1.25, 0, { ry: Math.PI / 2 }); for (const x of [-0.95, 0.95]) for (const sd of [-0.72, 0.72]) CY(cg, 0.3, 0.3, 0.22, '#22252d', x, 0.3, sd, { rx: Math.PI / 2 }); B(cg, 1.75, 0.1, 1.4, snowMat, -0.2, 1.6, 0); return cg; };
+    const movers = [['#a568c9', 0], ['#38b07a', 33]].map(([c, off]) => { const m = car(c); m.rotation.y = Math.PI; m.position.set(96 - off, 0, 2.7); g.add(m); return m; });
+    deco.cars = deco.cars || []; deco.cars.push({ room: r.id, list: movers, zo });
     // bus stop: shelter, sign with the timetable
     const st = new THREE.Group(); st.position.set(52, 0, 7.6); g.add(st);
     for (const sx of [-1.4, 1.4]) CY(st, 0.05, 0.05, 2.5, '#2b3240', sx, 1.25, 0.5);
@@ -608,25 +647,25 @@ export function buildWorld(scene) {
   }
   {
     const r = R.street;
-    street(r, 0, [[36, 9, 5.2, '#e9d3b0', '#a0522d', 'הבית שלנו'], [47, 7, 5.0, '#cfe6d6', '#3f7d62', ''], [58, 8, 5.6, '#f1dcc4', '#7a4f3a', ''], [69.5, 8, 4.4, '#f6d585', '#e05a4f', 'מכולת'], [83, 10, 6.8, '#f3e7cf', '#6b4630', 'בית כנסת', { door: '#6b4630' }]], (g, sol) => {
+    street(r, 0, [[36, 9, 5.2, '#e9d3b0', '#a0522d', 'הבית שלנו'], [46.5, 6.5, 11.5, '#cfe6d6', '#3f7d62', '', { flat: true, awning: '#e05a4f' }], [56.8, 7.5, 13.5, '#f1dcc4', '#7a4f3a', '', { flat: true, awning: '#4a7fc8' }], [69.5, 12, 7.5, '#eef3f8', '#38b07a', 'סופרמרקט', { flat: true, store: true, band: '#38b07a' }], [83, 10, 6.8, '#f3e7cf', '#6b4630', 'בית כנסת', { door: '#6b4630' }], [92.5, 6, 12.5, '#e3e3ef', '#5b6b8b', '', { flat: true }]], (g, sol) => {
       const sm = new THREE.Group(); sm.position.set(66, 0, 12.5); g.add(sm); SP(sm, 0.6, snowMat, 0, 0.55, 0); SP(sm, 0.45, snowMat, 0, 1.4, 0); SP(sm, 0.32, snowMat, 0, 2.05, 0); mesh(new THREE.ConeGeometry(0.06, 0.32, 8), T('#f08a3a'), 0, 2.05, 0.42, { p: sm, rx: Math.PI / 2 }); for (const s2 of [-1, 1]) { SP(sm, 0.04, '#222', s2 * 0.11, 2.15, 0.28); CY(sm, 0.02, 0.02, 0.8, '#6b4630', s2 * 0.7, 1.55, 0, { rz: s2 * 1.0 }); } CY(sm, 0.35, 0.35, 0.1, '#e05a4f', 0, 1.78, 0); CY(sm, 0.2, 0.22, 0.4, '#1d1d22', 0, 2.5, 0); CY(sm, 0.32, 0.32, 0.04, '#1d1d22', 0, 2.3, 0); for (const y of [1.25, 1.45]) SP(sm, 0.05, '#222', 0, y, 0.44); sol(65.4, 11.9, 66.6, 13.1);
       { const b2 = new THREE.Group(); b2.position.set(72, 0, 11.5); g.add(b2); B(b2, 1.8, 0.08, 0.5, '#8a5a3c', 0, 0.45, 0); B(b2, 1.8, 0.5, 0.08, '#8a5a3c', 0, 0.75, -0.22); for (const sx of [-0.8, 0.8]) B(b2, 0.08, 0.45, 0.45, '#2b3240', sx, 0.22, 0); B(b2, 1.8, 0.08, 0.5, snowMat, 0, 0.52, 0); sol(71.1, 11.2, 72.9, 11.8); }
       { const sl = new THREE.Group(); sl.position.set(53.5, 0, 11.5); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
     });
     spots.push({ id: 'go', kind: 'go', x: 36, z: -1.3, r: 1.1, label: 'להיכנס הביתה', room: 'street', to: { room: 'entrance', x: 0.3, z: 7.5, h: Math.PI } });
-    spots.push({ id: 'go', kind: 'go', x: 69.5, z: -1.3, r: 1.1, label: 'להיכנס למכולת', room: 'street', to: { room: 'grocery', x: 67, z: 36.9, h: Math.PI } });
+    spots.push({ id: 'go', kind: 'go', x: 69.5, z: -1.3, r: 1.1, label: 'להיכנס למכולת', room: 'street', to: { room: 'grocery', x: 70, z: 38.9, h: Math.PI } });
     spots.push({ id: 'info', kind: 'info', x: 83, z: -1.3, r: 1.1, label: 'בית הכנסת', room: 'street', text: 'בית הכנסת — בקרוב נוכל להיכנס!' });
   }
   {
     const r = R.schoolst, zo = 72;
-    street(r, zo, [[37, 9, 5.4, '#e8e0f3', '#6b4630', 'ספרייה'], [49.5, 11, 6.2, '#d7e6f5', '#2f5a9e', 'תלמוד תורה', { door: '#2f5a9e' }], [63.5, 11, 6.2, '#f3e0ec', '#8a5aa0', 'בית ספר לבנות', { door: '#8a5aa0' }], [78, 9, 5.0, '#d9ecd9', '#3f7d62', ''], [89, 7, 4.6, '#f1dcc4', '#a0522d', '']], (g, sol) => {
+    street(r, zo, [[37, 9, 6.4, '#e8e0f3', '#6b4630', 'ספרייה', { door: '#6b4630' }], [49.5, 11, 6.2, '#d7e6f5', '#2f5a9e', 'תלמוד תורה', { door: '#2f5a9e' }], [63.5, 11, 6.2, '#f3e0ec', '#8a5aa0', 'בית ספר לבנות', { door: '#8a5aa0' }], [77.5, 8, 12.5, '#d9ecd9', '#3f7d62', '', { flat: true, awning: '#f0a030' }], [89, 9, 14.5, '#f1dcc4', '#a0522d', '', { flat: true }]], (g, sol) => {
       for (let k = 0; k < 4; k++) { const sm = new THREE.Group(); sm.position.set(70 + k * 2.2, 0, 13); g.add(sm); SP(sm, 0.4 - k * 0.04, snowMat, 0, 0.35, 0); SP(sm, 0.28, snowMat, 0, 0.9, 0); }
     });
     spots.push({ id: 'go', kind: 'go', gender: 'boy', x: 49.5, z: -1.3 + zo, r: 1.1, label: 'להיכנס לתלמוד תורה', room: 'schoolst', to: { room: 'cheder', x: 35, z: 36.6, h: Math.PI } });
     spots.push({ id: 'info', kind: 'info', gender: 'girl', x: 49.5, z: -1.3 + zo, r: 1.1, label: 'התלמוד תורה', room: 'schoolst', text: 'זה התלמוד תורה של הבנים. בית הספר שלך — הבניין הסגול!' });
     spots.push({ id: 'go', kind: 'go', gender: 'girl', x: 63.5, z: -1.3 + zo, r: 1.1, label: 'להיכנס לבית הספר', room: 'schoolst', to: { room: 'gschool', x: 51, z: 36.6, h: Math.PI } });
     spots.push({ id: 'info', kind: 'info', gender: 'boy', x: 63.5, z: -1.3 + zo, r: 1.1, label: 'בית הספר לבנות', room: 'schoolst', text: 'זה בית הספר של הבנות. התלמוד תורה שלך — הבניין הכחול!' });
-    spots.push({ id: 'info', kind: 'info', x: 37, z: -1.3 + zo, r: 1.1, label: 'הספרייה', room: 'schoolst', text: 'הספרייה — בקרוב!' });
+    spots.push({ id: 'go', kind: 'go', x: 37, z: -1.3 + zo, r: 1.1, label: 'להיכנס לספרייה', room: 'schoolst', to: { room: 'library', x: 88, z: 38.9, h: Math.PI } });
   }
   { // falling snow follows the camera outside
     const N = 900, pos = new Float32Array(N * 3); for (let k = 0; k < N; k++) { pos[k * 3] = (Math.random() - 0.5) * 40; pos[k * 3 + 1] = Math.random() * 14; pos[k * 3 + 2] = (Math.random() - 0.5) * 30; }
@@ -667,43 +706,80 @@ export function buildWorld(scene) {
   { const g = R.street.g; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 58 + Math.cos(a) * 0.9, 0.05, 12.6 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(58, 0, 12.6); }
   spots.push({ id: 'snowgame', kind: 'snowgame', x: 58, z: 11.0, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
   spots.push({ id: 'memory', kind: 'memory', x: -9.3, z: 2.3, r: 0.8, label: 'משחק זיכרון', room: 'living' });
-  // ---------- the grocery ----------
+  // ---------- the supermarket ----------
   {
     const r = R.grocery, g = r.g;
     const prod = {}; deco.products = prod;
     const at = (id, name, ico, price, x, z, build) => { const grp = new THREE.Group(); g.add(grp); build(grp); prod[id] = { id, name, ico, price, x, z, g: grp }; };
-    // fridges on the back wall
-    { const p = put(r, 67, 30.55, 0, [7.2, 0.75]); B(p, 7.2, 2.1, 0.7, '#e9f1f8', 0, 1.05, 0); for (const y of [0.55, 1.05, 1.55]) BX(p, 6.9, 0.03, 0.55, '#cfd8e2', 0, y, 0.02, { noline: true }); PL(p, 6.9, 1.7, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.3 }), 0, 1.05, 0.36); for (let k = 0; k < 4; k++) BX(p, 0.05, 1.7, 0.03, '#b8c6d4', -3.45 + k * 2.3, 1.05, 0.37, { noline: true }); PL(p, 2.2, 0.35, basic(tex('sign', 'מקרר')), 0, 2.3, 0.36); }
-    at('milk', 'חלב', '🥛', 5, 64.2, 31.5, q => { for (let k = 0; k < 6; k++) { const m = B(q, 0.16, 0.3, 0.14, '#ffffff', 63.6 + (k % 3) * 0.3, 0.73 + Math.floor(k / 3) * 0.5, 30.65); B(q, 0.16, 0.06, 0.14, '#4a7fc8', 63.6 + (k % 3) * 0.3, 0.83 + Math.floor(k / 3) * 0.5, 30.66); } });
-    at('cheese', 'גבינה', '🧀', 9, 67, 31.5, q => { for (let k = 0; k < 6; k++) CY(q, 0.12, 0.12, 0.1, '#ffd24a', 66.5 + (k % 3) * 0.45, 0.63 + Math.floor(k / 3) * 0.5, 30.65); });
-    at('juice', 'מיץ ענבים', '🍇', 10, 69.8, 31.5, q => { for (let k = 0; k < 6; k++) { CY(q, 0.07, 0.08, 0.32, '#7a2a5a', 69.3 + (k % 3) * 0.4, 0.74 + Math.floor(k / 3) * 0.5, 30.65); CY(q, 0.03, 0.03, 0.06, '#ffffff', 69.3 + (k % 3) * 0.4, 0.93 + Math.floor(k / 3) * 0.5, 30.65); } });
-    // wall shelves
-    { const p = put(r, 62.5, 34, Math.PI / 2, [4.2, 0.6]); B(p, 4.2, 1.9, 0.08, '#c99a66', 0, 0.95, -0.26); for (const y of [0.1, 0.6, 1.1, 1.6]) B(p, 4.2, 0.05, 0.56, '#c99a66', 0, y, 0); for (const sx of [-2.08, 2.08]) B(p, 0.06, 1.9, 0.56, '#c99a66', sx, 0.95, 0); }
-    at('rice', 'אורז', '🍚', 7, 63.4, 32.6, q => { for (let k = 0; k < 6; k++) B(q, 0.22, 0.3, 0.14, '#ffffff', 62.62, 0.28 + Math.floor(k / 3) * 0.5, 32.2 + (k % 3) * 0.3); for (let k = 0; k < 6; k++) B(q, 0.225, 0.1, 0.145, '#e05a4f', 62.62, 0.25 + Math.floor(k / 3) * 0.5, 32.2 + (k % 3) * 0.3); });
-    at('oil', 'שמן', '🫒', 12, 63.4, 34.0, q => { for (let k = 0; k < 6; k++) { CY(q, 0.08, 0.09, 0.38, '#c9b53a', 62.62, 0.3 + Math.floor(k / 3) * 0.5, 33.7 + (k % 3) * 0.3); CY(q, 0.03, 0.03, 0.06, '#38b07a', 62.62, 0.52 + Math.floor(k / 3) * 0.5, 33.7 + (k % 3) * 0.3); } });
-    at('cookies', 'עוגיות', '🍪', 6, 63.4, 35.4, q => { for (let k = 0; k < 6; k++) B(q, 0.12, 0.22, 0.26, ['#f0a030', '#a568c9'][k % 2], 62.62, 0.25 + Math.floor(k / 3) * 0.5, 35.1 + (k % 3) * 0.3); });
-    // island
-    { const p = put(r, 66.8, 34.4, 0, [0.9, 2.2]); B(p, 0.9, 1.3, 2.2, '#c99a66', 0, 0.65, 0); for (const y of [0.45, 0.9]) for (const sd of [-1, 1]) B(p, 0.25, 0.04, 2.1, '#e0b880', sd * 0.5, y, 0); }
-    at('candles', 'נרות שבת', '🕯️', 8, 65.8, 34.4, q => { for (let k = 0; k < 4; k++) { B(q, 0.2, 0.16, 0.3, '#ffffff', 66.28, 0.56, 33.8 + k * 0.4); B(q, 0.2, 0.16, 0.3, '#1f3f78', 66.28, 1.01, 33.8 + k * 0.4); } });
-    at('eggs', 'ביצים', '🥚', 11, 67.8, 34.4, q => { for (let k = 0; k < 4; k++) { B(q, 0.22, 0.1, 0.3, '#d8c6a6', 67.32, 0.52, 33.8 + k * 0.4); for (let e = 0; e < 3; e++) SP(q, 0.04, '#fff6ea', 67.32, 0.6, 33.7 + k * 0.4 + e * 0.1, { s: [1, 1.25, 1] }); } });
-    // fruit and vegetable crates
-    const crate = (z, c, n, sc = 1) => { const p = put(r, 71.3, z, -Math.PI / 2, [1.0, 0.8]); B(p, 1.0, 0.6, 0.7, '#b07a4a', 0, 0.45, 0, { rx: -0.25 }); for (let k = 0; k < n; k++) SP(p, 0.09 * sc, c, -0.35 + (k % 5) * 0.17, 0.82 + Math.floor(k / 5) * 0.06, -0.1 + Math.floor(k / 5) * 0.12 + (k % 2) * 0.03); return p; };
-    at('apples', 'תפוחים', '🍎', 6, 70.4, 32.4, q => crate(32.4, '#e05a4f', 12));
-    at('bananas', 'בננות', '🍌', 5, 70.4, 33.6, q => { const p = crate(33.6, '#f0d040', 0); for (let k = 0; k < 4; k++) mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, Math.PI * 0.8), T('#f0d040'), -0.3 + k * 0.2, 0.86, 0, { p, rx: Math.PI / 2, rz: 0.5 }); });
-    at('tomatoes', 'עגבניות', '🍅', 4, 70.4, 34.8, q => crate(34.8, '#d8392b', 12, 0.9));
-    // bread rack by the door
-    { const p = put(r, 64.5, 37.45, Math.PI, [2.2, 0.6]); B(p, 2.2, 1.4, 0.06, '#8a5a3c', 0, 0.7, -0.27); for (const y of [0.35, 0.8, 1.25]) B(p, 2.2, 0.04, 0.55, '#8a5a3c', 0, y, 0); for (const sx of [-1.08, 1.08]) B(p, 0.05, 1.4, 0.55, '#8a5a3c', sx, 0.7, 0); }
-    at('bread', 'לחם', '🍞', 6, 65.2, 36.6, q => { for (let k = 0; k < 4; k++) B(q, 0.32, 0.2, 0.2, '#c9884a', 65.4 + (k % 2) * 0.4, 0.48 + Math.floor(k / 2) * 0.45, 37.45); });
-    at('challah', 'חלה', '🥖', 8, 63.8, 36.6, q => { for (let k = 0; k < 4; k++) { const c = SP(q, 0.17, '#d99a4a', 63.6 + (k % 2) * 0.45, 0.48 + Math.floor(k / 2) * 0.45, 37.45, { s: [1.6, 0.8, 0.9] }); } });
-    // the counter
-    { const p = put(r, 70.3, 36.6, 0, [2.2, 0.7]); B(p, 2.2, 1.0, 0.7, '#7a4f3a', 0, 0.5, 0); B(p, 2.3, 0.06, 0.8, '#e8d3a6', 0, 1.02, 0); B(p, 0.5, 0.32, 0.4, '#3b3b44', 0.6, 1.2, 0); B(p, 0.4, 0.2, 0.05, '#7cc6ff', 0.6, 1.3, -0.2); CY(p, 0.14, 0.14, 0.32, new THREE.MeshBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0.4 }), -0.6, 1.2, 0, { noline: true }); for (let k = 0; k < 6; k++) SP(p, 0.04, ['#e05a4f', '#38b07a', '#f0b941'][k % 3], -0.6 + (k % 3 - 1) * 0.06, 1.12 + Math.floor(k / 3) * 0.08, (k % 2) * 0.05, { noline: true }); }
-    deco.shopkeeperAt = [70.5, 37.4];
-    PL(g, 1, 1, new THREE.MeshBasicMaterial({ visible: false }), 0, -5, 0);
-    picture(r, 'n', 64, 2.55, 1.6, 0.42, tex('sign', 'מכולת השכונה'), '#e05a4f');
-    windowOn(r, 'e', 36.6, 0.9, 0.8, 1.9, '#ffd56b');
-    spots.push({ id: 'shoplist', kind: 'shoplist', x: 69.6, z: 35.6, r: 0.8, label: 'רשימת קניות של אמא — משחקון', room: 'grocery' });
-    spots.push({ id: 'treats', kind: 'treats', x: 71.1, z: 35.6, r: 0.7, label: 'לקנות לי משהו טעים', room: 'grocery' });
-    spots.push({ id: 'go', kind: 'go', x: 67, z: 37.2, r: 0.7, label: 'לצאת לרחוב', room: 'grocery', to: { room: 'street', x: 69.5, z: -0.5, h: 0 } });
+    const fillShelf = (p, w, levels, y0, dy, depth, zf, pal) => { const list = []; for (let l = 0; l < levels; l++) { let x = -w / 2 + 0.08; while (x < w / 2 - 0.1) { const bw = 0.14 + rnd() * 0.12, bh = 0.18 + rnd() * 0.16; list.push([x + bw / 2, y0 + l * dy + bh / 2 + 0.03, bw, bh, pal[Math.floor(rnd() * pal.length)]]); x += bw + 0.02; } }
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), T('#ffffff'), list.length), m4 = new THREE.Matrix4(), col = new THREE.Color(); list.forEach(([x, y, bw, bh, cc], k) => { m4.makeScale(bw, bh, depth); m4.setPosition(x, y, zf); im.setMatrixAt(k, m4); im.setColorAt(k, col.set(cc)); }); im.userData.outlineParameters = { visible: false }; p.add(im); };
+    const PAL = ['#e05a4f', '#f0b941', '#38b07a', '#4a7fc8', '#a568c9', '#ff8fb1', '#f08a3a', '#ffffff', '#2f5a9e', '#d8392b'];
+    // fridges with glass doors along the back wall
+    { const p = put(r, 70, 28.62, 0, [14.6, 0.85]); B(p, 14.6, 2.3, 0.8, '#e9f1f8', 0, 1.15, 0); BX(p, 14.2, 1.85, 0.05, '#bfe6ff', 0, 1.15, -0.3, { noline: true }); fillShelf(p, 14, 4, 0.3, 0.46, 0.3, 0.05, ['#ffffff', '#dcecff', '#ffd24a', '#7a2a5a', '#f6efe2', '#ff8fb1']);
+      PL(p, 14.2, 1.85, new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.25 }), 0, 1.15, 0.41); for (let k = 0; k <= 7; k++) BX(p, 0.06, 1.9, 0.04, '#b8c6d4', -7.1 + k * 2.03, 1.15, 0.42, { noline: true }); B(p, 14.6, 0.35, 0.85, '#38b07a', 0, 2.45, 0); PL(p, 3.2, 0.3, basic(tex('sign', 'מוצרי חלב')), -3.5, 2.45, 0.44); PL(p, 3.2, 0.3, basic(tex('sign', 'משקאות')), 3.5, 2.45, 0.44); }
+    const fr = (id, name, ico, price, x, c, shape) => at(id, name, ico, price, x, 29.75, q => { for (let k = 0; k < 6; k++) { const px = x - 0.55 + (k % 3) * 0.55, py = 0.55 + Math.floor(k / 3) * 0.46; if (shape === 'box') { B(q, 0.2, 0.32, 0.16, c[0], px, py + 0.1, 29.22); B(q, 0.2, 0.08, 0.16, c[1], px, py + 0.2, 29.23); } else if (shape === 'round') CY(q, 0.13, 0.13, 0.1, c[0], px, py + 0.03, 29.22); else { CY(q, 0.07, 0.08, 0.36, c[0], px, py + 0.14, 29.22); CY(q, 0.03, 0.03, 0.06, c[1], px, py + 0.35, 29.22); } } });
+    fr('milk', 'חלב', '🥛', 5, 64.6, ['#ffffff', '#4a7fc8'], 'box'); fr('cheese', 'גבינה', '🧀', 9, 67.4, ['#ffd24a'], 'round'); fr('juice', 'מיץ ענבים', '🍇', 10, 72.6, ['#7a2a5a', '#ffffff'], 'bottle');
+    at('eggs', 'ביצים', '🥚', 11, 75.4, 29.75, q => { for (let k = 0; k < 6; k++) { const px = 74.85 + (k % 3) * 0.55, py = 0.55 + Math.floor(k / 3) * 0.46; B(q, 0.26, 0.1, 0.18, '#d8c6a6', px, py + 0.05, 29.22); for (let e = 0; e < 3; e++) SP(q, 0.035, '#fff6ea', px - 0.08 + e * 0.08, py + 0.12, 29.22, { s: [1, 1.25, 1] }); } });
+    // fruit and vegetables along the west wall
+    const crate = (z, c, n, sc = 1) => { const p = put(r, 62.75, z, Math.PI / 2, [1.3, 0.9]); B(p, 1.3, 0.75, 0.8, '#b07a4a', 0, 0.45, 0, { rx: -0.3 }); B(p, 1.32, 0.08, 0.82, '#38b07a', 0, 0.9, -0.05, { rx: -0.3 }); for (let k = 0; k < n; k++) SP(p, 0.09 * sc, c, -0.5 + (k % 6) * 0.2, 0.95 + Math.floor(k / 6) * 0.07, -0.15 + Math.floor(k / 6) * 0.14 + (k % 2) * 0.03); return p; };
+    at('apples', 'תפוחים', '🍎', 6, 64.0, 31.2, () => crate(31.2, '#e05a4f', 18));
+    at('bananas', 'בננות', '🍌', 5, 64.0, 32.8, () => { const p = crate(32.8, '#f0d040', 0); for (let k = 0; k < 5; k++) mesh(new THREE.TorusGeometry(0.15, 0.045, 6, 12, Math.PI * 0.8), T('#f0d040'), -0.45 + k * 0.22, 1.0, 0, { p, rx: Math.PI / 2, rz: 0.5 }); });
+    at('tomatoes', 'עגבניות', '🍅', 4, 64.0, 34.4, () => crate(34.4, '#d8392b', 18, 0.9));
+    { const p = put(r, 62.75, 36.0, Math.PI / 2, [1.3, 0.9]); B(p, 1.3, 0.75, 0.8, '#b07a4a', 0, 0.45, 0, { rx: -0.3 }); for (let k = 0; k < 12; k++) SP(p, 0.1, '#5ab84a', -0.5 + (k % 6) * 0.2, 0.95, -0.1 + Math.floor(k / 6) * 0.15, { s: [1.6, 0.8, 0.8] }); }
+    PL(g, 3.4, 0.4, basic(tex('sign', 'פירות וירקות')), 62.17, 2.5, 33.6, { ry: Math.PI / 2 });
+    // three aisles of shelves
+    const gondola = (x, label) => { const p = put(r, x, 34, 0, [1.0, 4.8]); B(p, 0.12, 1.9, 4.8, '#d7dee8', 0, 0.95, 0); for (const sd of [-1, 1]) { for (let l = 0; l < 4; l++) B(p, 0.45, 0.04, 4.8, '#eef3f8', sd * 0.28, 0.15 + l * 0.48, 0); const q = new THREE.Group(); q.rotation.y = sd * Math.PI / 2; q.position.x = sd * 0.28; p.add(q); fillShelf(q, 4.6, 4, 0.15, 0.48, 0.3, 0, PAL); } B(p, 1.0, 0.1, 4.9, '#38b07a', 0, 1.95, 0);
+      const sg = new THREE.Group(); sg.position.set(x, 2.6, 34); g.add(sg); CY(sg, 0.01, 0.01, 0.5, '#7f93a8', 0, 0.35, 0, { noline: true }); for (const ry of [0, Math.PI]) PL(sg, 1.8, 0.42, basic(tex('sign', label)), 0, 0, 0, { ry: ry + Math.PI / 2 }); return p; };
+    gondola(67.0, 'מוצרי יסוד'); gondola(70.3, 'שבת וחג'); gondola(73.6, 'חטיפים ומתוקים');
+    const onG = (id, name, ico, price, gx, side, z, build) => at(id, name, ico, price, gx + side * 1.0, z, q => build(q, gx + side * 0.42, z));
+    onG('rice', 'אורז', '🍚', 7, 67.0, -1, 32.4, (q, x, z) => { for (let k = 0; k < 6; k++) { B(q, 0.16, 0.3, 0.24, '#ffffff', x, 0.4 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); B(q, 0.165, 0.1, 0.245, '#e05a4f', x, 0.36 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); } });
+    onG('oil', 'שמן', '🫒', 12, 67.0, -1, 34.2, (q, x, z) => { for (let k = 0; k < 6; k++) { CY(q, 0.08, 0.09, 0.38, '#c9b53a', x, 0.38 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); CY(q, 0.03, 0.03, 0.06, '#38b07a', x, 0.6 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); } });
+    onG('pasta', 'פסטה', '🍝', 6, 67.0, 1, 33.0, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.12, 0.26, 0.22, '#f0b941', x, 0.36 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
+    onG('candles', 'נרות שבת', '🕯️', 8, 70.3, -1, 35.2, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.16, 0.16, 0.28, k % 2 ? '#1f3f78' : '#ffffff', x, 0.27 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
+    onG('honey', 'דבש', '🍯', 9, 70.3, 1, 32.8, (q, x, z) => { for (let k = 0; k < 6; k++) { CY(q, 0.08, 0.08, 0.16, '#f0a030', x, 0.27 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); CY(q, 0.085, 0.085, 0.04, '#e05a4f', x, 0.37 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); } });
+    onG('cookies', 'עוגיות', '🍪', 6, 73.6, -1, 33.4, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.12, 0.22, 0.26, ['#f0a030', '#a568c9'][k % 2], x, 0.32 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
+    onG('choc', 'שוקולד', '🍫', 7, 73.6, 1, 35.0, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.06, 0.24, 0.16, ['#6b3a1f', '#e05a4f'][k % 2], x, 0.33 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
+    // bakery on the east wall
+    { const p = put(r, 77.35, 33.4, -Math.PI / 2, [3.4, 0.9]); B(p, 3.4, 0.9, 0.8, '#c99a66', 0, 0.45, 0); BX(p, 3.3, 0.9, 0.04, '#e8f6ff', 0, 1.35, 0.3, { noline: true }); B(p, 3.4, 0.06, 0.8, '#8a5a3c', 0, 1.8, 0); B(p, 3.6, 0.4, 0.9, '#e05a4f', 0, 2.4, 0.1); PL(p, 2.6, 0.32, basic(tex('sign', 'מאפייה')), 0, 2.4, 0.56); }
+    at('bread', 'לחם', '🍞', 6, 76.4, 32.6, q => { for (let k = 0; k < 4; k++) B(q, 0.3, 0.2, 0.2, '#c9884a', 77.25, 0.98, 32.0 + k * 0.38); });
+    at('challah', 'חלה', '🥖', 8, 76.4, 34.3, q => { for (let k = 0; k < 4; k++) SP(q, 0.16, '#d99a4a', 77.25, 1.0, 33.75 + k * 0.38, { s: [0.9, 0.8, 1.6] }); });
+    // checkouts by the doors, carts, banners
+    const till = (x, staffed) => { const p = put(r, x, 37.9, 0, [2.6, 0.75]); B(p, 2.6, 0.95, 0.7, '#4a7fc8', 0, 0.48, 0); BX(p, 1.8, 0.04, 0.5, '#2b2b33', -0.3, 0.98, 0, { noline: true }); B(p, 0.45, 0.32, 0.36, '#3b3b44', 0.85, 1.12, 0); B(p, 0.4, 0.24, 0.04, '#7cc6ff', 0.85, 1.4, -0.12, { rx: -0.3 }); CY(p, 0.03, 0.03, 0.7, '#7f93a8', 1.2, 1.3, -0.3); SP(p, 0.12, new THREE.MeshBasicMaterial({ color: staffed ? '#38e07a' : '#888' }), 1.2, 1.7, -0.3, { noline: true }); return p; };
+    till(65.2, false); till(74.4, true);
+    { const p = put(r, 74.4 - 1.5, 37.8, 0, [0.4, 0.4]); B(p, 0.4, 1.3, 0.35, '#f0b941', 0, 0.65, 0); for (let k = 0; k < 9; k++) SP(p, 0.045, ['#e05a4f', '#38b07a', '#4a7fc8'][k % 3], -0.12 + (k % 3) * 0.12, 0.5 + Math.floor(k / 3) * 0.3, 0.2, { noline: true }); }
+    for (let k = 0; k < 4; k++) { const p = new THREE.Group(); p.position.set(63.2 + k * 0.35, 0, 38.9); g.add(p); BX(p, 0.6, 0.45, 0.85, '#b8c6d4', 0, 0.75, 0, { noline: true }); for (const sx of [-0.25, 0.25]) for (const sz of [-0.35, 0.35]) CY(p, 0.06, 0.06, 0.04, '#222', sx, 0.06, sz, { rz: Math.PI / 2 }); B(p, 0.6, 0.06, 0.06, '#e05a4f', 0, 1.05, 0.45); } solid(62.9, 38.4, 64.5, 39.4);
+    deco.shopkeeperAt = [74.4, 38.65];
+    picture(r, 's', 66.5, 2.2, 2.4, 0.6, tex('storesign'), '#38b07a');
+    windowOn(r, 'e', 37.6, 1.2, 0.9, 1.8, '#ffffff');
+    spots.push({ id: 'shoplist', kind: 'shoplist', x: 74.0, z: 36.8, r: 0.8, label: 'רשימת קניות של אמא — משחקון', room: 'grocery', pay: [74.0, 36.8] });
+    spots.push({ id: 'treats', kind: 'treats', x: 72.6, z: 36.9, r: 0.7, label: 'לקנות לי משהו טעים', room: 'grocery' });
+    spots.push({ id: 'go', kind: 'go', x: 70, z: 39.2, r: 0.7, label: 'לצאת לרחוב', room: 'grocery', to: { room: 'street', x: 69.5, z: -0.5, h: 0 } });
+  }
+  // ---------- the library ----------
+  {
+    const r = R.library, g = r.g;
+    for (const [x, z, ry, w] of [[84.2, 30.45, 0, 3.6], [88, 30.45, 0, 3.6], [91.8, 30.45, 0, 3.6]]) bookcase(put(r, x, z, ry, [w, 0.45], 'n'), w, 2.5, 0.42, '#8a5a3c', KIDBOOKS.concat(SEFORIM.slice(0, 3)), 0.95);
+    for (const z of [32.6, 35.6]) bookcase(put(r, 82.45, z, Math.PI / 2, [2.6, 0.45], 'w'), 2.6, 2.3, 0.42, '#8a5a3c', KIDBOOKS, 0.95);
+    bookcase(put(r, 93.55, 32.2, -Math.PI / 2, [2.6, 0.45], 'e'), 2.6, 2.3, 0.42, '#8a5a3c', KIDBOOKS, 0.95);
+    // a free-standing low shelf in the middle, and a display of picture books
+    { const p = put(r, 87.2, 34.3, 0, [3.0, 0.8]); bookcase(p, 3.0, 1.2, 0.38, '#c99a66', KIDBOOKS, 0.9); const q = new THREE.Group(); q.rotation.y = Math.PI; p.add(q); bookcase(q, 3.0, 1.2, 0.38, '#c99a66', KIDBOOKS, 0.9); }
+    { const p = put(r, 90.6, 34.3, 0, [1.2, 0.8]); B(p, 1.2, 0.9, 0.7, '#e05a4f', 0, 0.45, 0); for (let k = 0; k < 3; k++) { B(p, 0.32, 0.42, 0.03, KIDBOOKS[k + 1], -0.38 + k * 0.38, 1.12, 0.12, { rx: -0.35 }); B(p, 0.32, 0.42, 0.03, KIDBOOKS[k + 3], -0.38 + k * 0.38, 1.12, -0.12, { rx: 0.35 }); } }
+    // reading corner
+    rug(r, 85.0, 37.4, 1.6, 0, '#f0b941', '#ffe39a', true);
+    for (const [x, z, c] of [[84.0, 36.9, '#e05a4f'], [85.9, 36.6, '#4a7fc8'], [84.4, 38.5, '#38b07a']]) { const p = put(r, x, z, 0, [0.8, 0.8]); SP(p, 0.42, c, 0, 0.3, 0, { s: [1, 0.7, 1] }); SP(p, 0.3, c, 0, 0.48, -0.2, { s: [1.1, 0.8, 0.6] }); }
+    { const p = put(r, 85.4, 37.6, 0, [0.7, 0.5]); table(p, 0.7, 0.5, 0.4, LWOOD); B(p, 0.3, 0.03, 0.22, '#ffffff', -0.1, 0.45, 0, { ry: 0.3 }); B(p, 0.26, 0.06, 0.2, '#a568c9', 0.18, 0.46, 0.05); }
+    // the librarian's desk by the door
+    { const p = put(r, 91.2, 38.0, 0, [2.2, 0.7]); B(p, 2.2, 0.95, 0.7, '#7a4f3a', 0, 0.48, 0); B(p, 2.3, 0.06, 0.8, '#e8d3a6', 0, 0.98, 0); for (let k = 0; k < 4; k++) B(p, 0.26, 0.06, 0.2, KIDBOOKS[k], -0.7, 1.04 + k * 0.06, 0, { ry: k * 0.2 }); B(p, 0.4, 0.3, 0.05, '#2b2b33', 0.5, 1.2, -0.1, { rx: -0.2 }); CY(p, 0.06, 0.05, 0.1, '#e05a4f', 0.0, 1.06, 0.1); }
+    deco.librarianAt = [91.4, 38.85];
+    { const p = put(r, 89.4, 31.8, 0, [0.9, 0.6]); B(p, 0.9, 0.5, 0.55, '#4a7fc8', 0, 0.35, 0); for (const sx of [-0.35, 0.35]) for (const sz of [-0.22, 0.22]) CY(p, 0.06, 0.06, 0.04, '#222', sx, 0.06, sz, { rz: Math.PI / 2 }); for (let k = 0; k < 7; k++) B(p, 0.07, 0.3, 0.24, KIDBOOKS[k % 7], -0.3 + k * 0.1, 0.75, 0, { rz: (k % 3 - 1) * 0.1 }); deco.bookCart = p; }
+    picture(r, 'w', 37.8, 1.6, 0.9, 0.65, tex('sign', 'שקט — קוראים!'), '#8a5a3c');
+    picture(r, 'e', 35.8, 1.7, 0.9, 0.66, tex('jerusalem')); windowOn(r, 'e', 37.8, 1.1, 0.9, 1.6, '#e3c79d');
+    plant(put(r, 82.6, 39.4, 0, [0.45, 0.45]), 1.2); plant(put(r, 93.4, 35.2, 0, [0.45, 0.45]), 1.1);
+    { const g2 = onWall(r, 'n', 88, 2.7); PL(g2, 2.4, 0.42, basic(tex('sign', 'ספריית השכונה')), 0, 0, 0.47); }
+    spots.push({ id: 'books', kind: 'books', x: 85.0, z: 36.2, r: 1.1, label: 'פינת הקריאה — לבחור ספר', room: 'library' });
+    spots.push({ id: 'books', kind: 'books', x: 90.6, z: 37.3, r: 0.8, label: 'הספרנית — להשאיל ספר', room: 'library' });
+    spots.push({ id: 'sortbooks', kind: 'sortbooks', x: 89.4, z: 32.6, r: 0.8, label: 'מסדרים את הספרים — משחקון', room: 'library' });
+    spots.push({ id: 'go', kind: 'go', x: 88, z: 39.2, r: 0.7, label: 'לצאת לרחוב', room: 'library', to: { room: 'schoolst', x: 37, z: 71.5, h: 0 } });
   }
 
   /* ---------- showing one room at a time ---------- */

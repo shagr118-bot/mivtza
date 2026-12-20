@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OutlineEffect } from '../lib/OutlineEffect.js';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf } from './chars.js';
+import { STORIES } from './stories.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt } from './world.js';
 import { sfx, sound, setMusic, speak, hasVoice } from './audio.js';
@@ -112,6 +113,7 @@ const rebbe = new Char('abba'), morah = new Char('ima');
 recolor(rebbe, { '#22252d': '#2b2f3a', '#5a3a28': '#8a8a8a' }); recolor(morah, { '#a8559b': '#2f7a8a', '#8a3f80': '#245f6b', '#8fb8de': '#f3e7cf', '#34507a': '#4a4f5a' });
 for (const [c, k] of [[rebbe, 'boy'], [morah, 'girl']]) { const [x, z] = W.deco.school[k].teacherAt; c.root.position.set(x, 0, z); c.heading = 0; scene.add(c.root); npcs.push({ c, name: k === 'boy' ? 'הרבי' : 'המורה', room: W.deco.school[k].room }); W.obstacles.push({ x0: x - 0.3, z0: z - 0.3, x1: x + 0.3, z1: z + 0.3 }); }
 const grocer = new Char('abba'); recolor(grocer, { '#22252d': '#38b07a', '#ffffff': '#f6efe2', '#5a3a28': '#3a2a20' }); { const [x, z] = W.deco.shopkeeperAt; grocer.root.position.set(x, 0, z); grocer.heading = Math.PI; grocer.root.rotation.y = Math.PI; scene.add(grocer.root); npcs.push({ c: grocer, name: 'המוכר', room: 'grocery' }); }
+const librarian = new Char('ima'); recolor(librarian, { '#a8559b': '#38b07a', '#8a3f80': '#2c8a5c', '#8fb8de': '#fbf3df', '#34507a': '#5a3a28' }); { const [x, z] = W.deco.librarianAt; librarian.root.position.set(x, 0, z); librarian.heading = Math.PI; librarian.root.rotation.y = Math.PI; scene.add(librarian.root); npcs.push({ c: librarian, name: 'הספרנית', room: 'library' }); }
 const teacher = () => P.kind === 'girl' ? morah : rebbe, tName = () => P.kind === 'girl' ? 'המורה' : 'הרבי';
 const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם אמא', room: 'kitchen', npc: 'ima' };
 W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
@@ -363,6 +365,8 @@ function interact() {
   if (s.kind === 'treats') { openTreats(); return; }
   if (s.kind === 'snowgame') { startSnow(); return; }
   if (s.kind === 'memory') { startMemory(); return; }
+  if (s.kind === 'books') { openBooks(); return; }
+  if (s.kind === 'sortbooks') { startSortBooks(); return; }
   if (s.kind === 'mezuzah') {
     me.setPose('kiss', 1.0); sfx.kiss(); closeUp(wp, { dist: 1.2, h: 0.05, ang: 1.0, dur: 1.7 });
     setTimeout(() => { sparkle(wp, 14); P.total.kisses++; if (!P.kissed[s.id]) { P.kissed[s.id] = 1; P.prog.mezuzah = (P.prog.mezuzah || 0) + 1; giveStars(1, wp.clone()); if (P.prog.mezuzah >= 3) completeMission('mezuzah', 3); else toast(`מזוזה ${P.prog.mezuzah} מתוך 3`); hud(); } else toast('כבר נישקת את המזוזה הזו היום — יש עוד מזוזות בבית'); checkAch(); savePlayer(P); }, 450);
@@ -756,9 +760,11 @@ function rideCam() { // follow the bus from the side
 
 /* ---------- going between the house, the street and the schools ---------- */
 function goTo(to) {
+  for (const b of bubbles) b.el.remove(); bubbles.length = 0;
   sfx.whoosh(); dropCarry(); fade.style.transition = 'none'; fade.style.opacity = '1';
   setTimeout(() => { me.root.position.set(to.x, 0, to.z); me.heading = to.h; me.root.rotation.y = to.h; enterRoom(to.room, true); const r = $('#room'); r.innerHTML = `<small>אני ב</small>${esc(W.rooms.find(q => q.id === to.room).name)}`; r.classList.add('on'); camTarget.copy(me.root.position); fade.style.transition = 'opacity .45s'; fade.style.opacity = '0';
     if (to.room === 'street' && !P.seenStreet) { P.seenStreet = true; savePlayer(P); setTimeout(() => say(me, '', 'וואו, שלג! התלמוד תורה ובית הספר כאן ברחוב', 3400), 700); }
+    if (to.room === 'library') setTimeout(() => { librarian.setPose('wave', 1.4); say(librarian, 'הספרנית', `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} לספרייה. בפינת הקריאה יש סיפורים — ${G('בחר', 'בחרי')} ספר!`, 3800); }, 600);
     if (to.room === 'grocery') setTimeout(() => { grocer.setPose('wave', 1.4); say(grocer, 'המוכר', `שלום ${P.name}! ${G('ברוך הבא', 'ברוכה הבאה')} למכולת. רשימת הקניות של אמא — כאן אצלי בקופה`, 3800); }, 600);
     if (W.deco.school.boy.room === to.room || W.deco.school.girl.room === to.room) setTimeout(() => { teacher().setPose('wave', 1.4); say(teacher(), tName(), `שלום ${P.name}! ${W.deco.quiz.name ? `השבוע אנחנו לומדים פרשת ${W.deco.quiz.name}.` : ''} ${G('בוא', 'בואי')} לחידון, או לשחק בתופסים אותיות!`, 4200); }, 600);
   }, 260);
@@ -870,7 +876,7 @@ function shopTick(dt) {
     if (sh.list.includes(pr)) { sh.got.push(pr.id); sfx.pop(); sparkle(new THREE.Vector3(pr.x, 1.2, pr.z), 14); plusAt(new THREE.Vector3(pr.x, 2, pr.z), '', `${pr.ico} ✓`); me.carry = true; renderList(); if (sh.got.length === sh.list.length) { sh.stage = 'pay'; renderList(); toast('יש הכול! עכשיו לקופה', 2200); speak('יש הכול! עכשיו לקופה', voiceOn()); } }
     else if (sh.hintT < 0) { sh.hintT = 2.5; toast(`${pr.name} — זה לא ברשימה`, 1500); }
   }
-  if (sh.stage === 'pay' && Math.hypot(69.6 - p.x, 35.6 - p.z) < 0.9) { sh.stage = 'done'; payShop(); }
+  if (sh.stage === 'pay' && Math.hypot(74.0 - p.x, 36.8 - p.z) < 0.9) { sh.stage = 'done'; payShop(); }
   const tl = Math.max(0, Math.ceil(sh.time)); $('#mgTime').textContent = `⏱ ${tl}`; $('#mgTime').classList.toggle('warn', tl <= 10); $('#mgScore').textContent = `${sh.got.length}/${sh.list.length}`;
   if (sh.time <= 0 && sh.stage !== 'done') { sh.stage = 'done'; endShop(); }
 }
@@ -968,6 +974,43 @@ function startMemory() {
   });
 }
 
+/* ---------- the library: stories to read, books to sort ---------- */
+function openBooks() {
+  P.read ||= [];
+  openPanel('איזה ספר לקרוא?', `<div class="wal" style="font-size:17px"><span>📖 קראת ${P.read.length} מתוך ${STORIES.length} ספרים</span></div><div class="opts">${STORIES.map(b => `<button class="opt book" data-b="${b.id}" style="background:linear-gradient(160deg,${b.color},${b.color}cc);color:#fff;width:150px;min-height:180px;justify-content:space-between"><span style="font-size:58px">${b.cover}</span><span style="font-size:18px;line-height:1.2">${esc(b.title)}</span><small style="color:#fff">${P.read.includes(b.id) ? '✓ קראתי' : 'חדש!'}</small></button>`).join('')}</div>`,
+    b => b.querySelectorAll('[data-b]').forEach(btn => btn.onclick = () => readBook(STORIES.find(x => x.id === btn.dataset.b), 0)));
+}
+function readBook(bk, i) {
+  const [pic, text] = bk.pages[i], last = i === bk.pages.length - 1;
+  openPanel(bk.title, `<div style="text-align:center"><div style="font-size:110px;line-height:1.2;animation:pop .5s">${pic}</div><p style="font-size:${TIER() === 0 ? 26 : 23}px;line-height:1.55;font-weight:600;margin:6px 10px 14px;min-height:110px">${esc(text)}</p><div style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="bkPrev" style="font-size:19px;padding:10px 18px;${i ? '' : 'visibility:hidden'}">→ הקודם</button><span style="color:#8a96b0">עמוד ${i + 1} מתוך ${bk.pages.length}</span><button class="go" id="bkNext" style="font-size:21px;padding:10px 26px;background:var(--gold);color:var(--navy);border:none;border-radius:16px;font-weight:800">${last ? 'סוף! ⭐' : 'הבא ←'}</button></div></div>`, () => {
+    $('#bkPrev').onclick = () => { sfx.whoosh(); readBook(bk, i - 1); };
+    $('#bkNext').onclick = () => { sfx.whoosh(); if (!last) return readBook(bk, i + 1); closePanel(); P.read ||= []; const fresh = !P.read.includes(bk.id); if (fresh) P.read.push(bk.id); savePlayer(P); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 30); results('קראת ספר שלם!', fresh ? 3 : 2, `"${bk.title}" — ${fresh ? 'ספר חדש לרשימה שלך!' : 'כיף לקרוא שוב!'}`, () => bonusGame('read', fresh ? 3 : 2)); };
+  });
+  speak(text, voiceOn() || TIER() === 0);
+}
+const SORT_WORDS = ['אבא', 'בית', 'גשם', 'דג', 'הר', 'ורד', 'זית', 'חלה', 'טלית', 'יום', 'כוכב', 'לחם', 'מים', 'נר', 'סוס', 'עץ', 'פרח', 'צדקה', 'קופה', 'רכבת', 'שמש', 'תורה'];
+function startSortBooks() {
+  const tr = TIER(), n = [5, 5, 6, 8][tr];
+  let items;
+  if (tr === 0) items = Array.from({ length: n }, (_, k) => ({ key: k, label: '●'.repeat(k + 1) }));
+  else if (tr === 1) items = ALEF.split('').sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => ALEF.indexOf(a) - ALEF.indexOf(b)).map((c, k) => ({ key: k, label: c }));
+  else items = SORT_WORDS.slice().sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a.localeCompare(b, 'he')).map((w, k) => ({ key: k, label: w }));
+  const cols = ['#e05a4f', '#4a7fc8', '#38b07a', '#f0b941', '#a568c9', '#ff8fb1', '#2f5a9e', '#f08a3a'];
+  const st = { next: 0, miss: 0 }, shuffled = items.map((it, k) => ({ ...it, c: cols[k % cols.length], h: 120 + ((k * 37) % 4) * 14 })).sort(() => Math.random() - 0.5);
+  const how = tr === 0 ? 'מהספר עם הכי מעט נקודות — להכי הרבה' : tr === 1 ? 'לפי סדר האלף־בית' : 'לפי סדר האלף־בית של המילים';
+  openPanel('מסדרים את הספרים על המדף', `<div style="text-align:center;font-weight:700;margin-bottom:8px">${how}</div><div id="sbShelf" style="display:flex;gap:6px;justify-content:center;align-items:flex-end;min-height:170px;border-bottom:10px solid #8a5a3c;padding:0 8px;margin-bottom:14px;flex-direction:row-reverse"></div><div id="sbCart" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:flex-end">${shuffled.map(it => `<button class="spine" data-k="${it.key}" style="background:${it.c};height:${it.h}px">${esc(it.label)}</button>`).join('')}</div><div id="sbMsg" style="text-align:center;min-height:30px;font-weight:800;margin-top:8px"></div>`, b => {
+    b.querySelectorAll('.spine').forEach(btn => btn.onclick = () => {
+      if (+btn.dataset.k === st.next) { st.next++; sfx.pop(); $('#sbShelf').append(btn); btn.onclick = null; btn.classList.add('in');
+        if (st.next === items.length) { sfx.fanfare(); $('#sbMsg').textContent = 'המדף מסודר! 📚'; setTimeout(() => { closePanel(); const stars = st.miss === 0 ? 3 : st.miss <= 2 ? 2 : 1; results('הספרייה מסודרת!', stars, st.miss ? `עם ${st.miss} טעויות קטנות` : 'בלי אף טעות!', () => bonusGame('sort', stars)); }, 1100); } }
+      else { st.miss++; sfx.boop(); btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); $('#sbMsg').textContent = 'לא זה — נסה עוד אחד'; }
+    });
+  });
+}
+// cars driving along the far lane; they wait if someone is on the road
+function carsTick(dt) {
+  for (const c of W.deco.cars || []) { if (c.room !== curRoom) continue; for (const m of c.list) { const p = me.root.position, ahead = m.position.x - p.x; const block = p.z - c.zo > 1.4 && p.z - c.zo < 4.2 && ahead > 1.5 && ahead < 5; if (!block) m.position.x -= dt * 6; if (m.position.x < 27) m.position.x = 99; m.position.y = block ? 0 : Math.sin(performance.now() / 90 + m.position.x) * 0.015; } }
+}
+
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
@@ -1034,7 +1077,7 @@ function update(dt) {
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
-  storyTick(dt); busTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
+  storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);
   // flying objects
@@ -1054,4 +1097,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
