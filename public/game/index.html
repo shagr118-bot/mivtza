@@ -232,6 +232,12 @@ table.rec td:first-child{text-align:right;white-space:nowrap}table.rec td small{
 .coinb{width:64px;height:64px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ffe9a8,#e0b040);font-size:20px;font-weight:900;color:#5a3a00;box-shadow:0 3px 0 #a87f20;cursor:pointer}
 .coin{display:inline-block;min-width:40px;padding:2px 6px;margin:2px;border-radius:20px;background:#f0c860;font-size:18px;font-weight:900}
 .ing{border:0;border-radius:18px;padding:10px 4px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15);transition:transform .1s}.ing span{display:block;font-size:40px}.ing small{font-weight:800;font-size:15px}.ing.lit{transform:scale(1.12);box-shadow:0 0 0 5px #ffd56b,0 3px 0 rgba(0,0,0,.15)}
+
+#sledHud{position:fixed;inset:0;pointer-events:none;z-index:40}
+#sledHud .sh{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:22px;background:rgba(19,33,63,.78);color:#fff;font-weight:800;font-size:24px;padding:8px 22px;border-radius:16px}
+#sledHud .slb{pointer-events:auto;position:absolute;bottom:26px;width:110px;height:110px;border-radius:50%;border:0;background:rgba(255,255,255,.75);font-size:46px;color:#2f5a9e;box-shadow:0 6px 18px rgba(0,0,0,.2);touch-action:none}
+#slLft{left:26px}#slRgt{right:26px}
+body.sledding #book,body.sledding #map,body.sledding #me,body.sledding .chip,body.sledding #guide,body.sledding #notes,body.sledding #prompt,body.sledding #clock{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>

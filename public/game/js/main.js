@@ -375,7 +375,8 @@ const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: '�
 function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
 function playGame(id) {
   if (mode !== 'play' || cine) return; const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
-  ({ snowball: GM.snowball, sled: GM.sled, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
+  if (id === 'sled') return startSled(); if (id === 'memory') return startMemory();
+  ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
 }
 function gameEnd(id, score, stars, text) {
   P.best ||= {}; P.plays ||= {}; const prevFam = familyBest(id), prev = P.best[id] || 0, today = (P.plays[id + ':' + P.gday] || 0) + 1; P.plays[id + ':' + P.gday] = today;
@@ -385,7 +386,9 @@ function gameEnd(id, score, stars, text) {
   if (famRecord) extra += prevFam && !prevFam.me ? ` · 🏆 שברת את השיא של ${prevFam.name}!` : ' · 🏆 שיא משפחתי!'; else if (prevFam && !prevFam.me) extra += ` · השיא המשפחתי: ${prevFam.name} ${prevFam.v}`;
   const coins = stars * 2 + (score > prev && prev ? 3 : 0) + (famRecord ? 5 : 0), coinsNow = today > 8 ? Math.ceil(coins / 2) : coins;
   savePlayer(P);
-  results(stars ? (famRecord ? 'שיא משפחתי! 🏆' : 'כל הכבוד!') : 'כמעט!', stars, text + extra, () => {
+  let chBonus = 0; if (challenge && challenge.game === id) { if (score > challenge.target) { P.chWon ||= {}; P.chWon[challenge.key] = true; chBonus = 10; extra += ` · 🎉 ניצחת באתגר של ${challenge.sib.name}!`; } else extra += ` · באתגר של ${challenge.sib.name} צריך ${challenge.target + 1} — ננסה שוב?`; challenge = null; }
+  results(stars ? (famRecord ? 'שיא משפחתי! 🏆' : chBonus ? 'ניצחת באתגר! 🎉' : 'כל הכבוד!') : 'כמעט!', stars, text + extra, () => {
+    if (chBonus) setTimeout(() => addCoins(chBonus, me.root.position.clone().add(new THREE.Vector3(0, 2.6, 0))), 600);
     if (coinsNow) addCoins(coinsNow, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0)));
     if (stars && !P.done['g_' + id]) { P.done['g_' + id] = true; giveStars(stars); }
     if (famRecord) { sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 40, '#ffd56b'); sfx.fanfare(); }
@@ -396,6 +399,67 @@ async function openRecords() {
   try { if (online) await loadPlayers(); } catch (e) { }
   const fam = players.map(p => p.id === P.id ? P : p), ids = Object.keys(GAMES);
   openPanel('🏆 השיאים של המשפחה', `<div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${ids.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}<small>${GAMES[id].where}</small></td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div><p style="text-align:center;color:#5b6b8b;margin:8px 0 0">כל משחק אפשר לשחק שוב ושוב. שיא חדש = מטבעות בונוס!</p>`);
+}
+/* ---------- the sled run, in the world itself: a long snowy slope beyond the park ---------- */
+const SLX = 320; // far away from the neighbourhood, out of sight
+let sl = null, slopeG = null;
+function buildSlope() {
+  if (slopeG) return slopeG;
+  slopeG = new THREE.Group(); slopeG.visible = false; scene.add(slopeG);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f6f9ff'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#dfe9f6'; x.lineWidth = 2; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(0, i * 22 + 8); x.bezierCurveTo(40, i * 22, 88, i * 22 + 16, 128, i * 22 + 8); x.stroke(); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(6, 40); tx.colorSpace = THREE.SRGBColorSpace;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 240), mat({ map: tx })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; slopeG.add(ground); slopeG.userData.ground = ground; slopeG.userData.tx = tx;
+  for (const sx of [-1, 1]) { const bank = new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 240), T('#ffffff')); bank.position.set(sx * 7.2, 0.3, 0); slopeG.add(bank); }
+  slopeG.userData.pool = { tree: [], star: [], rock: [], side: [] };
+  return slopeG;
+}
+function slopeTree(s = 1) { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.12 * s, 0.16 * s, 0.7 * s, 8), T('#6b4630'), 0, 0.35 * s, 0)); for (let k = 0; k < 3; k++) { const y = (0.8 + k * 0.6) * s, r = (0.95 - k * 0.25) * s; g.add(mesh(new THREE.ConeGeometry(r, 0.95 * s, 10), T('#2f7a52'), 0, y + 0.3 * s, 0)); g.add(mesh(new THREE.ConeGeometry(r * 0.72, 0.34 * s, 10), T('#ffffff'), 0, y + 0.68 * s, 0)); } g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+function slopeStar() { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.16 : 0.38; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: '#ffd24a' })); const g = new THREE.Group(); m.position.y = 0.9; g.add(m); return g; }
+function slopeRock() { const g = new THREE.Group(); g.add(mesh(new THREE.DodecahedronGeometry(0.55), T('#8a96a8'), 0, 0.3, 0, { s: [1.2, 0.7, 1] })); g.add(mesh(new THREE.SphereGeometry(0.45, 10, 8), T('#ffffff'), 0, 0.55, 0, { s: [1.2, 0.35, 1] })); return g; }
+function takeObj(kind) { const pool = slopeG.userData.pool[kind], o = pool.find(q => !q.visible) || (() => { const n = kind === 'tree' || kind === 'side' ? slopeTree(kind === 'side' ? 1.3 + Math.random() * 0.6 : 1) : kind === 'star' ? slopeStar() : slopeRock(); slopeG.add(n); pool.push(n); return n; })(); o.visible = true; return o; }
+function startSled() {
+  if (mode !== 'play' || cine || sl) return;
+  const t = TIER(); buildSlope(); dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on');
+  sl = { t, v: [8, 10, 12, 14][t], acc: [0.12, 0.2, 0.3, 0.4][t], lives: [5, 3, 3, 3][t], stars: 0, d: 0, x: 0, steer: 0, hurt: 0, objs: [], next: 6, back: me.root.position.clone(), end: false };
+  mode = 'sled';
+  fadeDo(() => {
+    slopeG.visible = true; slopeG.position.set(SLX, 0, 0); slopeG.userData.pool.tree.concat(slopeG.userData.pool.star, slopeG.userData.pool.rock, slopeG.userData.pool.side).forEach(o => o.visible = false);
+    me.root.position.set(SLX, 0, 0); me.heading = Math.PI; me.root.rotation.y = Math.PI; me.sit = true; me.sitDrop = 0.32;
+    const sled = new THREE.Group(); sled.add(rbox(0.7, 0.1, 1.3, '#e05a4f', 0, 0.2, 0)); for (const sx of [-0.3, 0.3]) sled.add(rbox(0.06, 0.06, 1.45, '#d7dee8', sx, 0.06, 0.05)); sled.add(rbox(0.7, 0.3, 0.08, '#e05a4f', 0, 0.35, -0.62)); me.root.add(sled); sl.sledM = sled;
+    for (let z = 4; z > -110; z -= 7) for (const sx of [-1, 1]) { const o = takeObj('side'); o.position.set(sx * (9 + Math.random() * 6), 0, z + Math.random() * 3); sl.objs.push({ o, side: true }); }
+    document.body.classList.add('sledding'); const h = document.createElement('div'); h.id = 'sledHud'; h.innerHTML = `<div class="sh"><span id="slS">⭐ 0</span><span id="slL"></span><span id="slD">0 מ׳</span></div><button class="slb" id="slLft">◀</button><button class="slb" id="slRgt">▶</button>`; document.body.append(h);
+    const hold = (el, d) => { el.onpointerdown = e => { e.preventDefault(); sl && (sl.steer = d); }; el.onpointerup = el.onpointerleave = el.onpointercancel = () => { sl && sl.steer === d && (sl.steer = 0); }; };
+    hold(h.querySelector('#slLft'), -1); hold(h.querySelector('#slRgt'), 1);
+    say(me, '', 'יאללה, מתגלשים! 🛷', 1800); sfx.whoosh();
+  }, 450);
+}
+function sledTick(dt) {
+  if (!sl || sl.end || !slopeG.visible || !sl.sledM || !$('#slS')) return;
+  const k = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0), dir = k || sl.steer;
+  sl.v += sl.acc * dt; sl.d += sl.v * dt; sl.x = Math.max(-5.6, Math.min(5.6, sl.x + dir * (5.5 + sl.v * 0.15) * dt)); sl.hurt -= dt;
+  const z = -sl.d; me.root.position.set(SLX + sl.x, 0, z); me.root.rotation.z = -dir * 0.12; me.root.rotation.y = Math.PI;
+  slopeG.userData.ground.position.z = z - 80; slopeG.userData.tx.offset.y = sl.d / 6; slopeG.children.filter(c => c.geometry && c.geometry.type === 'BoxGeometry').forEach(b => b.position.z = z - 80);
+  // new things ahead
+  sl.next -= sl.v * dt;
+  if (sl.next <= 0) { sl.next = (5 + Math.random() * 6) * [1.4, 1.1, 0.95, 0.8][sl.t];
+    const kind = Math.random() < 0.32 ? 'star' : Math.random() < 0.7 ? 'tree' : 'rock', o = takeObj(kind), x = -5 + Math.random() * 10; o.position.set(x, 0, z - 70); o.rotation.y = Math.random() * 6; sl.objs.push({ o, kind, x });
+    if (sl.t >= 2 && Math.random() < 0.35) { const o2 = takeObj('tree'), x2 = Math.abs(x) > 2 ? -x * 0.6 : x + (x > 0 ? -4 : 4); o2.position.set(x2, 0, z - 74); sl.objs.push({ o: o2, kind: 'tree', x: x2 }); } }
+  for (const s of sl.objs) { if (s.side && s.o.position.z > z + 10) s.o.position.z -= 112;
+    if (s.kind === 'star') s.o.rotation.y += dt * 3;
+    if (!s.side && !s.gone && Math.abs(s.o.position.z - z) < 0.75 && Math.abs(s.x - sl.x) < (s.kind === 'star' ? 0.9 : 0.85)) {
+      if (s.kind === 'star') { s.gone = true; s.o.visible = false; sl.stars++; sfx.coin(); sparkle(new THREE.Vector3(SLX + s.x, 1, z), 12, '#ffd24a'); }
+      else if (sl.hurt <= 0) { sl.lives--; sl.hurt = 1.2; sl.v *= 0.6; sfx.boop(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1, 0)), 20, '#ffffff'); say(me, '', sl.lives > 0 ? 'אופס! 😵' : 'נפלתי לשלג! ⛄', 1200); } } }
+  sl.objs = sl.objs.filter(s => { if (!s.side && (s.o.position.z > z + 8 || s.gone)) { s.o.visible = false; return false; } return true; });
+  me.root.visible = sl.hurt <= 0 || Math.floor(performance.now() / 110) % 2 === 0;
+  $('#slS').textContent = `⭐ ${sl.stars}`; $('#slL').textContent = '❤️'.repeat(Math.max(0, sl.lives)); $('#slD').textContent = `${Math.floor(sl.d)} מ׳`;
+  if (sl.lives <= 0) endSled();
+}
+function endSled() {
+  sl.end = true; const score = Math.floor(sl.d) + sl.stars * 10, g = [[80, 160, 260], [120, 240, 380], [160, 320, 500], [200, 400, 650]][sl.t], stars = score >= g[2] ? 3 : score >= g[1] ? 2 : score >= g[0] ? 1 : 0, text = `גלשת ${Math.floor(sl.d)} מטר ואספת ${sl.stars} כוכבים — ${score} נקודות!`;
+  setTimeout(() => fadeDo(() => {
+    const h = $('#sledHud'); if (h) h.remove(); document.body.classList.remove('sledding'); me.root.remove(sl.sledM); me.sit = false; me.root.rotation.z = 0; me.root.visible = true; slopeG.visible = false;
+    me.root.position.copy(sl.back); camTarget.copy(me.root.position); sl = null; mode = 'play'; gameEnd('sled', score, stars, text);
+  }, 450), 900);
 }
 /* ---------- brothers and sisters: everyone who plays is at home too ---------- */
 let sibs = [];
@@ -408,15 +472,21 @@ function makeSiblings() {
     const [room, x, z, h, sit] = at, c = new Char(g, { outfit: p.outfit }); c.root.position.set(x, 0, z); c.heading = h; c.root.rotation.y = h; if (sit) { c.sit = true; c.sitDrop = 0.06; }
     c.root.scale.setScalar(Math.max(0.84, Math.min(1.14, 1 + ((p.age || 9) - (P.age || 9)) * 0.022))); c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(c.root);
     const n = { c, name: p.name, room, fixed: !!sit }; npcs.push(n);
-    const spot = { id: 'sib_' + p.id, kind: 'sib', sib: p, x: x + Math.sin(h) * 0.9, z: z + Math.cos(h) * 0.9, r: 1.1, label: `לדבר עם ${p.name}`, room }; W.spots.push(spot);
+    const spot = { id: 'sib_' + p.id, kind: 'sib', sib: p, x: x + Math.sin(h) * 0.9, z: z + Math.cos(h) * 0.9, r: 1.1, label: `🏆 אתגר מ${p.name}`, room }; W.spots.push(spot);
     sibs.push({ c, n, spot, p });
   }
 }
+let challenge = null; // { sib, game, target }
 function sibTalk(p) {
-  const girl = p.kind === 'girl', recs = Object.entries(p.best || {}).filter(([k, v]) => GAMES[k] && v > 0), [gk, gv] = recs.length ? recs[Math.floor(Math.random() * recs.length)] : [];
-  const lines = [gk ? `השיא שלי ב${GAMES[gk].name}: ${gv}! ${G('נראה אותך', 'נראה אותך')} שובר${G('', 'ת')} אותו 😄` : `עוד לא שברתי שיאים היום. ${G('בוא', 'בואי')} נראה מי יותר טוב בכדורי שלג!`,
-    `${G('ראית', 'ראית')} את החדר ${girl ? 'שלי' : 'שלי'}? יש לי כבר ${((p.inv || []).length)} דברים שקניתי!`, `יש לי ${(p.album || []).length} מדבקות באלבום. כמה יש לך?`, `${P.name}! אחרי שנגמור, ${G('תבוא', 'תבואי')} איתי לגינה?`];
-  const s = sibs.find(x => x.p.id === p.id); if (s) { s.c.setPose('wave', 1); say(s.c, p.name, lines[Math.floor(Math.random() * lines.length)], 3600); }
+  const s = sibs.find(x => x.p.id === p.id); if (!s) return;
+  const recs = Object.keys(GAMES).map(k => [k, (p.best || {})[k] || 0]), withRec = recs.filter(r => r[1] > 0), [gk, target] = withRec.length ? withRec[Math.floor(Math.random() * withRec.length)] : [Object.keys(GAMES)[Math.floor(Math.random() * 5)], 0];
+  const goal = target || [40, 60, 80, 100][TIER()], key = `${p.id}:${gk}:${P.gday}`, won = (P.chWon || {})[key];
+  s.c.setPose('wave', 1); s.c.root.rotation.y = Math.atan2(me.root.position.x - s.c.root.position.x, me.root.position.z - s.c.root.position.z);
+  const line = won ? `כבר ניצחת אותי היום ב${GAMES[gk].name}… 😅 מחר אני אתאמן!` : target ? `${p.kind === 'girl' ? 'אני מאתגרת' : 'אני מאתגר'} אותך! השיא שלי ב${GAMES[gk].name} הוא ${target}. ${G('תצליח', 'תצליחי')} לעבור אותו? 😄` : `בוא${P.kind === 'girl' ? 'י' : ''} נראה אותך ב${GAMES[gk].name}! אם ${G('תעשה', 'תעשי')} יותר מ־${goal} — ${G('ניצחת', 'ניצחת')}!`;
+  say(s.c, p.name, line, 3400);
+  if (won) return;
+  openPanel(`אתגר מ${p.name} ${GAMES[gk].icon}`, `<div style="text-align:center;font-size:20px;line-height:1.5"><div style="font-size:54px">${GAMES[gk].icon}</div><b>${esc(p.name)}</b> ${p.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב<b>${GAMES[gk].name}</b> (${GAMES[gk].where}).<br>צריך לעבור <b style="color:#2f5a9e;font-size:26px">${goal}</b> נקודות.<br><span style="color:#5b6b8b;font-size:17px">ניצחון באתגר = 10 מטבעות בונוס 🪙</span></div><div style="display:flex;gap:12px;justify-content:center;margin-top:14px"><button class="btn" id="chGo" style="background:#9be3a8;font-size:20px">יאללה, ${G('מתחיל', 'מתחילה')}! 💪</button><button class="btn" id="chNo">אחר כך</button></div>`,
+    b => { b.querySelector('#chNo').onclick = closePanel; b.querySelector('#chGo').onclick = () => { closePanel(); challenge = { sib: p, game: gk, target: goal, key }; setTimeout(() => playGame(gk), 250); }; });
 }
 function startGame(p) {
   P = p; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings();
@@ -1405,7 +1475,8 @@ function update(dt) {
     camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
     const dd = mode === 'negel' ? 4.0 : (dist + outK * 5.5) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.27, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
-    if (mode === 'ride' && ride) rideCam();
+    if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4, p.z + 6.2); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); }
+    else if (mode === 'ride' && ride) rideCam();
     else if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
     else if (cine) { // a short close-up, then back
       cine.t += dt; const ss = x => x * x * (3 - 2 * x), k = ss(Math.min(1, cine.t / 0.4)) * ss(Math.min(1, Math.max(0, (cine.dur - cine.t) / 0.5)));
@@ -1416,6 +1487,7 @@ function update(dt) {
   if (seq && seq.cam) { const k = 1 - Math.pow(0.05, dt); seq.cp = (seq.cp || camera.position.clone()).lerp(seq.cam[0], k); seq.cl = (seq.cl || camTarget.clone()).lerp(seq.cam[1], k); camera.position.copy(seq.cp); camera.lookAt(seq.cl); }
   if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
   lightTick(dt);
+  if (mode === 'sled') sledTick(dt);
   W.update(dt, camera.position, me ? me.root.position : null); if (curRoom) npcVis();
   // nearest interactive spot
   if (me && mode === 'play') {
@@ -1450,4 +1522,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
