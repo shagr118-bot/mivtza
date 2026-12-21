@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat, COATS } from './chars.js';
 import { STORIES } from './stories.js';
+import * as GM from './games.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
 import { dressWorld } from './dress.js';
@@ -12,6 +13,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ---------- icons ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2 6.1 20.4l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd56b" stroke="#c98914" stroke-width="1.2"/></svg>';
 const ICON = {
+  water: '<svg viewBox="0 0 24 24"><rect x="10" y="2" width="4" height="14" rx="2" fill="#7cc6ff"/><rect x="9" y="14" width="6" height="8" rx="2" fill="#2f5a9e"/><path d="M10 3h4v4h-4z" fill="#fff"/></svg>',
   meal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="#fff" stroke="#2f5a9e" stroke-width="1.6"/><circle cx="12" cy="13" r="4" fill="#f0b941"/><path d="M3 4v6M5 4v6M3 7h2M4 10v10M20 4c-2 1-2 5 0 6v10" stroke="#2f5a9e" stroke-width="1.4" fill="none"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M15 3a9 9 0 100 18 7 7 0 010-18z" fill="#f0b941"/><circle cx="18" cy="6" r="1" fill="#2f5a9e"/><circle cx="20" cy="11" r=".8" fill="#2f5a9e"/></svg>',
   cart: '<svg viewBox="0 0 24 24"><path d="M3 4h3l2 10h10l2-7H7" fill="none" stroke="#2f5a9e" stroke-width="2"/><circle cx="9" cy="19" r="1.8" fill="#e05a4f"/><circle cx="17" cy="19" r="1.8" fill="#e05a4f"/></svg>',
@@ -43,6 +45,7 @@ const MISSIONS = [
   { id: 'laundry', title: 'סל כביסה לאמא', icon: 'toy', target: 1, stars: 2, req: true },
   { id: 'trash', title: 'להוציא את הזבל לפח', icon: 'cart', target: 1, stars: 2, req: true },
   { id: 'table', title: 'לערוך את השולחן', icon: 'meal', target: 1, stars: 2, req: true },
+  { id: 'brush', title: 'לצחצח שיניים ולהתארגן', icon: 'water', target: 1, stars: 2 },
   { id: 'dinner', title: 'ארוחת ערב עם המשפחה', icon: 'meal', target: 1, stars: 2 },
   { id: 'sleep', title: 'קריאת שמע ולישון', icon: 'moon', target: 1, stars: 2 },
 ];
@@ -142,6 +145,7 @@ const ERR = { // Ima's errands: take something here, bring it there
   trash: { get: 'לקחת את שקית הזבל', give: 'לזרוק לפח הגדול', item: () => { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(0.17, 14, 10), T('#2b3240'), 0, 0, 0, { s: [1, 1.15, 1] })); g.add(mesh(new THREE.ConeGeometry(0.06, 0.12, 8), T('#2b3240'), 0, 0.22, 0)); return g; } },
   table: { get: 'לקחת צלחות', give: 'לערוך את השולחן', item: () => { const g = new THREE.Group(); for (let k = 0; k < 5; k++) g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.025, 20), T('#ffffff'), 0, k * 0.03, 0)); return g; } },
 };
+W.spots.push({ id: 'challah', kind: 'game', game: 'challah', x: 6.0, z: 2.2, r: 0.9, label: '🍞 אופים חלות — משחק', room: 'kitchen' }, { id: 'words', kind: 'game', game: 'words', x: 92.5, z: 33, r: 1.1, label: '🔎 תפזורת מילים — משחק', room: 'library' }, { id: 'cashier', kind: 'game', game: 'cashier', x: 75, z: 34.5, r: 1.1, label: '🧮 לעבוד כקופאי — משחק', room: 'grocery' });
 const ERRSPOT = { plant: [[5.2, 3.9, 'kitchen'], [-4.4, 3.2, 'living']], laundry: [[9.8, -6.2, 'bath'], [5.6, -10.0, 'parents']], trash: [[9.9, 1.0, 'kitchen'], [-3.0, 11.3, 'street']], table: [[8.0, -1.9, 'kitchen'], [1.6, 2.75, 'dining']] };
 const errProps = {};
 for (const [e, [[gx, gz, gr], [dx, dz, dr]]] of Object.entries(ERRSPOT)) {
@@ -242,7 +246,7 @@ function completeMission(id, stars) {
   allDoneCheck(); return true;
 }
 function allDoneCheck() {
-  if (P.alldone !== P.gday && MISSIONS.every(x => !inPlan(x.id) || P.done[x.id])) { P.alldone = P.gday; }
+  if (P.alldone !== P.gday && TODAY().every(id => P.done[id])) { P.alldone = P.gday; }
   if (P.alldone === P.gday && !P.done._all) { P.done._all = true; P.total.alldays++; savePlayer(P); setTimeout(() => { notify('ima', `וואו ${P.name}! סיימת את כל המשימות של היום!`); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 60); }, 1500); }
   checkAch();
 }
@@ -305,7 +309,7 @@ function hud() {
   { const L = levelOf(P.stars || 0), n = CATALOG.filter(i => i.price > 0 && i.lvl <= L && !(P.inv || []).includes(i.id) && i.price <= (P.coins || 0) && !(i.pic === 'tzivosG' && P.kind !== 'girl')).length, b = $('#tDecor'); b.dataset.n = n > 9 ? '9+' : n; b.classList.toggle('hot', n > 0); }
   const ph = phaseIdx();
   const dots = `<li class="phases">${PHASES.map((p, k) => `<span class="${k < ph ? 'ok' : k === ph ? 'now' : ''}" title="${p.title}">${p.icon}</span>`).join('<b></b>')}</li><li class="ptitle">${PHASES[ph].title}</li>`;
-  const list = ph === 3 ? `<li class="idea" style="color:#8a5a0e">⏳ עד הערב (18:30) — זמן שלך!</li>` + FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : PHASES[ph].ms.filter(inPlan).map(id => MISSIONS.find(m => m.id === id)).map(m => {
+  const list = ph === 3 ? FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : PHASES[ph].ms.filter(inPlan).map(id => MISSIONS.find(m => m.id === id)).map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
     if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>אמא תבקש בקרוב</em></li>`;
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
@@ -328,6 +332,7 @@ function openMyBooks() {
     b => b.querySelectorAll('[data-b]').forEach(btn => btn.onclick = () => { closePanel(); setTimeout(() => readBook(STORIES[+btn.dataset.b], 0), 250); }));
 }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'myBooks') { closePanel(); setTimeout(openMyBooks, 200); } });
+$('#tRec').onclick = () => { if (mode === 'play' && !cine) openRecords(); };
 $('#tAlbum').onclick = () => { if (mode === 'play' && !cine) openAlbum(); };
 $('#tClothes').onclick = () => { if (mode !== 'play' || cine) return; if (W.R[curRoom] && W.R[curRoom].bld === 'house') interact(W.spots.find(s => s.kind === 'wardrobe' && s.gender === (P.kind === 'girl' ? 'girl' : 'boy'))); else toast('את הבגדים מחליפים בבית, בארון 🏠', 2400); };
 $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.on ? '1' : '0'); tools(); };
@@ -365,8 +370,56 @@ setTimeout(() => { if (!naturalVoice() && !ttsReady()) $('#voiceTip').style.disp
 $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
+/* ---------- the neighbourhood games and the family records ---------- */
+const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' } };
+function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
+function playGame(id) {
+  if (mode !== 'play' || cine) return; const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
+  ({ snowball: GM.snowball, sled: GM.sled, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
+}
+function gameEnd(id, score, stars, text) {
+  P.best ||= {}; P.plays ||= {}; const prevFam = familyBest(id), prev = P.best[id] || 0, today = (P.plays[id + ':' + P.gday] || 0) + 1; P.plays[id + ':' + P.gday] = today;
+  let extra = '';
+  if (score > prev) { P.best[id] = score; if (prev) extra += ` · שיא אישי חדש! (היה ${prev})`; }
+  const famRecord = score > 0 && (!prevFam || (score > prevFam.v)) && players.length > 1;
+  if (famRecord) extra += prevFam && !prevFam.me ? ` · 🏆 שברת את השיא של ${prevFam.name}!` : ' · 🏆 שיא משפחתי!'; else if (prevFam && !prevFam.me) extra += ` · השיא המשפחתי: ${prevFam.name} ${prevFam.v}`;
+  const coins = stars * 2 + (score > prev && prev ? 3 : 0) + (famRecord ? 5 : 0), coinsNow = today > 8 ? Math.ceil(coins / 2) : coins;
+  savePlayer(P);
+  results(stars ? (famRecord ? 'שיא משפחתי! 🏆' : 'כל הכבוד!') : 'כמעט!', stars, text + extra, () => {
+    if (coinsNow) addCoins(coinsNow, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0)));
+    if (stars && !P.done['g_' + id]) { P.done['g_' + id] = true; giveStars(stars); }
+    if (famRecord) { sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 40, '#ffd56b'); sfx.fanfare(); }
+    hud(); savePlayer(P); checkAch();
+  });
+}
+async function openRecords() {
+  try { if (online) await loadPlayers(); } catch (e) { }
+  const fam = players.map(p => p.id === P.id ? P : p), ids = Object.keys(GAMES);
+  openPanel('🏆 השיאים של המשפחה', `<div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${ids.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}<small>${GAMES[id].where}</small></td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div><p style="text-align:center;color:#5b6b8b;margin:8px 0 0">כל משחק אפשר לשחק שוב ושוב. שיא חדש = מטבעות בונוס!</p>`);
+}
+/* ---------- brothers and sisters: everyone who plays is at home too ---------- */
+let sibs = [];
+const SIB_AT = { girl: [['girls', -2.1, -7.3, 0.4, false], ['dining', -0.6, -0.05, 0, true], ['living', -6.2, 3.4, -0.8, false]], boy: [['boys', -8.4, -7.2, -0.3, false], ['dining', 1.6, 2.05, Math.PI, true], ['living', -6.6, 1.2, 2.6, false]] };
+function makeSiblings() {
+  for (const s of sibs) { scene.remove(s.c.root); const i = npcs.indexOf(s.n); if (i >= 0) npcs.splice(i, 1); const j = W.spots.indexOf(s.spot); if (j >= 0) W.spots.splice(j, 1); }
+  sibs = []; const used = new Set();
+  for (const p of players.filter(q => q.id !== P.id)) {
+    const g = p.kind === 'girl' ? 'girl' : 'boy', at = [...SIB_AT[g], ...SIB_AT[g === 'girl' ? 'boy' : 'girl']].find(a => !used.has(a[0] + a[1])); if (!at) break; used.add(at[0] + at[1]);
+    const [room, x, z, h, sit] = at, c = new Char(g, { outfit: p.outfit }); c.root.position.set(x, 0, z); c.heading = h; c.root.rotation.y = h; if (sit) { c.sit = true; c.sitDrop = 0.06; }
+    c.root.scale.setScalar(Math.max(0.84, Math.min(1.14, 1 + ((p.age || 9) - (P.age || 9)) * 0.022))); c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(c.root);
+    const n = { c, name: p.name, room, fixed: !!sit }; npcs.push(n);
+    const spot = { id: 'sib_' + p.id, kind: 'sib', sib: p, x: x + Math.sin(h) * 0.9, z: z + Math.cos(h) * 0.9, r: 1.1, label: `לדבר עם ${p.name}`, room }; W.spots.push(spot);
+    sibs.push({ c, n, spot, p });
+  }
+}
+function sibTalk(p) {
+  const girl = p.kind === 'girl', recs = Object.entries(p.best || {}).filter(([k, v]) => GAMES[k] && v > 0), [gk, gv] = recs.length ? recs[Math.floor(Math.random() * recs.length)] : [];
+  const lines = [gk ? `השיא שלי ב${GAMES[gk].name}: ${gv}! ${G('נראה אותך', 'נראה אותך')} שובר${G('', 'ת')} אותו 😄` : `עוד לא שברתי שיאים היום. ${G('בוא', 'בואי')} נראה מי יותר טוב בכדורי שלג!`,
+    `${G('ראית', 'ראית')} את החדר ${girl ? 'שלי' : 'שלי'}? יש לי כבר ${((p.inv || []).length)} דברים שקניתי!`, `יש לי ${(p.album || []).length} מדבקות באלבום. כמה יש לך?`, `${P.name}! אחרי שנגמור, ${G('תבוא', 'תבואי')} איתי לגינה?`];
+  const s = sibs.find(x => x.p.id === p.id); if (s) { s.c.setPose('wave', 1); say(s.c, p.name, lines[Math.floor(Math.random() * lines.length)], 3600); }
+}
 function startGame(p) {
-  const savedGm = p.gm; P = p; resetDay(); gm = savedGm ?? 7 * 60; savePlayer(P);
+  P = p; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings();
   if (me) scene.remove(me.root);
   const k = K(); makeMe(); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; me.root.rotation.y = 0.3;
   P.room = Object.assign(defaultRoom(P.kind === 'girl' ? 'girl' : 'boy'), P.room || {}); P.inv ||= [];
@@ -435,7 +488,7 @@ function interact(over) {
   const pos = new THREE.Vector3(s.x, 1.5, s.z);
   const wp = s.mesh ? s.mesh.getWorldPosition(new THREE.Vector3()) : s.at ? s.at : s.look ? new THREE.Vector3(s.look.x, s.look.y, s.look.z) : pos;
   if (!over) face(wp);
-  if (s.kind === 'bus') { if (s.wait) boardBus(s); else { const nb = nextBus(s.stop); toast(`קו 5 — כל רבע שעה. האוטובוס הבא ב־${hhmm(nb)}, עוד ${Math.max(1, Math.ceil(nb - gm))} דקות`, 3000); } return; }
+  if (s.kind === 'bus') { if (s.wait) boardBus(s); else toast(`קו 5 ${LINES[lineFrom(s.stop)].name} — ${busEta(lineFrom(s.stop))}`, 3000); return; }
   if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
   if (s.kind === 'coat') { P.coatOn = !P.coatOn; savePlayer(P); closeUp(me.root.position.clone().add(new THREE.Vector3(0, 1.0, 0)), { dist: 2.4, h: 0.5, ang: 0.3, dur: 1.4 }); sfx.whoosh(); setTimeout(() => { dressCoat(); me.bounce(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 20); sfx.pop(); portrait(); }, 350); return; }
   if (s.kind === 'errget') { takeItem(s.err); const to = W.rooms.find(r => r.id === [].concat(W.spots.find(q => q.id === s.err + '_give').room)[0]).name; toast(`${ERR[s.err].give.replace(/^ל/, 'עכשיו ל')} — ${to}`, 2600); return; }
@@ -445,6 +498,11 @@ function interact(over) {
     if (e === 'plant') say(me, '', 'שתה, עציץ! 💧', 1600);
     if (e === 'table') say(me, '', 'השולחן ערוך! 🍽️', 1600);
     setTimeout(() => completeMission(e, MISSIONS.find(m => m.id === e).stars), 500); return; }
+  if (s.kind === 'sib') { sibTalk(s.sib); return; }
+  if (s.kind === 'game') { playGame(s.game); return; }
+  if (s.kind === 'brush') { if (P.done.brush) { say(me, '', 'כבר צחצחתי היום ✨', 1600); return; } mode = 'seq'; closeUp(new THREE.Vector3(8.2, 1.4, -9.0), { dist: 1.8, h: 0.2, ang: Math.PI / 2, dur: 3.2 }); me.setPose('kiss', 2.6); sfx.whoosh();
+    for (let k = 0; k < 8; k++) setTimeout(() => { sparkle(me.root.position.clone().add(new THREE.Vector3(-0.15, 1.35, 0)), 6, '#ffffff'); sfx.pop(); }, 300 + k * 300);
+    setTimeout(() => { mode = 'play'; say(me, '', 'שיניים נקיות, פנים רחוצות — מוכנ' + G('', 'ה') + ' ליום! ✨', 2400); completeMission('brush', 2); }, 2900); return; }
   if (s.kind === 'quiz') { startQuiz(); return; }
   if (s.kind === 'dinner') { startDinner(); return; }
   if (s.kind === 'sleep') { startSleep(); return; }
@@ -685,16 +743,16 @@ function imaGoTo(room) {
 }
 function nextRequest() { const ph = phaseIdx(), away = ['street', 'cheder', 'gschool', 'library', 'grocery'].includes(curRoom); const allowed = ph === 0 ? ['bottle'] : ph === 2 && !away ? ['shop', 'shoes'] : []; return allowed.find(id => !P.req[id] && !P.done[id]); }
 const REQ_TXT = { toys: 'לסדר את החדר 🧸', bottle: 'בקבוק חלב לשמוליק 🍼', plant: 'להשקות את העציץ בסלון 🪴', shop: 'קניות קטנות בסופר 🛒', shoes: 'להביא למאיר את הנעליים 👟', laundry: 'להביא לי את סל הכביסה מחדר הרחצה 🧺', trash: 'להוציא את שקית הזבל לפח שבחוץ 🗑️', table: 'לערוך את השולחן לארוחת הערב 🍽️' };
-const reqsOf = ph => PHASES[ph].ms.filter(id => planDay().ids.includes(id) || (ph === 0 && id === 'toys'));
+const reqsOf = ph => PHASES[ph].ms.filter(id => planDay().ids.includes(id));
 const reqLine = ph => reqsOf(ph).map(id => REQ_TXT[id]).join(', ');
 function storyTick(dt) { // Ima asks a few sensible things each day (said once, in the plan) and goes about her day in the house
   if (!P || !me) return;
   const ph = phaseIdx(); let ch = false;
-  for (const id of reqsOf(Math.min(ph, 4))) if (MISSIONS.find(m => m.id === id).req && !P.req[id] && ph !== 1 && ph !== 3) { P.req[id] = true; ch = true; }
+  for (const id of reqsOf(2)) if (!P.req[id] && ph >= 2) { P.req[id] = true; ch = true; }
   if (ch) { hud(); savePlayer(P); }
   if (P.pendingSticker && mode === 'play' && !cine && !seq && !$('#panel').classList.contains('on')) { const [id, why] = P.pendingSticker; P.pendingSticker = null; savePlayer(P); const st = STICKERS.find(x => x[0] === id); if (st) setTimeout(() => { if (mode === 'play') showSticker(st, why); else P.pendingSticker = [id, why]; }, 1500); }
   if (seq) return;
-  const want = ph === 2 && P.req.laundry && !P.done.laundry ? 'parents' : ph === 3 ? 'living' : ph === 4 && P.done.dinner ? 'living' : 'kitchen';
+  const want = ph === 2 && P.req.laundry && !P.done.laundry ? 'parents' : ph === 3 ? 'living' : 'kitchen';
   if ((!NPC.ima.present || NPC.ima.room !== want) && curRoom !== want && curRoom !== NPC.ima.room) imaGoTo(want);
   for (const [e, pr] of Object.entries(errProps)) pr.visible = !!P.req[e] && !P.done[e] && carry !== e && W.roomShown([].concat(W.spots.find(q => q.id === e + '_get').room)[0]);
 }
@@ -785,7 +843,7 @@ const hhmm = m => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60
 const LINES = { toSchool: { off: 0, from: 'home', to: 'school', name: 'לבתי הספר' }, toHome: { off: 7, from: 'school', to: 'home', name: 'הביתה' } };
 const nextSlot = (L, from = gm) => { const o = LINES[L].off; return Math.ceil((from - o) / 15) * 15 + o; };
 const lineFrom = stop => stop === 'home' ? 'toSchool' : 'toHome';
-let ride = null, busOver = {}, busGoal = null, busWarned = {}, trips = [], spawned = {};
+let ride = null, busOver = {}, busGoal = null, busWarned = {}, trips = [], spawned = {}, busClock = {};
 const BUS_V = 9;
 function routeInfo(b) { if (b.len) return b; b.cum = [0]; for (let i = 1; i < b.route.length; i++) b.cum.push(b.cum[i - 1] + Math.hypot(b.route[i][0] - b.route[i - 1][0], b.route[i][1] - b.route[i - 1][1])); b.len = b.cum[b.cum.length - 1]; return b; }
 function routeAt(b, d) { let i = 1; while (i < b.route.length - 1 && b.cum[i] < d) i++; const [x0, z0] = b.route[i - 1], [x1, z1] = b.route[i], seg = b.cum[i] - b.cum[i - 1], k = seg ? Math.min(1, Math.max(0, (d - b.cum[i - 1]) / seg)) : 0; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, ry: Math.atan2(-(z1 - z0), x1 - x0) }; }
@@ -793,23 +851,29 @@ function busTick(dt) {
   dayClock(dt);
   if (!P || !W.deco.buses.toSchool) return;
   const live = mode === 'play' || mode === 'ride';
-  for (const L of Object.keys(LINES)) { // a new bus sets out a little before its time
-    const slot = nextSlot(L, gm - 0.5); if (gm >= slot - 1.2 && spawned[L] !== slot && !trips.some(t => t.L === L)) { spawned[L] = slot; const b = routeInfo(W.deco.buses[L]); trips.push({ L, b, slot, d: 0, v: BUS_V, dwell: 0, stop: 1, left: {} }); }
+  for (const L of Object.keys(LINES)) { // a bus on each line every ~40 seconds
+    if (live) busClock[L] = (busClock[L] ?? (L === 'toSchool' ? 3 : 18)) - dt;
+    if (busClock[L] <= 0 && !trips.some(t => t.L === L)) { busClock[L] = 40; const b = routeInfo(W.deco.buses[L]); trips.push({ L, b, slot: performance.now(), d: 0, v: BUS_V, dwell: 0, stop: 1, left: {} }); }
   }
   for (let i = trips.length - 1; i >= 0; i--) {
     const t = trips[i], b = t.b; if (!live) continue;
     const stops = Object.entries(b.stops).map(([id, k]) => ({ id, d: b.cum[k] })).sort((p, q) => p.d - q.d), next = stops.find(s => s.d > t.d + 0.01 || (Math.abs(s.d - t.d) < 0.02 && t.dwell > 0));
-    if (t.dwell > 0) { t.dwell -= dt; t.door = Math.min(1, (t.door || 0) + dt * 2); if (t.dwell <= 0) { t.door = 0; t.left[t.at] = true; t.v = 0.5; const st = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); if (!ride && st && t.at === LINES[t.L].from && Math.hypot(me.root.position.x - st.x, me.root.position.z - st.z) < 16 && busWarned[t.L] !== t.slot) { busWarned[t.L] = t.slot; sfx.boop(); setTimeout(() => sfx.boop(), 200); toast(`אוי! האוטובוס יצא 🚌💨 הבא ב־${hhmm(nextSlot(t.L, gm + 1))}`, 3400); } t.at = null; } }
+    if (t.dwell > 0) { t.dwell -= dt; t.door = Math.min(1, (t.door || 0) + dt * 2); if (t.dwell <= 0) { t.door = 0; t.left[t.at] = true; t.v = 0.5; const st = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); if (!ride && st && t.at === LINES[t.L].from && Math.hypot(me.root.position.x - st.x, me.root.position.z - st.z) < 16 && busWarned[t.L] !== t.slot) { busWarned[t.L] = t.slot; sfx.boop(); setTimeout(() => sfx.boop(), 200); toast('אוי! האוטובוס יצא 🚌💨 הבא יגיע עוד מעט', 3400); } t.at = null; } }
     else {
       let v = Math.min(BUS_V, t.v + dt * 4); if (next) { const rest = next.d - t.d; v = Math.min(v, Math.max(1.2, rest * 1.1)); if (rest < 0.08 && !t.left[next.id]) { t.d = next.d; t.at = next.id; t.dwell = next.id === LINES[t.L].from ? 7 : 3.5; v = 0; arriveStop(t); } }
       t.v = v; t.d += v * dt; if (t.d >= b.len) { trips.splice(i, 1); b.g.visible = false; continue; }
     }
     const p = routeAt(b, t.d); b.g.visible = true; b.g.position.set(p.x, t.dwell > 0 || t.v < 1 ? 0 : Math.sin(performance.now() / 70) * 0.02, p.z); let dr = p.ry - b.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); b.g.rotation.y += dr * Math.min(1, dt * 5); b.door.position.x = 2.0 - (t.door || 0) * 1.3;
   }
-  for (const s of W.spots) if (s.kind === 'bus') { const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); s.wait = !!t && !ride; s.label = s.wait ? `לעלות לאוטובוס — קו 5 ${LINES[L].name}` : `תחנה — קו 5 ${LINES[L].name} ב־${hhmm(nextSlot(L))}`; }
+  for (const s of W.spots) if (s.kind === 'bus') { const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); s.wait = !!t && !ride; s.label = s.wait ? `לעלות לאוטובוס — קו 5 ${LINES[L].name}` : `תחנה — קו 5 ${LINES[L].name} (${busEta(L)})`; }
   const out = curRoom === 'street', ck = $('#clock'); ck.classList.toggle('on', out && mode !== 'menu' && !!me);
-  if (out && me) { const p = me.root.position, st = W.spots.filter(q => q.kind === 'bus').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], L = lineFrom(st.stop), nb = nextSlot(L), mins = Math.max(0, Math.ceil(nb - gm)); ck.innerHTML = `🕗 ${hhmm(gm)} <small>🚌 קו 5 ${LINES[L].name}: ${st.wait ? 'בתחנה עכשיו!' : `ב־${hhmm(nb)} (עוד ${mins} דק׳)`}</small>`; }
+  if (out && me) { const p = me.root.position, st = W.spots.filter(q => q.kind === 'bus').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], L = lineFrom(st.stop); ck.innerHTML = `🚌 קו 5 ${LINES[L].name}<small>${st.wait ? 'בתחנה עכשיו!' : busEta(L)}</small>`; }
   if (mode === 'ride' && ride) rideTick(dt);
+}
+function busEta(L) {
+  const st = LINES[L].from, t = trips.find(q => q.L === L), b = routeInfo(W.deco.buses[L]), d1 = b.cum[b.stops[st]];
+  const sec = t && t.d < d1 ? (d1 - t.d) / BUS_V + 1 : (busClock[L] || 0) + d1 / BUS_V + 2;
+  return `מגיע עוד כ־${Math.max(1, Math.round(sec))} שניות`;
 }
 function arriveStop(t) { sfx.boop(); if (ride && ride.trip === t && t.at === LINES[t.L].to) { const s = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); ride.trip.dwell = Math.max(ride.trip.dwell, 2.2); setTimeout(() => alight(s), 700); } }
 function alight(s) {
@@ -820,7 +884,7 @@ function boardBus(s) {
   const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); if (!t) return;
   mode = 'ride'; dropCarry(); me.root.visible = false; $('#prompt').classList.remove('on'); sfx.pop(); moveTo = null; autoNav = false;
   ride = { trip: t, from: s.stop }; t.dwell = Math.min(t.dwell, 1.2);
-  const onTime = L === 'toSchool' && busGoal === t.slot && !P.done.ontime;
+  const onTime = false;
   toast(onTime ? 'עלית בזמן לאוטובוס! 🚌' : 'נוסעים! 🚌', 2200);
   if (onTime) { P.done.ontime = true; setTimeout(() => giveStars(2, t.b.g.position.clone().add(new THREE.Vector3(0, 4, 0))), 500); }
 }
@@ -829,39 +893,35 @@ function rideCam() { }
 const nextBus = (stop, from = gm) => nextSlot(stop === 'school' ? 'toHome' : 'toSchool', from);
 
 /* ---------- the day in order: morning at home → school → afternoon → free time ---------- */
+const HELPS = ['bottle', 'plant', 'shop', 'shoes', 'laundry', 'trash', 'table'];
 const PHASES = [
-  { id: 'morning', icon: '☀️', title: '☀️ בוקר בבית', ms: ['negel', 'mezuzah', 'toys', 'bottle', 'plant'] },
-  { id: 'school', icon: '🏫', title: '🏫 הולכים לבית הספר', ms: ['school'] },
-  { id: 'afternoon', icon: '🌇', title: '🌇 אחר הצהריים', ms: ['shop', 'shoes', 'laundry', 'trash', 'tzedakah'] },
+  { id: 'morning', icon: '☀️', title: '☀️ בוקר טוב', ms: ['negel', 'brush'] },
+  { id: 'school', icon: '🏫', title: '🏫 לבית הספר', ms: ['school'] },
+  { id: 'help', icon: '💛', title: '💛 עוזרים לאמא', ms: HELPS },
   { id: 'free', icon: '🎈', title: '🎈 זמן חופשי — מה בא לך?', ms: [] },
-  { id: 'evening', icon: '🌙', title: '🌙 ערב בבית', ms: ['table', 'dinner', 'sleep'] },
 ];
-const EVENING = 18 * 60 + 30;
-const FREE_IDEAS = ['📚 לקרוא סיפור בספרייה', '⛄ לבנות איש שלג בגינה', '🧠 משחק זיכרון בסלון', '🎨 לקשט את החדר שלי', '🍭 לקנות משהו טעים בסופר', '🔤 תופסים אותיות בבית הספר'];
+const FREE_IDEAS = ['🎨 לקשט את החדר שלי', '⛄ בגינה: איש שלג, כדורי שלג, מזחלות', '🧮 בסופר: קניות וקופאי', '🔎 בספרייה: סיפורים ותפזורת', '🍞 במטבח: אופים חלות', '🧠 בסלון: משחק זיכרון', '🏆 לשבור שיא של האחים!', '😴 כשמתעייפים — קריאת שמע ולישון במיטה'];
 let lastPhase = null;
 function planDay() { // Ima's requests for today: a few, sensible, a little different every day
   if (P.plan && P.plan.day === P.gday) return P.plan;
-  let q = (P.gday || 1) * 7919 + (P.id || '').length * 31; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
-  const one = a => a[Math.floor(r() * a.length)];
-  const aft = ['shoes', 'laundry', 'trash'].sort(() => r() - 0.5).slice(0, (P.gday || 1) % 3 === 0 ? 2 : 1);
-  P.plan = { day: P.gday, ids: [one(['bottle', 'plant', 'bottle']), 'shop', ...aft, ...(r() < 0.6 ? ['table'] : [])] }; return P.plan;
+  if (!P.helpBag || !P.helpBag.length) { const last = P.plan && P.plan.ids[0]; P.helpBag = HELPS.slice().sort(() => Math.random() - 0.5); if (P.helpBag[0] === last) P.helpBag.push(P.helpBag.shift()); }
+  P.plan = { day: P.gday, ids: [P.helpBag.shift()] }; savePlayer(P); return P.plan;
 }
 const inPlan = id => { const m = MISSIONS.find(x => x.id === id); return !m || !m.req || planDay().ids.includes(id); };
-const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => inPlan(id) && !P.done[id])) return i; return P.done._eve || gm >= EVENING ? 4 : 3; };
+const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => inPlan(id) && !P.done[id])) return i; return 3; };
+const TODAY = () => ['negel', 'brush', 'school', planDay().ids[0], 'sleep'];
 function onPhase(ph) {
   if (!P || mode === 'menu') return; sfx.fanfare();
-  if (ph === 1) { busGoal = nextBus('home', gm + 3); notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס יוצא ב־${hhmm(busGoal)} מהתחנה ליד הבית. אפשר גם ללכת ברגל 🚶`, 7000); }
-  if (ph === 2) { notify('ima', `כל הכבוד על השיעור! 🌟 כש${G('תחזור', 'תחזרי')}, יש לי כמה בקשות: ${reqLine(2)}. תודה מראש 😊`, 8000); }
-  if (ph === 4) { P.done._eve = true; savePlayer(P); NPC.abba.present = true; enterRoom(curRoom, true); notify('ima', planDay().ids.includes('table') ? `${P.name}, ערב טוב! ארוחת הערב כמעט מוכנה — ${G('תעזור', 'תעזרי')} לי לערוך את השולחן? הצלחות במטבח 🍽️` : `${P.name}, ערב טוב! ארוחת הערב מוכנה — ${G('בוא', 'בואי')} לפינת האוכל 🍽️`, 8000); }
-  if (ph === 3) notify('both', `איזה יום! סיימת את כל המשימות. עכשיו זמן חופשי — ספרייה, איש שלג, משחק זיכרון או לקשט את החדר`, 8000);
+  if (ph === 1) notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס מגיע לתחנה ליד הבית כל כמה דקות, ואפשר גם ללכת ברגל 🚶`, 7000);
+  if (ph === 2) notify('ima', `כל הכבוד על השיעור! 🌟 כש${G('תחזור', 'תחזרי')} הביתה, בקשה אחת קטנה: ${reqLine(2)}. תודה 😊`, 8000);
+  if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
 }
 /* ---------- the clock of the game day, and its light ---------- */
 const RATE = [1 / 4, 1 / 4, 1 / 3, 1 / 1.5, 1 / 3], CAP = [8 * 60 + 40, 12 * 60 + 50, 17 * 60 + 45, 24 * 60, 21 * 60 + 30];
 let lastMin = -1;
-function dayClock(dt) {
-  if (!P || seq || !(mode === 'play' || mode === 'ride')) return;
-  const ph = phaseIdx(); if (gm < CAP[ph]) gm = Math.min(CAP[ph], gm + dt * RATE[ph]);
-  if (Math.floor(gm) !== lastMin) { lastMin = Math.floor(gm); hud(); }
+function dayClock(dt) { // no running clock: it is day until you go to bed
+  if (!P || seq || mode === 'seq') return; gm = 9 * 60;
+  if ((lastMin += dt) > 3) { lastMin = 0; hud(); }
 }
 const LIGHT = { // sun colour, sun strength, sky colour, ground colour, sky strength
   night: ['#7d8fd0', 0.25, '#7f8fc0', '#3a3040', 0.55], dawn: ['#ffc89a', 1.8, '#d8e0f5', '#a88a6a', 1.4], day: ['#ffe4c0', 2.6, '#e4ecff', '#b89470', 1.7],
@@ -892,7 +952,7 @@ function startDinner() {
   fadeDo(() => {
     sitAt(me, 0.5, -0.05, 0); sitAt(abba, 2.55, 1.0, -Math.PI / 2); sitAt(ima, -1.55, 1.0, Math.PI / 2); sitAt(meir, 1.6, 2.05, Math.PI, 0.02);
     npcs[2].room = 'dining'; NPC.abba.present = true; NPC.ima.room = 'dining'; NPC.ima.present = true; npcs[1].room = 'dining'; npcs[0].fixed = npcs[1].fixed = true;
-    enterRoom('dining', true); gm = Math.max(gm, 18 * 60 + 45);
+    enterRoom('dining', true);
     seq.cam = [new THREE.Vector3(0.9, 3.4, 4.3), new THREE.Vector3(0.5, 0.7, 0.9)];
   });
   const pn = W.deco.quiz && W.deco.quiz.own && W.deco.quiz.name, learned = pn ? `למדנו על פרשת ${pn}!` : 'למדנו דברים מעניינים!';
@@ -908,7 +968,7 @@ function endDinner() {
   abba.root.position.copy(s.abba[0]); abba.heading = s.abba[1]; abba.sitDrop = s.abba[2]; npcs[2].room = s.abba[3]; abba.root.rotation.y = abba.heading; abba.sit = true;
   meir.sit = false; meir.root.position.copy(s.meir[0]); meir.heading = s.meir[1]; npcs[1].room = s.meir[2]; npcs[0].fixed = npcs[1].fixed = false;
   ima.sit = false; NPC.ima.present = false; ima.root.visible = false; enterRoom('dining', true); mode = 'play'; camTarget.copy(me.root.position);
-  gm = Math.max(gm, 19 * 60 + 30); completeMission('dinner', 2);
+  completeMission('dinner', 2);
   setTimeout(() => notify('ima', `איזו ארוחה נעימה! עכשיו — ${G('לך', 'לכי')} לחדר, קריאת שמע ולישון. מחר יום חדש 🌙`, 7000), 2200);
 }
 function startSleep() {
@@ -932,8 +992,8 @@ function night() {
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 900); }, 4200);
 }
 function newDay() {
-  P.gday = (P.gday || 1) + 1; P.done = {}; P.prog = {}; P.kissed = {}; P.req = {}; P.treats = 0; P.gave = false;
-  gm = 7 * 60; lastPhase = 0; lastMin = -1; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {};
+  P.gday = (P.gday || 1) + 1; P.done = {}; P.prog = {}; P.plays = {}; P.kissed = {}; P.req = {}; P.treats = 0; P.gave = false;
+  gm = 9 * 60; lastPhase = 0; lastMin = 0; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {};
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
   seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
   NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
@@ -1079,7 +1139,7 @@ function quizEnd() {
   schoolDone(stars, ok);
 }
 function schoolDone(stars, coins) {
-  if (!P.done.school && stars) { completeMission('school', stars); if (gm < 13 * 60) setTimeout(() => { gm = 13 * 60; toast('הלימודים נגמרו — השעה 13:00. אפשר לנסוע הביתה 🚌', 3600); }, 2600); }
+  if (!P.done.school && stars) completeMission('school', stars);
   else if (stars) toast('כבר קיבלת כוכבים על השיעור היום — אבל היה כיף!');
   const pay = P.done.schoolPaid ? 0 : coins; P.done.schoolPaid = true;
   if (pay > 0) setTimeout(() => { addCoins(pay, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); toast(`פרס מ${tName()}: ${pay} מטבעות`, 2400); }, 1200);
@@ -1233,9 +1293,9 @@ function endSnow(ok) {
   else setTimeout(() => { g.built.forEach(b => scene.remove(b)); if (g.dress) scene.remove(g.dress); }, 60000); // it melts after a minute
   results(ok ? 'איזה איש שלג!' : 'נגמר הזמן', stars, ok ? 'בנית איש שלג משלך!' : 'אפשר לנסות שוב', () => bonusGame('snow', stars));
 }
-function bonusGame(id, stars) { // the extra games: stars once a day, coins every time (fewer after the first)
-  if (!stars) return; const first = !P.done['b_' + id]; P.done['b_' + id] = true;
-  if (!first) { toast('כבר קיבלת פרס על המשחק הזה היום — מחר יש שוב!', 2600); return; } giveStars(stars); addCoins(stars, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); hud(); savePlayer(P); checkAch();
+function bonusGame(id, stars) { // the smaller games: coins every time you play, stars the first time each day
+  if (!stars) return; const first = !P.done['b_' + id]; P.done['b_' + id] = true; P.plays ||= {}; const n = P.plays[id + ':' + P.gday] = (P.plays[id + ':' + P.gday] || 0) + 1;
+  if (first) giveStars(stars); addCoins(n > 8 ? 1 : stars * 2, me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0))); sfx.coin(); hud(); savePlayer(P); checkAch();
 }
 
 /* ---------- memory cards ---------- */
@@ -1248,7 +1308,7 @@ function startMemory() {
     b.querySelectorAll('.mc').forEach(c => c.onclick = () => {
       if (st.lock || c.classList.contains('up')) return; c.classList.add('up'); sfx.pop(); st.open.push(c);
       if (st.open.length < 2) return; st.moves++; $('#memS').textContent = `מהלכים: ${st.moves}`; const [a, d] = st.open; st.open = [];
-      if (a.dataset.e === d.dataset.e) { st.found++; setTimeout(() => { a.classList.add('ok'); d.classList.add('ok'); sfx.star(); }, 200); if (st.found === st.pairs) setTimeout(() => { closePanel(); const extra = st.moves - st.pairs, stars = extra <= st.pairs * 0.6 ? 3 : extra <= st.pairs * 1.3 ? 2 : 1; results('מצאת את כל הזוגות!', stars, `ב־${st.moves} מהלכים`, () => bonusGame('memory', stars)); }, 900); }
+      if (a.dataset.e === d.dataset.e) { st.found++; setTimeout(() => { a.classList.add('ok'); d.classList.add('ok'); sfx.star(); }, 200); if (st.found === st.pairs) setTimeout(() => { closePanel(); const extra = st.moves - st.pairs, stars = extra <= st.pairs * 0.6 ? 3 : extra <= st.pairs * 1.3 ? 2 : 1; gameEnd('memory', Math.max(10, st.pairs * 12 - extra * 4), stars, `מצאת את כל ${st.pairs} הזוגות ב־${st.moves} מהלכים!`); }, 900); }
       else { st.lock = true; setTimeout(() => { a.classList.remove('up'); d.classList.remove('up'); st.lock = false; }, 850); }
     });
   });
@@ -1361,7 +1421,7 @@ function update(dt) {
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
-    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 4 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
@@ -1390,4 +1450,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

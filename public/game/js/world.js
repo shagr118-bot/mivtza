@@ -429,6 +429,7 @@ export function buildWorld(scene) {
     { const g = onWall(r, 'e', -7.5, 1.3); CY(g, 0.02, 0.02, 1.0, '#c7d3df', 0, 0, 0.08, { rz: Math.PI / 2 }); B(g, 0.38, 0.6, 0.05, '#ff8fb1', -0.22, -0.3, 0.08); B(g, 0.38, 0.6, 0.05, '#7cc6ff', 0.22, -0.3, 0.08); }
     { const p = put(r, 10.4, -6.0, 0, [0.5, 0.5]); CY(p, 0.24, 0.2, 0.5, '#e9dcc6', 0, 0.25, 0); for (const [c, x] of [['#7cc6ff', -0.05], ['#ffffff', 0.08]]) SP(p, 0.12, c, x, 0.5, 0); }
     rug(r, 9.25, -10.35, 1.2, 0.6, '#7cc6ff', '#bfe6ff');
+    spots.push({ id: 'brush', kind: 'brush', x: 8.65, z: -9.0, r: 0.8, label: 'לצחצח שיניים ולהתארגן 🪥', room: 'bath' });
     windowOn(r, 'n', 9.25, 0.7, 0.55, 2.05, '#bfe6ff');
   }
   // ---------- hall ----------
@@ -719,6 +720,11 @@ export function buildWorld(scene) {
     const sw = new THREE.Group(); sw.position.set(-4, 0, 36); g.add(sw); for (const sx of [-1.4, 1.4]) { CY(sw, 0.06, 0.06, 2.6, '#38b07a', sx, 1.25, -0.6, { rx: 0.2 }); CY(sw, 0.06, 0.06, 2.6, '#38b07a', sx, 1.25, 0.6, { rx: -0.2 }); } CY(sw, 0.06, 0.06, 2.9, '#38b07a', 0, 2.5, 0, { rz: Math.PI / 2 });
     for (const sx of [-0.6, 0.6]) { for (const dx of [-0.22, 0.22]) CY(sw, 0.01, 0.01, 1.8, '#7f93a8', sx + dx, 1.6, 0); B(sw, 0.55, 0.06, 0.25, '#e05a4f', sx, 0.7, 0); } sol(-5.5, 35.3, -2.5, 36.7);
   }
+  // the snowball range and the sledding hill
+  { const tg = new THREE.Group(); tg.position.set(-6, 0, 31.2); g.add(tg); CY(tg, 0.05, 0.05, 1.2, '#6b4630', 0, 0.6, 0); for (const [r, c, z] of [[0.55, '#e05a4f', 0], [0.4, '#ffffff', 0.01], [0.25, '#e05a4f', 0.02], [0.1, '#ffffff', 0.03]]) CY(tg, r, r, 0.04, c, 0, 1.45, z, { rx: Math.PI / 2 }); for (let k = 0; k < 6; k++) SP(g, 0.14, snowMat, -7.2 + (k % 3) * 0.3, 0.12 + Math.floor(k / 3) * 0.22, 29.6); sol(-6.3, 30.9, -5.7, 31.5); }
+  spots.push({ id: 'snowball', kind: 'game', game: 'snowball', x: -6, z: 29.2, r: 1.2, label: '❄️ קליעה בכדורי שלג — משחק', room: 'street' });
+  { SP(g, 3.2, snowMat, -23.2, -1.6, 31.5, { s: [1.2, 1, 1] }); const sl = new THREE.Group(); sl.position.set(-21.2, 0, 30.4); sl.rotation.y = -0.6; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#4a7fc8', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); sol(-26, 29, -21.8, 34); }
+  spots.push({ id: 'sled', kind: 'game', game: 'sled', x: -20.6, z: 29.0, r: 1.2, label: '🛷 מזחלות במורד הגבעה — משחק', room: 'street' });
   // the snowman place
   for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 2 + Math.cos(a) * 0.9, 0.05, 30 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(2, 0, 30);
   spots.push({ id: 'snowgame', kind: 'snowgame', x: 2, z: 28.4, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
