@@ -4,5 +4,8 @@
   "type": "module",
   "dependencies": {
     "@netlify/blobs": "^11.1.12"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
   }
 }
