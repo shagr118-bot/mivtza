@@ -84,7 +84,7 @@ export const ROOMS = [
   { id: 'kitchen', name: 'המטבח', x0: 4, z0: -3, x1: 11, z1: 5, wall: '#eaf5e6', floor: ['tile', '#f4efe6', '#cfe0ef', 1.0] },
   { id: 'entrance', name: 'הכניסה', x0: -3, z0: 5, x1: 2, z1: 9, wall: '#f3e7cf', floor: ['tile', '#efe3cf', '#d8c6a6', 0.9] },
   { id: 'cheder', name: 'התלמוד תורה', x0: 30, z0: 30, x1: 40, z1: 40, wall: '#e3eefa', wains: '#c9dcef', floor: ['planks', '#d9b27e', '#bf955f'] },
-  { id: 'grocery', name: 'הסופרמרקט', x0: 62, z0: 28, x1: 78, z1: 40, wall: '#f7fbff', wains: '#d9ecf7', floor: ['tile', '#ffffff', '#e8eef5', 1.0] },
+  { id: 'grocery', name: 'הסופרמרקט', x0: 62, z0: 28, x1: 78, z1: 40, wall: '#f3e8d2', wains: '#5d8a72', floor: ['tile', '#f1e6d2', '#dcc9a8', 1.0] },
   { id: 'library', name: 'הספרייה', x0: 82, z0: 30, x1: 94, z1: 40, wall: '#fbf3e4', wains: '#e3c79d', floor: ['planks', '#c99a66', '#ad7f4f'] },
   { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 40, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
   { id: 'street', name: 'השכונה', x0: -26, z0: -22, x1: 104, z1: 66, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
@@ -710,7 +710,7 @@ export function buildWorld(scene) {
   for (let k = 0; k < 22; k++) { const x = -30 + k * 6.6, h = 14 + ((k * 7) % 5) * 3, col = ['#dfe7f3', '#f1e3d3', '#e3efe3', '#efe0ea', '#e8e8f0'][k % 5]; const bb = new THREE.Group(); bb.position.set(x, 0, -30 - (k % 3) * 3); g.add(bb); B(bb, 5.6, h, 5, col, 0, h / 2, 0); PL(bb, 5.3, h - 1, mat({ map: tex('facade', col, Math.round(h / 2.2), 3, k * 13 + 5) }), 0, h / 2, 2.52); B(bb, 5.8, 0.2, 5.2, snowMat, 0, h + 0.1, 0); }
 
   /* --- the park across from our house --- */
-  for (const [x, z, s] of [[-24, 21, 1.2], [-20, 24, 1.4], [-24, 30, 1.1], [-22, 38, 1.3], [-17, 46, 1.2], [-9, 49, 1.4], [-2, 48, 1.1], [6, 47, 1.3], [11, 41, 1.2], [11, 32, 1.1], [10.5, 23, 1.3], [-13, 21.5, 1.0], [-6, 21.2, 1.1], [-15, 34, 1.4], [3, 37, 1.0]]) tree(x, z, s);
+  for (const [x, z, s] of [[-24, 21, 1.2], [-20, 24, 1.4], [-24, 30, 1.1], [-22, 38, 1.3], [-17, 46, 1.2], [-9, 49, 1.4], [-2, 48, 1.1], [6, 47, 1.3], [11, 41, 1.2], [11, 32, 1.1], [10.5, 23, 1.3], [-13, 21.5, 1.0], [-15, 34, 1.4], [3, 37, 1.0]]) tree(x, z, s);
   for (const [x, z, ry] of [[-10, 25, 0], [4, 25, 0], [-18, 32, Math.PI / 2], [-6, 44, Math.PI]]) bench(x, z, ry);
   for (const [x, z] of [[-14, 27], [7, 30], [-1, 41], [-20, 44]]) bush(x, z, 1.1);
   { // a slide and swings
@@ -722,7 +722,12 @@ export function buildWorld(scene) {
   { const tg = new THREE.Group(); tg.position.set(-6, 0, 31.2); g.add(tg); CY(tg, 0.05, 0.05, 1.2, '#6b4630', 0, 0.6, 0); for (const [r, c, z] of [[0.55, '#e05a4f', 0], [0.4, '#ffffff', 0.01], [0.25, '#e05a4f', 0.02], [0.1, '#ffffff', 0.03]]) CY(tg, r, r, 0.04, c, 0, 1.45, z, { rx: Math.PI / 2 }); for (let k = 0; k < 6; k++) SP(g, 0.14, snowMat, -7.2 + (k % 3) * 0.3, 0.12 + Math.floor(k / 3) * 0.22, 29.6); sol(-6.3, 30.9, -5.7, 31.5); }
   spots.push({ id: 'snowball', kind: 'game', game: 'snowball', x: -6, z: 29.2, r: 1.2, label: '❄️ קליעה בכדורי שלג — משחק', room: 'street' });
   { mesh(new THREE.SphereGeometry(3.4, 40, 24), snowMat, -23.2, -1.5, 31.5, { p: g, s: [1.2, 1, 1.1] }); const sl = new THREE.Group(); sl.position.set(-21.2, 0, 30.4); sl.rotation.y = -0.6; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#4a7fc8', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); sol(-26, 29, -21.8, 34); }
-  spots.push({ id: 'sled', kind: 'game', game: 'sled', x: -20.6, z: 29.0, r: 1.2, label: '🛷 מזחלות במורד הגבעה — משחק', room: 'street' });
+  CT.gameGate(g, 6.6, 22.2, '🛷 מזחלות', '#c9483c'); for (const sx of [-1.45, 1.45]) sol(6.6 + sx - 0.2, 22.0, 6.6 + sx + 0.2, 22.4);
+  mesh(new THREE.SphereGeometry(2.2, 36, 18), snowMat, 6.6, -1.35, 20.7, { p: g, s: [1.25, 1, 0.55] }); deco.sledAt = [8.75, 23.2];
+  CT.gameGate(g, -3, 22.0, '⛸️ החלקה על הקרח', '#2f6aa8'); for (const sx of [-1.45, 1.45]) sol(-3 + sx - 0.2, 21.8, -3 + sx + 0.2, 22.2);
+  CT.gameGate(g, -6, 32.6, '❄️ כדורי שלג', '#3f8a5a'); for (const sx of [-1.45, 1.45]) sol(-6 + sx - 0.2, 32.4, -6 + sx + 0.2, 32.8);
+  spots.push({ id: 'sled', kind: 'game', game: 'sled', x: 6.6, z: 23.5, r: 1.6, label: '🛷 לגלוש במזחלת!', room: 'street' });
+  spots.push({ id: 'sled2', kind: 'game', game: 'sled', x: -20.6, z: 29.0, r: 1.2, label: '🛷 מזחלות במורד הגבעה — משחק', room: 'street' });
   // the snowman place
   for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 2 + Math.cos(a) * 0.9, 0.05, 30 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(2, 0, 30);
   spots.push({ id: 'snowgame', kind: 'snowgame', x: 2, z: 28.4, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
@@ -814,22 +819,21 @@ export function buildWorld(scene) {
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), T('#ffffff'), list.length), m4 = new THREE.Matrix4(), col = new THREE.Color(); list.forEach(([x, y, bw, bh, cc], k) => { m4.makeScale(bw, bh, depth); m4.setPosition(x, y, zf); im.setMatrixAt(k, m4); im.setColorAt(k, col.set(cc)); }); im.userData.outlineParameters = { visible: false }; im.userData.fill = true; p.add(im); };
     const PAL = ['#e05a4f', '#f0b941', '#38b07a', '#4a7fc8', '#a568c9', '#ff8fb1', '#f08a3a', '#ffffff', '#2f5a9e', '#d8392b'];
     // fridges with glass doors along the back wall
-    { const p = put(r, 70, 28.62, 0, [14.6, 0.85]); B(p, 14.6, 2.3, 0.1, '#e9f1f8', 0, 1.15, -0.35); B(p, 14.6, 0.3, 0.8, '#e9f1f8', 0, 0.15, 0); B(p, 14.6, 0.18, 0.8, '#e9f1f8', 0, 2.21, 0); for (const sx of [-7.25, 7.25]) B(p, 0.1, 2.3, 0.8, '#e9f1f8', sx, 1.15, 0); BX(p, 14.2, 1.85, 0.02, '#d6f0ff', 0, 1.15, -0.29, { noline: true }); for (let l = 1; l < 4; l++) BX(p, 14.4, 0.03, 0.6, '#f4f8fc', 0, 0.3 + l * 0.46, -0.05, { noline: true }); fillShelf(p, 14, 4, 0.3, 0.46, 0.3, 0.05, ['#ffffff', '#dcecff', '#ffd24a', '#7a2a5a', '#f6efe2', '#ff8fb1']);
-      PL(p, 14.2, 1.85, new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.25 }), 0, 1.15, 0.41); for (let k = 0; k <= 7; k++) BX(p, 0.06, 1.9, 0.04, '#b8c6d4', -7.1 + k * 2.03, 1.15, 0.42, { noline: true }); B(p, 14.6, 0.35, 0.85, '#38b07a', 0, 2.45, 0); PL(p, 3.2, 0.3, basic(tex('sign', 'מוצרי חלב')), -3.5, 2.45, 0.44); PL(p, 3.2, 0.3, basic(tex('sign', 'משקאות')), 3.5, 2.45, 0.44); }
+    { const p = put(r, 70, 28.62, 0, [14.6, 0.85]); CT.fridgeWall(p, 14.6); fillShelf(p, 14, 4, 0.3, 0.46, 0.3, 0.05, ['#ffffff', '#dcecff', '#ffd24a', '#7a2a5a', '#f6efe2', '#ff8fb1']); for (const [x, t] of [[-4.6, 'מוצרי חלב'], [0, 'גבינות וביצים'], [4.6, 'משקאות']]) PL(p, 2.7, 0.38, CT.signMat(t, '#2f6b55', '#fff6dc'), x, 2.57, 0.505); }
     const fr = (id, name, ico, price, x, c, shape) => at(id, name, ico, price, x, 29.75, q => { for (let k = 0; k < 6; k++) { const px = x - 0.55 + (k % 3) * 0.55, py = 0.78 + Math.floor(k / 3) * 0.46; if (shape === 'box') { B(q, 0.2, 0.32, 0.16, c[0], px, py + 0.1, 28.6); B(q, 0.2, 0.08, 0.16, c[1], px, py + 0.2, 28.61); } else if (shape === 'round') CY(q, 0.13, 0.13, 0.1, c[0], px, py + 0.03, 28.6); else { CY(q, 0.07, 0.08, 0.36, c[0], px, py + 0.14, 28.6); CY(q, 0.03, 0.03, 0.06, c[1], px, py + 0.35, 28.6); } } });
     fr('milk', 'חלב', '🥛', 5, 64.6, ['#ffffff', '#4a7fc8'], 'box'); fr('cheese', 'גבינה', '🧀', 9, 67.4, ['#ffd24a'], 'round'); fr('juice', 'מיץ ענבים', '🍇', 10, 72.6, ['#7a2a5a', '#ffffff'], 'bottle');
     at('eggs', 'ביצים', '🥚', 11, 75.4, 29.75, q => { for (let k = 0; k < 6; k++) { const px = 74.85 + (k % 3) * 0.55, py = 0.78 + Math.floor(k / 3) * 0.46; B(q, 0.26, 0.1, 0.18, '#d8c6a6', px, py + 0.05, 28.6); for (let e = 0; e < 3; e++) SP(q, 0.035, '#fff6ea', px - 0.08 + e * 0.08, py + 0.12, 28.6, { s: [1, 1.25, 1] }); } });
     // fruit and vegetables along the west wall
-    const crate = (z, c, n, sc = 1) => { const p = put(r, 62.75, z, Math.PI / 2, [1.3, 0.9]); B(p, 1.3, 0.75, 0.8, '#b07a4a', 0, 0.45, 0, { rx: -0.3 }); B(p, 1.32, 0.08, 0.82, '#38b07a', 0, 0.9, -0.05, { rx: -0.3 }); for (let k = 0; k < n; k++) SP(p, 0.09 * sc, c, -0.5 + (k % 6) * 0.2, 0.95 + Math.floor(k / 6) * 0.07, -0.15 + Math.floor(k / 6) * 0.14 + (k % 2) * 0.03); return p; };
+    const crate = (z, c, n, sc = 1) => { const p = put(r, 62.75, z, Math.PI / 2, [1.3, 0.9]); CT.produceStand(p, { 31.2: 'תפוחים|6', 32.8: 'בננות|5', 34.4: 'עגבניות|4' }[z]); for (let k = 0; k < n; k++) SP(p, 0.09 * sc, c, -0.5 + (k % 6) * 0.2, 0.95 + Math.floor(k / 6) * 0.07, -0.15 + Math.floor(k / 6) * 0.14 + (k % 2) * 0.03); return p; };
     at('apples', 'תפוחים', '🍎', 6, 64.0, 31.2, () => crate(31.2, '#e05a4f', 18));
     at('bananas', 'בננות', '🍌', 5, 64.0, 32.8, () => { const p = crate(32.8, '#f0d040', 0); for (let k = 0; k < 5; k++) mesh(new THREE.TorusGeometry(0.15, 0.045, 6, 12, Math.PI * 0.8), T('#f0d040'), -0.45 + k * 0.22, 1.0, 0, { p, rx: Math.PI / 2, rz: 0.5 }); return p; });
     at('tomatoes', 'עגבניות', '🍅', 4, 64.0, 34.4, () => crate(34.4, '#d8392b', 18, 0.9));
-    { const p = put(r, 62.75, 36.0, Math.PI / 2, [1.3, 0.9]); B(p, 1.3, 0.75, 0.8, '#b07a4a', 0, 0.45, 0, { rx: -0.3 }); for (let k = 0; k < 12; k++) SP(p, 0.1, '#5ab84a', -0.5 + (k % 6) * 0.2, 0.95, -0.1 + Math.floor(k / 6) * 0.15, { s: [1.6, 0.8, 0.8] }); deco.vegCrate = p; }
-    PL(g, 3.4, 0.4, basic(tex('sign', 'פירות וירקות')), 62.17, 2.5, 33.6, { ry: Math.PI / 2 });
+    { const p = put(r, 62.75, 36.0, Math.PI / 2, [1.3, 0.9]); CT.produceStand(p, 'ברוקולי|7'); for (let k = 0; k < 12; k++) SP(p, 0.1, '#5ab84a', -0.5 + (k % 6) * 0.2, 0.95, -0.1 + Math.floor(k / 6) * 0.15, { s: [1.6, 0.8, 0.8] }); deco.vegCrate = p; }
+    { const a = new THREE.Group(); a.position.set(62.12, 0, 33.6); a.rotation.y = Math.PI / 2; g.add(a); CT.awning(a, 0, 2.5, 0, 6.2, '#3f8a5a'); CT.B(a, 3.9, 0.56, 0.08, '#8a5a3c', 0, 3.0, 0.04); PL(a, 3.7, 0.44, CT.signMat('פירות וירקות', '#2f6b55', '#fff6dc'), 0, 3.0, 0.09); }
     // three aisles of shelves
-    const gondola = (x, label) => { const p = put(r, x, 34, 0, [1.0, 4.8]); B(p, 0.12, 1.9, 4.8, '#d7dee8', 0, 0.95, 0); for (const sd of [-1, 1]) { for (let l = 0; l < 4; l++) B(p, 0.45, 0.04, 4.8, '#eef3f8', sd * 0.28, 0.15 + l * 0.48, 0); const q = new THREE.Group(); q.rotation.y = sd * Math.PI / 2; q.position.x = sd * 0.28; p.add(q); fillShelf(q, 4.6, 4, 0.15, 0.48, 0.3, 0, PAL); } B(p, 1.0, 0.1, 4.9, '#38b07a', 0, 1.95, 0);
-      const sg = new THREE.Group(); sg.position.set(x, 2.6, 34); g.add(sg); CY(sg, 0.01, 0.01, 0.5, '#7f93a8', 0, 0.35, 0, { noline: true }); for (const ry of [0, Math.PI]) PL(sg, 1.8, 0.42, basic(tex('sign', label)), 0, 0, 0, { ry: ry + Math.PI / 2 }); return p; };
-    gondola(67.0, 'מוצרי יסוד'); gondola(70.3, 'שבת וחג'); gondola(73.6, 'חטיפים ומתוקים'); deco.gondolas = [67.0, 70.3, 73.6];
+    const gondola = (x, label, col) => { const p = put(r, x, 34, 0, [1.0, 4.8]); CT.shelfUnit(p, col); for (const sd of [-1, 1]) { const q = new THREE.Group(); q.rotation.y = sd * Math.PI / 2; q.position.x = sd * 0.28; p.add(q); fillShelf(q, 4.6, 4, 0.15, 0.48, 0.3, 0, PAL); }
+      const sg = new THREE.Group(); sg.position.set(x, 2.75, 32.6); g.add(sg); CT.aisleSign(sg, label, col); return p; };
+    gondola(67.0, 'מוצרי יסוד', '#2f6b55'); gondola(70.3, 'שבת וחג', '#24476b'); gondola(73.6, 'חטיפים ומתוקים', '#a8433a'); deco.gondolas = [67.0, 70.3, 73.6];
     const onG = (id, name, ico, price, gx, side, z, build) => at(id, name, ico, price, gx + side * 1.0, z, q => build(q, gx + side * 0.42, z));
     onG('rice', 'אורז', '🍚', 7, 67.0, -1, 32.4, (q, x, z) => { for (let k = 0; k < 6; k++) { B(q, 0.16, 0.3, 0.24, '#ffffff', x, 0.4 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); B(q, 0.165, 0.1, 0.245, '#e05a4f', x, 0.36 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); } });
     onG('oil', 'שמן', '🫒', 12, 67.0, -1, 34.2, (q, x, z) => { for (let k = 0; k < 6; k++) { CY(q, 0.08, 0.09, 0.38, '#c9b53a', x, 0.38 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); CY(q, 0.03, 0.03, 0.06, '#38b07a', x, 0.6 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); } });
@@ -839,14 +843,16 @@ export function buildWorld(scene) {
     onG('cookies', 'עוגיות', '🍪', 6, 73.6, -1, 33.4, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.12, 0.22, 0.26, ['#f0a030', '#a568c9'][k % 2], x, 0.32 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
     onG('choc', 'שוקולד', '🍫', 7, 73.6, 1, 35.0, (q, x, z) => { for (let k = 0; k < 6; k++) B(q, 0.06, 0.24, 0.16, ['#6b3a1f', '#e05a4f'][k % 2], x, 0.33 + Math.floor(k / 3) * 0.48, z - 0.3 + (k % 3) * 0.3); });
     // bakery on the east wall
-    { const p = put(r, 77.35, 33.4, -Math.PI / 2, [3.4, 0.9]); B(p, 3.4, 0.9, 0.8, '#c99a66', 0, 0.45, 0); BX(p, 3.3, 0.9, 0.04, '#e8f6ff', 0, 1.35, 0.3, { noline: true }); B(p, 3.4, 0.06, 0.8, '#8a5a3c', 0, 1.8, 0); B(p, 3.6, 0.4, 0.9, '#e05a4f', 0, 2.4, 0.1); PL(p, 2.6, 0.32, basic(tex('sign', 'מאפייה')), 0, 2.4, 0.56); }
+    { const p = put(r, 77.35, 33.4, -Math.PI / 2, [3.4, 0.9]); CT.bakeryCase(p, 3.4); PL(p, 2.6, 0.4, CT.signMat('מאפייה', '#6b3a2e', '#fff0cc'), 0, 3.05, -0.3); }
     at('bread', 'לחם', '🍞', 6, 76.4, 32.6, q => { for (let k = 0; k < 4; k++) B(q, 0.3, 0.2, 0.2, '#c9884a', 77.25, 0.98, 32.0 + k * 0.38); });
     at('challah', 'חלה', '🥖', 8, 76.4, 34.3, q => { for (let k = 0; k < 4; k++) SP(q, 0.16, '#d99a4a', 77.25, 1.0, 33.75 + k * 0.38, { s: [0.9, 0.8, 1.6] }); });
     // checkouts by the doors, carts, banners
-    const till = (x, staffed) => { const p = put(r, x, 37.9, 0, [2.6, 0.75]); B(p, 2.6, 0.95, 0.7, '#4a7fc8', 0, 0.48, 0); BX(p, 1.8, 0.04, 0.5, '#2b2b33', -0.3, 0.98, 0, { noline: true }); B(p, 0.45, 0.32, 0.36, '#3b3b44', 0.85, 1.12, 0); B(p, 0.4, 0.24, 0.04, '#7cc6ff', 0.85, 1.4, -0.12, { rx: -0.3 }); CY(p, 0.03, 0.03, 0.7, '#7f93a8', 1.2, 1.3, -0.3); SP(p, 0.12, new THREE.MeshBasicMaterial({ color: staffed ? '#38e07a' : '#888' }), 1.2, 1.7, -0.3, { noline: true }); return p; };
+    const till = (x, staffed) => { const p = put(r, x, 37.9, 0, [2.6, 0.75]); CT.checkout(p, staffed ? 1 : 2, staffed); return p; B(p, 2.6, 0.95, 0.7, '#4a7fc8', 0, 0.48, 0); BX(p, 1.8, 0.04, 0.5, '#2b2b33', -0.3, 0.98, 0, { noline: true }); B(p, 0.45, 0.32, 0.36, '#3b3b44', 0.85, 1.12, 0); B(p, 0.4, 0.24, 0.04, '#7cc6ff', 0.85, 1.4, -0.12, { rx: -0.3 }); CY(p, 0.03, 0.03, 0.7, '#7f93a8', 1.2, 1.3, -0.3); SP(p, 0.12, new THREE.MeshBasicMaterial({ color: staffed ? '#38e07a' : '#888' }), 1.2, 1.7, -0.3, { noline: true }); return p; };
     till(65.2, false); till(74.4, true);
-    { const p = put(r, 74.4 - 1.5, 37.8, 0, [0.4, 0.4]); B(p, 0.4, 1.3, 0.35, '#f0b941', 0, 0.65, 0); for (let k = 0; k < 9; k++) SP(p, 0.045, ['#e05a4f', '#38b07a', '#4a7fc8'][k % 3], -0.12 + (k % 3) * 0.12, 0.5 + Math.floor(k / 3) * 0.3, 0.2, { noline: true }); }
-    for (let k = 0; k < 4; k++) { const p = new THREE.Group(); p.position.set(63.2 + k * 0.35, 0, 38.9); g.add(p); BX(p, 0.6, 0.45, 0.85, '#b8c6d4', 0, 0.75, 0, { noline: true }); for (const sx of [-0.25, 0.25]) for (const sz of [-0.35, 0.35]) CY(p, 0.06, 0.06, 0.04, '#222', sx, 0.06, sz, { rz: Math.PI / 2 }); B(p, 0.6, 0.06, 0.06, '#e05a4f', 0, 1.05, 0.45); } solid(62.9, 38.4, 64.5, 39.4);
+    { const p = put(r, 74.4 - 1.5, 37.8, 0, [0.4, 0.4]); CT.candyRack(p); }
+    for (let k = 0; k < 4; k++) CT.cart(g, 63.2 + k * 0.3, 38.95, Math.PI / 2);
+    CT.BX(g, 1.9, 0.02, 1.2, surfT('#5a5048', 'carpet'), 70, 0.02, 39.2, { cast: false });
+    solid(62.9, 38.4, 64.5, 39.4);
     deco.shopkeeperAt = [74.4, 38.65];
     picture(r, 's', 66.5, 2.2, 2.4, 0.6, tex('storesign'), '#38b07a');
     windowOn(r, 'e', 37.6, 1.2, 0.9, 1.8, '#ffffff');

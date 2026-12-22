@@ -185,7 +185,6 @@ const ERR = { // Ima's errands: take something here, bring it there
   table: { get: 'לקחת צלחות', give: 'לערוך את השולחן', item: () => { const g = new THREE.Group(); for (let k = 0; k < 5; k++) g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.025, 20), T('#ffffff'), 0, k * 0.03, 0)); return g; } },
 };
 W.spots.push({ id: 'skate', kind: 'game', game: 'skate', x: -3, z: 23.6, r: 1.2, label: '⛸️ החלקה על האגם הקפוא — משחק', room: 'street' });
-{ const sg = new THREE.Group(); sg.position.set(-3, 0, 22.4); scene.add(sg); sg.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), T('#6b4630'), 0, 0.8, 0)); sg.add(rbox(1.3, 0.5, 0.06, '#9fd0f5', 0, 1.55, 0)); sg.add(mesh(new THREE.PlaneGeometry(1.2, 0.4), new THREE.MeshBasicMaterial({ map: zoneSign('⛸️ לאגם') }), 0, 1.55, 0.04)); }
 W.spots.push({ id: 'challah', kind: 'game', game: 'challah', x: 6.0, z: 2.2, r: 0.9, label: '🍞 אופים חלות — משחק', room: 'kitchen' }, { id: 'words', kind: 'game', game: 'words', x: 92.5, z: 33, r: 1.1, label: '🔎 תפזורת מילים — משחק', room: 'library' }, { id: 'cashier', kind: 'game', game: 'cashier', x: 75, z: 34.5, r: 1.1, label: '🧮 לעבוד כקופאי — משחק', room: 'grocery' });
 const ERRSPOT = { siddur: [[-11.2, -0.8, 'living'], [0, 0, 'living']], water: [[9.2, -2.2, 'kitchen'], [0, 0, 'living']], toy: [[-10.5, -6.6, 'boys'], [0, 0, 'living']], mail: [[2.7, 10.5, 'street'], [0, 0, 'kitchen']], sibbook: [[-2.25, -9.6, 'girls'], [0, 0, 'living']], plant: [[5.2, 3.9, 'kitchen'], [-4.4, 3.2, 'living']], laundry: [[9.8, -6.2, 'bath'], [5.6, -10.0, 'parents']], trash: [[9.9, 1.0, 'kitchen'], [-3.0, 11.3, 'street']], table: [[8.0, -1.9, 'kitchen'], [1.6, 2.75, 'dining']] };
 const errProps = {};
@@ -423,11 +422,13 @@ $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, skate: { name: 'החלקה על הקרח', icon: '⛸️', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' } };
 function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
 function playGame(id) {
-  if (mode !== 'play' || cine) return; const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
+  if (mode !== 'play' || cine) return; if (['sled', 'skate', 'snowball'].includes(id) && !me.coatOn) { me.setCoat(true, coatColor()); me.tmpCoat = true; } // straight from the menu: warm clothes first
+  const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
   if (id === 'sled') return startSled(); if (id === 'memory') return startMemory(); if (id === 'skate') return startRink(); if (id === 'snowball') return startField();
   ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
 }
 function gameEnd(id, score, stars, text) {
+  if (me.tmpCoat) { me.tmpCoat = false; if (curRoom !== 'street') me.setCoat(false); else P.coatOn = true; }
   P.best ||= {}; P.plays ||= {}; const prevFam = familyBest(id), prev = P.best[id] || 0, today = (P.plays[id + ':' + P.gday] || 0) + 1; P.plays[id + ':' + P.gday] = today;
   let extra = '';
   if (score > prev) { P.best[id] = score; if (prev) extra += ` · שיא אישי חדש! (היה ${prev})`; }
@@ -447,8 +448,9 @@ function gameEnd(id, score, stars, text) {
 }
 async function openRecords() {
   try { if (online) await loadPlayers(); } catch (e) { }
-  const fam = players.map(p => p.id === P.id ? P : p), ids = Object.keys(GAMES);
-  openPanel('🏆 השיאים של המשפחה', `<div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${ids.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}<small>${GAMES[id].where}</small></td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div><p style="text-align:center;color:#5b6b8b;margin:8px 0 0">כל משחק אפשר לשחק שוב ושוב. שיא חדש = מטבעות בונוס!</p>`);
+  const fam = players.map(p => p.id === P.id ? P : p), ids = Object.keys(GAMES).sort((a, b) => (b === 'sled') - (a === 'sled'));
+  openPanel('🎮 המשחקים והשיאים', `<div class="glist">${ids.map(id => { const mine = (P.best || {})[id] || 0, top = familyBest(id); return `<div class="gcard"><span class="gi">${GAMES[id].icon}</span><b>${GAMES[id].name}</b><small>${mine ? 'השיא שלי: ' + mine : 'עוד לא שיחקתי'}${top ? `<br>👑 ${esc(top.name)}: ${top.v}` : ''}</small><button class="gplay" data-g="${id}">לשחק ▶</button></div>`; }).join('')}</div>${fam.length > 1 ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">🏆 טבלת השיאים</h3><div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${ids.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}</td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}`);
+  document.querySelectorAll('.gplay').forEach(b => b.onclick = () => { sfx.pop(); closePanel(); setTimeout(() => playGame(b.dataset.g), 80); });
 }
 /* ---------- the sled run, in the world itself: a long snowy slope beyond the park ---------- */
 const SLX = 320; // far away from the neighbourhood, out of sight

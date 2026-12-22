@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { loadModels, place, instances, sizeOf } from './models.js';
 import { MODELS as DECOR_MODELS } from './decor.js';
+import { island } from './city.js';
+import { bake } from './bake.js';
 
 const F = n => 'food/' + n, U = n => 'furn/' + n;
 const NEED = ['bag', 'can', 'canSmall', 'peanutButter', 'bottleKetchup', 'bottleMusterd', 'bottleOil', 'wineRed', 'wineWhite', 'honey', 'sodaBottle', 'soda', 'sodaCan', 'chocolateWrapper', 'candyBar', 'cookieChocolate', 'donut', 'carton', 'cartonSmall', 'cheese', 'loaf', 'loafRound', 'loafBaguette', 'croissant', 'muffin', 'cupcake', 'apple', 'banana', 'tomato', 'broccoli', 'orange', 'pear', 'lemon', 'plate', 'glassWine', 'mug', 'grapes', 'watermelon', 'pineapple', 'lollypop'].map(F)
@@ -51,13 +53,12 @@ function supermarket(g, d) {
     instances(F(m), p.g, [...spots.values()].map(([x, y, z]) => [x, y, z, ry]), { h });
   }
   // fruit and vegetable crates
-  const crateFill = (p, model, h, n = 18) => { if (!p) return; p.children.slice().forEach(o => { if (o.geometry && (o.geometry.type === 'SphereGeometry' || o.geometry.type === 'TorusGeometry')) p.remove(o); }); const list = []; for (let k = 0; k < n; k++) list.push([-0.5 + (k % 6) * 0.2, 0.88 + Math.floor(k / 6) * 0.07, -0.18 + Math.floor(k / 6) * 0.14, k * 1.3]); instances(F(model), p, list, { h }); };
+  const crateFill = (p, model, h, n = 30) => { if (!p) return; p.children.slice().forEach(o => { if (o.geometry && (o.geometry.type === 'SphereGeometry' || o.geometry.type === 'TorusGeometry')) p.remove(o); }); const list = []; for (let k = 0; k < n; k++) { const r = Math.floor(k / 6); list.push([-0.5 + (k % 6) * 0.2 + (r % 2) * 0.03, 0.91 - r * 0.019, -0.31 + r * 0.15, k * 1.3]); if (k % 6 < 5 && r < 4) list.push([-0.4 + (k % 6) * 0.2, 0.91 - r * 0.019 + h * 0.62, -0.24 + r * 0.15, k * 2.1]); }; instances(F(model), p, list, { h }); };
   crateFill(d.products.apples.crate, 'apple', 0.16); crateFill(d.products.bananas.crate, 'banana', 0.12, 12); crateFill(d.products.tomatoes.crate, 'tomato', 0.13); crateFill(d.vegCrate, 'broccoli', 0.2, 12);
   // bakery: pastries on the upper shelf, baguettes
   { const list = [], list2 = []; for (let k = 0; k < 7; k++) (k % 2 ? list2 : list).push([77.3, 1.83, 31.9 + k * 0.48, 0]); instances(F('croissant'), g, list, { h: 0.14 }); instances(F('muffin'), g, list2, { h: 0.16 }); }
   // a fruit stand by the entrance
-  { const t = new THREE.Group(); t.position.set(66.4, 0, 37.4); g.add(t); place(U('rugRound'), t, 0, 0.01, 0, { w: 1.3, outline: false });
-    for (const [m, h, dx, dz] of [['watermelon', 0.4, -0.35, 0], ['pineapple', 0.45, 0.35, -0.1], ['grapes', 0.3, 0.1, 0.35]]) place(F(m), t, dx, 0.02, dz, { h }); }
+  { const t = new THREE.Group(); t.position.set(68.05, 0, 37.9); g.add(t); island(t); bake(t); const pile = (m, h, x, y, z, n, s) => { const l = []; for (let k = 0; k < n; k++) l.push([x - 0.25 + (k % 4) * 0.165, y + Math.floor(k / 8) * h * 0.6, z - 0.1 + (Math.floor(k / 4) % 2) * 0.19, k * 1.7]); instances(F(m), t, l, { h }); }; pile('orange', 0.15, -0.38, 0.56, 0.2, 15); pile('pear', 0.18, 0.38, 0.56, 0.2, 15); pile('lemon', 0.13, 0, 0.78, -0.25, 15); place(F('pineapple'), t, 0.62, 0.5, -0.28, { h: 0.45 }); place(F('watermelon'), t, -0.58, 0.5, -0.25, { h: 0.3 }); }
 }
 function home(R, d) {
   const k = R.kitchen.g; place(U('kitchenMicrowave'), k, 6.45, 0.94, -2.6, { h: 0.32 }); place(U('kitchenCoffeeMachine'), k, 8.95, 0.94, -2.62, { h: 0.34 }); place(U('toaster'), k, 9.55, 0.94, -2.6, { h: 0.18 });
