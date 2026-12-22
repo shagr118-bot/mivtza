@@ -159,6 +159,11 @@ export default {
     if (!env.FAMILY_KEY || req.headers.get("x-family-key") !== env.FAMILY_KEY) return json({ error: "unauthorized" }, 401);
     const st = store(env);
     try {
+      // First visit after the move: copy the family's data from the old Netlify site once, by itself.
+      if (u.pathname !== "/api/migrate" && !(await st.get("migrated"))) {
+        const r = await migrate(new Request(u, { method: "POST" }), st, env).then((x) => x.json()).catch(() => null);
+        if (r && r.ok) await st.set("migrated", JSON.stringify({ at: Date.now(), ...r }));
+      }
       switch (u.pathname) {
         case "/api/data": return await data(req, st);
         case "/api/game": return await game(req, st);
