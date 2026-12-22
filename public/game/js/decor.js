@@ -159,8 +159,8 @@ function pattern(kind, color) {
 const floorCache = {};
 function floorMat([kind, a, b], r) { const k = kind + a + b + r.id; if (floorCache[k]) return floorCache[k]; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = a; x.fillRect(0, 0, 64, 64); x.fillStyle = b;
   if (kind === 'tile') { x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); } else if (kind === 'carpet') { for (let i = 0; i < 160; i++) x.fillRect((i * 37) % 64, (i * 23 + i * i) % 64, 1.5, 1.5); } else { for (let i = 0; i < 4; i++) x.fillRect(i * 16, 0, 1.5, 64); x.fillRect(0, 20, 16, 1.2); x.fillRect(32, 44, 16, 1.2); x.fillRect(16, 52, 16, 1.2); x.fillRect(48, 8, 16, 1.2); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = kind === 'tile' ? 1 : 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep); if (kind === 'tile') t.magFilter = THREE.NearestFilter; return (floorCache[k] = mat({ map: t })); }
-const patMat = (kind, color, rep = 1) => { const t = pattern(kind, color).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return mat({ map: t, gradientMap: toonGrad }); };
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; const rep = kind === 'tile' ? 1 : 2; t.repeat.set((r.x1 - r.x0) / rep, (r.z1 - r.z0) / rep); if (kind === 'tile') t.magFilter = THREE.NearestFilter; return (floorCache[k] = kind === 'tile' ? mat({ map: t, surf: 'tiles' }) : mat({ color: a, surf: kind === 'carpet' ? 'carpet' : 'planks' })); }
+const patMat = (kind, color, rep = 1) => { const t = pattern(kind, color).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return mat({ map: t, surf: 'fabric' }); };
 
 /* ---------- small 3D things to put in the room ---------- */
 const S = (r, c, x, y, z, o) => mesh(new THREE.SphereGeometry(r, 16, 12), T(c), x, y, z, o);
