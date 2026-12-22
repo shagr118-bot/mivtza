@@ -1,6 +1,6 @@
 // Stories of Chazal for the library, told simply for children. Each page: [picture, text].
 export const STORIES = [
-  { id: 'hillel_roof', title: 'הלל הזקן על הגג', cover: '❄️', color: '#7cc6ff', src: 'יומא לה, ב', pages: [
+  { id: 'hillel_roof', title: 'הלל הזקן על הגג', cover: '❄️', pic: 'img/book_hillel_roof.webp', color: '#7cc6ff', src: 'יומא לה, ב', pages: [
     ['🪵', 'הלל היה עני מאוד. כל יום עבד, וקיבל חצי דינר — מטבע קטן. חצי ממנו נתן לשומר של בית המדרש, וחצי השאיר לאוכל לבני ביתו.'],
     ['🚪', 'יום אחד לא מצא הלל עבודה, ולא היה לו כסף לתת לשומר. השומר לא נתן לו להיכנס לבית המדרש.'],
     ['🏠', 'אבל הלל רצה כל כך לשמוע תורה! הוא טיפס על הגג, ישב ליד החלון שבתקרה, ושמע את שמעיה ואבטליון מלמדים.'],

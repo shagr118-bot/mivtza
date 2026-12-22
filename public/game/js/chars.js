@@ -110,7 +110,7 @@ export class Char {
     if (kind === 'boy' || girl) { OF = outfitOf(kind, opt.outfit); this.outfit = OF.id; top = OF.top; bottom = OF.bottom; shoe = OF.shoe; hair = opt.hair || (girl ? '#8a5530' : '#5e3b24'); }
     const uni = !!(OF && OF.uniform);
     if (kind === 'ima') { top = '#8fb8de'; bottom = '#34507a'; shoe = '#3b2b35'; hair = '#5b3f2a'; }
-    if (kind === 'abba') { top = '#ffffff'; bottom = '#22252d'; shoe = '#1d1d22'; hair = '#5a3a28'; }
+    if (kind === 'abba') { top = '#ffffff'; bottom = '#22252d'; shoe = '#1d1d22'; hair = '#5a3a28'; if (opt.robe) { top = opt.robe; bottom = opt.robe; shoe = '#7a5234'; } } const OLD = kind === 'abba' && opt.robe, MAN = opt.mantle || opt.robe;
     if (kind === 'meir') { top = '#7fbdea'; bottom = '#2c3550'; shoe = '#8a5a3c'; hair = '#c8924e'; }
     if (baby) { top = '#ffe39a'; bottom = '#ffe39a'; shoe = '#ffe39a'; hair = '#d9a868'; }
     const hip = this.hipY = adult ? 0.94 : baby ? 0.42 : 0.62, th = this.thigh = adult ? 0.42 : baby ? 0.14 : 0.27, sh = this.shin = hip - th - 0.1, sx = adult ? 0.12 : 0.115; this.oldHip = adult ? 0.82 : 0.57;
@@ -128,7 +128,11 @@ export class Char {
     // ----- the trunk: everything that bends with the waist hangs on `trunk`
     const tr = this.trunk = new THREE.Group(); p.add(tr); const flat = [1, 1, adult ? 0.76 : 0.82], bodyL = (m, prof, c, o, sc = flat) => b.add(tr, m, lathe(prof, o), c, 0, 0, 0, { s: sc });
     this.stand = new THREE.Group(); this.seat = new THREE.Group(); tr.add(this.stand); p.add(this.seat); this.seat.visible = false; // a skirt has a standing and a sitting shape
-    if (kind === 'abba') {
+    if (OLD) {
+      bodyL('cloth', [[0, 0.95], [0.25, 0.96], [0.262, 1.1], [0.28, 1.32], [0.25, 1.5], [0.13, 1.6], [0, 1.62]], OLD); b.add(this.stand, 'cloth', lathe([[0, 0.1], [0.37, 0.1], [0.34, 0.4], [0.3, 0.75], [0.255, 1.0], [0, 1.01]], { folds: 13, amp: 0.05 }), OLD, 0, 0, 0, { s: [1, 1, 0.88] }); this.lap(b, OLD, 0.5, 0.6, hip, th, sh + 0.04);
+      if (opt.mantle) { b.add(this.stand, 'both', lathe([[0.42, 0.3], [0.38, 0.6], [0.335, 0.95]], { from: 0.5, len: PI * 2 - 1.0 }), MAN, 0, 0, 0, { s: [1, 1, 0.88] }); bodyL('both', [[0.335, 0.94], [0.305, 1.1], [0.315, 1.34], [0.29, 1.5], [0.16, 1.62]], MAN, { from: 0.5, len: PI * 2 - 1.0 }, [1, 1, 0.86]); for (const s of [-1, 1]) { b.add(tr, 'cloth', box(0.06, 0.6, 0.025, 0.4), opt.trim || '#efe2c4', s * 0.16, 1.27, 0.225, { rz: s * 0.13, rx: -0.06 }); for (let k = 0; k < 4; k++) b.add(this.stand, 'cloth', cyl(0.007, 0.007, 0.24), '#ffffff', s * (0.2 + k * 0.014), 0.26, 0.31 - k * 0.012); } }
+      b.add(tr, 'cloth', tor(0.262, 0.032), opt.sash || '#8a4a32', 0, 1.0, 0, { rx: PI / 2, s: [1, 0.82, 1.5] }); b.add(tr, 'cloth', box(0.07, 0.36, 0.025, 0.4), opt.sash || '#8a4a32', 0.09, 0.82, 0.255, { rz: 0.06, rx: -0.12 }); if (opt.patch) for (const [x, y, z, r] of [[-0.14, 1.28, 0.215, 0.2], [0.13, 1.14, 0.212, -0.25]]) b.add(tr, 'cloth', box(0.11, 0.1, 0.02, 0.2), opt.patch, x, y, z, { rz: r, ry: x * 1.6 });
+    } else if (kind === 'abba') {
       bodyL('cloth', [[0, 0.86], [0.24, 0.87], [0.25, 1.0], [0.27, 1.3], [0.25, 1.5], [0.12, 1.6], [0, 1.62]], top); bodyL('cloth', [[0, 0.83], [0.245, 0.83], [0.25, 0.98], [0, 1.0]], bottom);
       bodyL('both', [[0.33, 0.6], [0.3, 0.85], [0.285, 1.02], [0.31, 1.3], [0.285, 1.5], [0.15, 1.61]], '#22252d', { from: 0.36, len: PI * 2 - 0.72 }, [1, 1, 0.84]); // the long jacket
       for (const s of [-1, 1]) { b.add(tr, 'cloth', box(0.075, 0.34, 0.02, 0.4), '#2f333d', s * 0.115, 1.38, 0.212, { rz: s * 0.24, rx: -0.12 }); b.add(tr, 'cloth', box(0.1, 0.02, 0.02, 0.4), '#3a3f4a', s * 0.2, 1.05, 0.215, { ry: s * 0.5 }); b.add(tr, 'cloth', box(0.09, 0.04, 0.05, 0.3), '#ffffff', s * 0.055, 1.59, 0.1, { rz: s * -0.45, rx: 0.3 }); for (let k = 0; k < 4; k++) b.add(tr, 'cloth', cyl(0.006, 0.006, 0.32), '#ffffff', s * (0.17 + k * 0.014), 0.74, 0.19 - k * 0.012, { rz: s * 0.05 * k }); }
@@ -158,11 +162,12 @@ export class Char {
     }
     b.add(tr, 'skin', cyl(adult ? 0.075 : 0.07, adult ? 0.09 : 0.085, 0.16), SK, 0, tt + 0.03, 0);
     // ----- arms: shoulder → elbow → hand
-    this.arms = []; const ua = adult ? 0.27 : baby ? 0.15 : 0.19, fa = adult ? 0.24 : baby ? 0.12 : 0.165, ar = adult ? 0.075 : baby ? 0.08 : 0.066, shX = adult ? 0.262 : baby ? 0.23 : 0.222, sleeve = kind === 'abba' ? '#22252d' : top; this.ua = ua; this.fa = fa;
+    this.arms = []; const ua = adult ? 0.27 : baby ? 0.15 : 0.19, fa = adult ? 0.24 : baby ? 0.12 : 0.165, ar = adult ? 0.075 : baby ? 0.08 : 0.066, shX = adult ? 0.262 : baby ? 0.23 : 0.222, sleeve = OLD ? MAN : kind === 'abba' ? '#22252d' : top; this.ua = ua; this.fa = fa;
     for (const s of [-1, 1]) {
       const a = new THREE.Group(), el = new THREE.Group(), hand = new THREE.Object3D(); a.position.set(s * shX, tt - (adult ? 0.13 : 0.1), 0); el.position.y = -ua; a.add(el); tr.add(a); this.arms.push(a); a.userData.elbow = el;
       b.add(a, 'cloth', ball(), sleeve, 0, -0.005, 0, { s: [ar * 1.03, ar * 1.0, ar * 1.05] }); b.add(a, 'cloth', caps(ar, ua - 0.03), sleeve, 0, -ua / 2, 0); b.add(el, 'cloth', caps(ar * 0.9, fa - 0.05), sleeve, 0, -fa / 2 + 0.01, 0);
-      b.add(el, 'cloth', cyl(ar * 0.95, ar * 0.98, 0.045), kind === 'abba' ? '#ffffff' : uni ? '#2f5a9e' : OF && OF.collar && OF.id !== 'dress' ? OF.collar : sleeve, 0, -fa + 0.005, 0);
+      b.add(el, 'cloth', cyl(ar * 0.95, ar * 0.98, 0.045), kind === 'abba' ? (OLD || '#ffffff') : uni ? '#2f5a9e' : OF && OF.collar && OF.id !== 'dress' ? OF.collar : sleeve, 0, -fa + 0.005, 0);
+      if (OLD) b.add(el, 'both', lathe([[0.125, 0], [0.1, 0.12], [0.075, 0.24]]), MAN, 0, -fa - 0.005, 0);
       const h = adult ? 1.1 : 1, hy = -fa - 0.055 * h; b.add(el, 'skin', ball(), SK, 0, hy, 0, { s: [0.036 * h, 0.052 * h, 0.05 * h] }); for (let k = 0; k < 4; k++) b.add(el, 'skin', caps(0.0125, 0.034), SK, 0, hy - 0.052 * h, (-0.033 + k * 0.022) * h, { rx: (k - 1.5) * -0.1, rz: s * -0.12, s: h }); b.add(el, 'skin', caps(0.014, 0.03), SK, s * -0.014, hy - 0.008, 0.052 * h, { rx: -0.6, s: h });
       hand.position.set(0, -fa - 0.07, 0.04); el.add(hand); a.userData.hand = hand;
     }
@@ -203,10 +208,11 @@ export class Char {
       b.add(head, 'cloth', ball(18), B, 0, -hr * 0.22, -hr * 1.1, { s: [hr * 0.5, hr * 0.44, hr * 0.38] }); b.add(head, 'cloth', tor(hr * 0.36, 0.028), A, 0, -hr * 0.2, -hr * 1.18, { rx: 0.3 }); for (const s of [-1, 1]) b.add(head, 'cloth', caps(0.045, 0.3), s > 0 ? A : B, s * 0.06, -hr * 1.05, -hr * 1.05, { rz: s * 0.14, rx: 0.12, s: [1, 1, 0.4] }); b.add(head, 'gloss', ball(12), '#e8c873', hr * 0.42, hr * 0.62, hr * 0.78, { s: [0.028, 0.028, 0.014] });
     }
     if (kind === 'abba') {
-      shell(0.6, 0.75, 1.03, hair); const bd = lathe([[0, -1.0], [0.16, -0.96], [0.42, -0.66], [0.7, -0.25], [0.92, 0.08], [0.95, 0.3], [0.8, 0.32]], { folds: 11, amp: 0.05 }); b.add(head, 'hair', bd, hair, 0, -hr * 0.6, hr * 0.13, { s: [hr * 0.98, hr * 0.95, hr * 0.88], rx: -0.16 });
-      for (const s of [-1, 1]) { b.add(head, 'hair', ball(12), hair, s * hr * 0.9, -hr * 0.22, hr * 0.12, { s: [hr * 0.13, hr * 0.42, hr * 0.26] }); b.add(head, 'hair', caps(0.024, 0.075), hair, s * 0.045, -hr * 0.36, hr * 0.99, { rz: s * 1.18, ry: s * 0.3 }); b.add(head, 'gloss', tor(0.068, 0.0075), '#33333a', s * hr * 0.345, hr * 0.03, hr * 0.985, { ry: s * 0.3 }); b.add(head, 'gloss', cyl(0.006, 0.006, 0.24), '#33333a', s * hr * 0.86, hr * 0.07, hr * 0.42, { rx: PI / 2, ry: s * -0.32 }); }
-      b.add(head, 'gloss', cyl(0.006, 0.006, 0.065), '#33333a', 0, hr * 0.07, hr * 1.02, { rz: PI / 2 });
-      const hy = hr * 0.52; b.add(head, 'cloth', brim(), '#1d1d22', 0, hy, -hr * 0.05, { s: [hr * 1.0, hr, hr * 1.06], rx: -0.09 }); b.add(head, 'cloth', fedora(), '#1d1d22', 0, hy, -hr * 0.05, { s: [hr * 1.06, hr * 1.12, hr * 1.12], rx: -0.09 }); b.add(head, 'gloss', lathe([[0.99, 0.02], [1.03, 0.1], [1.03, 0.24], [1.0, 0.27]]), '#3a3a44', 0, hy, -hr * 0.05, { s: [hr * 1.06, hr * 1.12, hr * 1.12], rx: -0.09 });
+      shell(0.6, 0.75, 1.03, hair); const bd = lathe([[0, -1.0], [0.16, -0.96], [0.42, -0.66], [0.7, -0.25], [0.92, 0.08], [0.95, 0.3], [0.8, 0.32]], { folds: 11, amp: 0.05 }); b.add(head, 'hair', bd, hair, 0, -hr * (0.6 + (opt.beard ? (opt.beard - 1) * 0.3 : 0)), hr * 0.13, { s: [hr * 0.98, hr * 0.95 * (opt.beard || 1), hr * 0.88], rx: -0.16 });
+      for (const s of [-1, 1]) { b.add(head, 'hair', ball(12), hair, s * hr * 0.9, -hr * 0.22, hr * 0.12, { s: [hr * 0.13, hr * 0.42, hr * 0.26] }); b.add(head, 'hair', caps(0.024, 0.075), hair, s * 0.045, -hr * 0.36, hr * 0.99, { rz: s * 1.18, ry: s * 0.3 }); if (OLD) { b.add(head, 'hair', peyahGeo, hair, s * hr * 0.98, -hr * 0.1, hr * 0.3, { ry: s * 0.5, s: 0.95 }); continue; } b.add(head, 'gloss', tor(0.068, 0.0075), '#33333a', s * hr * 0.345, hr * 0.03, hr * 0.985, { ry: s * 0.3 }); b.add(head, 'gloss', cyl(0.006, 0.006, 0.24), '#33333a', s * hr * 0.86, hr * 0.07, hr * 0.42, { rx: PI / 2, ry: s * -0.32 }); }
+      if (OLD) { const A = opt.turban || '#f3ead6'; b.add(head, 'cloth', cap(0.5, 32), A, 0, hr * 0.32, -hr * 0.05, { s: [hr * 1.04, hr * 0.98, hr * 1.06], rx: -0.12 }); for (const [y, t, r, k] of [[0.42, 0.13, 1.0, 0.17], [0.6, -0.15, 0.95, 0.17], [0.8, 0.12, 0.82, 0.16]]) b.add(head, 'cloth', G('turb' + k, () => new THREE.TorusGeometry(1, k, 10, 44)), A, 0, hr * y, -hr * 0.05, { s: [hr * r * 1.0, hr * r * 1.04, hr * 1.1], rx: PI / 2 - 0.12, ry: t }); }
+      else { b.add(head, 'gloss', cyl(0.006, 0.006, 0.065), '#33333a', 0, hr * 0.07, hr * 1.02, { rz: PI / 2 });
+      const hy = hr * 0.52; b.add(head, 'cloth', brim(), '#1d1d22', 0, hy, -hr * 0.05, { s: [hr * 1.0, hr, hr * 1.06], rx: -0.09 }); b.add(head, 'cloth', fedora(), '#1d1d22', 0, hy, -hr * 0.05, { s: [hr * 1.06, hr * 1.12, hr * 1.12], rx: -0.09 }); b.add(head, 'gloss', lathe([[0.99, 0.02], [1.03, 0.1], [1.03, 0.24], [1.0, 0.27]]), '#3a3a44', 0, hy, -hr * 0.05, { s: [hr * 1.06, hr * 1.12, hr * 1.12], rx: -0.09 }); }
     }
     b.done(); this.height = (tt + hr * 2 + (adult ? 0.3 : 0.12)) * S;
     this.root.traverse(o => { if (o.isMesh) o.userData.char = this; }); this.update(0.001);
@@ -250,6 +256,7 @@ export class Char {
       if (this.pose === 'give') { aL = mix(aL, -1.25); aR = mix(aR, -1.25); zL = mix(zL, -0.05); zR = mix(zR, 0.05); eL = eR = mix(eL, -0.2); } if (this.pose === 'pour') { aL = mix(aL, -0.9) + Math.sin(t * 6) * 0.15 * k; aR = mix(aR, -0.8); eL = eR = mix(eL, -0.55); hx = 0.25 * k; } if (this.poseT > this.poseDur) this.pose = null;
     }
     if (this.pose !== 'wave') A[0].userData.elbow.rotation.z *= Math.max(0, 1 - dt * 8);
+    if (this.point) { aL = -2.75; zL = -0.12; eL = -0.1; }
     if (this.carry) { aL = aR = -0.62; eL = eR = -0.85; zL = 0.02; zR = -0.02; }
     A[0].rotation.set(aL, 0, zL); A[1].rotation.set(aR, 0, zR); A[0].userData.elbow.rotation.x = eL; A[1].userData.elbow.rotation.x = eR;
     this.head.rotation.set(hx - tr.rotation.x * 0.8 + (this.nod || 0), this.lookK - tr.rotation.y, hz);

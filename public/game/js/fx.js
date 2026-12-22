@@ -5,7 +5,7 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(positio
 const sm = (fs, u, o = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false, ...o });
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
 
-export function makeFx(renderer, scene, camera) {
+export function makeFx(renderer, scene, camera, { paint = false } = {}) {
   const HF = THREE.HalfFloatType; let main = null, ao = null, ao2 = null, mips = [], W = 0, H = 0, level = 3;
   const aoM = sm(`varying vec2 vUv; uniform sampler2D tD; uniform mat4 iP; uniform vec2 px; uniform float sc;
     vec3 P(vec2 u) { float d = texture2D(tD, u).x; vec4 c = iP * vec4(vec3(u, d) * 2.0 - 1.0, 1.0); return c.xyz / c.w; }
@@ -25,6 +25,14 @@ export function makeFx(renderer, scene, camera) {
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.13); c = mix(c, c * c * (3.0 - 2.0 * c), 0.22); // a little more colour and contrast
       vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.32; c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       c += (fract(sin(dot(gl_FragCoord.xy + t, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { tC: null, tA: null, tB: null, ex: 1, useA: 1, bl: 0.5, t: 0, aoC: new THREE.Color(0.2, 0.17, 0.24) });
+  // the look of a painted picture book: strokes instead of fine detail, soft dark lines, paper grain
+  let pre = null; const paintM = paint && sm(`varying vec2 vUv; uniform sampler2D tA; uniform vec2 px; uniform float r;
+    float n2(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); } float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(n2(i), n2(i + vec2(1, 0)), f.x), mix(n2(i + vec2(0, 1)), n2(i + vec2(1, 1)), f.x), f.y); }
+    void main() { vec2 w = (vec2(vn(vUv / px / 26.0), vn(vUv / px / 26.0 + 40.0)) - 0.5) * px * 5.0; vec2 uv = vUv + w; vec3 best = vec3(0.0); float mv = 1e9;
+      for (int q = 0; q < 4; q++) { vec2 s = vec2(q == 0 || q == 2 ? -1.0 : 1.0, q < 2 ? -1.0 : 1.0); vec3 m = vec3(0.0), m2 = vec3(0.0); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec3 c = texture2D(tA, uv + vec2(float(i), float(j)) * s * px * r).rgb; m += c; m2 += c * c; } m /= 16.0; m2 = abs(m2 / 16.0 - m * m); float v = m2.r + m2.g + m2.b; if (v < mv) { mv = v; best = m; } }
+      vec3 a = texture2D(tA, uv + vec2(px.x, 0.0) * r * 1.3).rgb, b = texture2D(tA, uv - vec2(px.x, 0.0) * r * 1.3).rgb, c = texture2D(tA, uv + vec2(0.0, px.y) * r * 1.3).rgb, d = texture2D(tA, uv - vec2(0.0, px.y) * r * 1.3).rgb; float e = length(a - b) + length(c - d);
+      vec3 o = best * (1.0 - smoothstep(0.22, 0.95, e) * 0.5 * vec3(0.75, 0.9, 1.0)); float g = vn(vUv / px / 2.2) * 0.5 + vn(vUv / px / 5.0) * 0.5, wash = vn(vUv * vec2(5.0, 3.2)) * 0.6 + vn(vUv * vec2(13.0, 9.0)) * 0.4; o *= 0.955 + g * 0.09; o = mix(o, o * o * (3.0 - 2.0 * o), 0.25); o += (wash - 0.5) * 0.05;
+      gl_FragColor = vec4(o, 1.0); }`, { tA: null, px: new THREE.Vector2(), r: 1.4 });
   const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: HF, depthBuffer: false, ...o });
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(qs, qc); };
   function size() {
@@ -32,16 +40,16 @@ export function makeFx(renderer, scene, camera) {
     main = rt(W, H, { depthBuffer: true, samples: level >= 3 ? 4 : 2 }); main.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     ao = rt(W / 2, H / 2); ao2 = rt(W / 2, H / 2); mips = []; for (let k = 0, w = W / 2, h = H / 2; k < 5; k++, w /= 2, h /= 2) mips.push(rt(w, h));
   }
-  function free() { for (const t of [main, ao, ao2, ...mips]) if (t) { t.depthTexture && t.depthTexture.dispose(); t.dispose(); } main = ao = ao2 = null; mips = []; }
+  function free() { for (const t of [main, ao, ao2, pre, ...mips]) if (t) { t.depthTexture && t.depthTexture.dispose(); t.dispose(); } main = ao = ao2 = pre = null; mips = []; }
   function render() {
-    if (level <= 1) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    if (level <= 1 && !paint) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     size(); const auto = renderer.shadowMap.autoUpdate; renderer.setRenderTarget(main); renderer.render(scene, camera); fx.info = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
     renderer.shadowMap.autoUpdate = false;
     aoM.uniforms.tD.value = main.depthTexture; aoM.uniforms.iP.value.copy(camera.projectionMatrixInverse); aoM.uniforms.px.value.set(2 / W, 2 / H); aoM.uniforms.sc.value = camera.projectionMatrix.elements[5] * 0.5; pass(aoM, ao);
     blM.uniforms.tA.value = ao.texture; blM.uniforms.dir.value.set(2 / W, 0); pass(blM, ao2); blM.uniforms.tA.value = ao2.texture; blM.uniforms.dir.value.set(0, 2 / H); pass(blM, ao);
     let src = main.texture, w = W, h = H; mips.forEach((m, i) => { dnM.uniforms.tA.value = src; dnM.uniforms.px.value.set(0.5 / w, 0.5 / h); dnM.uniforms.th.value = i ? 0 : 1.05; pass(dnM, m); src = m.texture; w = m.width; h = m.height; });
     const ac = renderer.autoClear; renderer.autoClear = false; for (let i = mips.length - 1; i > 0; i--) { upM.uniforms.tA.value = mips[i].texture; upM.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); pass(upM, mips[i - 1]); } renderer.autoClear = ac;
-    outM.uniforms.tC.value = main.texture; outM.uniforms.tA.value = ao.texture; outM.uniforms.tB.value = mips[0].texture; outM.uniforms.ex.value = renderer.toneMappingExposure; outM.uniforms.t.value = performance.now() % 1000; outM.uniforms.bl.value = 0.16; pass(outM, null);
+    outM.uniforms.tC.value = main.texture; outM.uniforms.tA.value = ao.texture; outM.uniforms.tB.value = mips[0].texture; outM.uniforms.ex.value = renderer.toneMappingExposure; outM.uniforms.t.value = performance.now() % 1000; outM.uniforms.bl.value = 0.16; if (paint) { if (!pre) pre = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }); pass(outM, pre); paintM.uniforms.tA.value = pre.texture; paintM.uniforms.px.value.set(1 / W, 1 / H); paintM.uniforms.r.value = Math.max(0.8, H / 760); pass(paintM, null); } else pass(outM, null);
     renderer.shadowMap.autoUpdate = auto;
   }
   const fx = { render, info: null, get level() { return level; }, setLevel(l) { level = l; free(); W = 0; } };
