@@ -104,8 +104,26 @@ const VOICES = { f: "EXAVITQu4vr4xnSDxMaL", cf: "pFZP5JQG7iQjIQuC4Bku", m: "JBFq
 const MODEL = "eleven_v3";
 async function hash(s) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
+const cleanKey = (env) => String(env.ELEVENLABS_KEY || "").replace(/^["'\s]+|["'\s]+$/g, "");
+const eleven = (api, voice, text) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+  method: "POST",
+  headers: { "xi-api-key": api, "content-type": "application/json", accept: "audio/mpeg" },
+  body: JSON.stringify({ text, model_id: MODEL, voice_settings: { stability: 0.5 } }),
+});
+const why = async (r) => { const t = await r.text().catch(() => ""); try { const d = JSON.parse(t).detail; return String((d && (d.code || d.status)) || "").slice(0, 60) || "unknown"; } catch { return "unreadable"; } };
+
+// /api/voice-check: open to all, says only whether the voice service answers and why not. Really asks at most once in 5 minutes.
+async function voiceCheck(st, env) {
+  const last = await st.get("voicecheck", "json").catch(() => null);
+  if (last && Date.now() - last.at < 300000) return json(last);
+  const api = cleanKey(env), o = { at: Date.now(), key: !!api, looksRight: /^sk_[0-9a-f]{40,}$/.test(api), trimmed: api !== String(env.ELEVENLABS_KEY || "") };
+  if (api) { const r = await eleven(api, VOICES.f, "שלום").catch(() => null); o.status = r ? r.status : 0; o.ok = !!(r && r.ok); if (r && !r.ok) o.reason = await why(r); else if (r) o.bytes = (await r.arrayBuffer()).byteLength; }
+  o.kept = (await st.keys("v1/")).length;
+  await st.set("voicecheck", JSON.stringify(o)); return json(o);
+}
+
 async function tts(req, st, env) {
-  const api = env.ELEVENLABS_KEY;
+  const api = cleanKey(env);
   if (req.method === "GET") return json({ ready: !!api, model: MODEL });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const b = await req.json().catch(() => null);
@@ -116,12 +134,8 @@ async function tts(req, st, env) {
   const kept = await st.get(key, "arrayBuffer").catch(() => null);
   if (kept) return audio(kept);
   if (!api) return json({ error: "no key" }, 503);
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[kind]}?output_format=mp3_44100_64`, {
-    method: "POST",
-    headers: { "xi-api-key": api, "content-type": "application/json", accept: "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: MODEL, voice_settings: { stability: 0.5 } }),
-  });
-  if (!r.ok) { const msg = (await r.text().catch(() => "")).slice(0, 300); console.log("elevenlabs", r.status, msg); return json({ error: "tts", status: r.status, detail: msg }, 502); }
+  const r = await eleven(api, VOICES[kind], text);
+  if (!r.ok) { const reason = await why(r); console.log("elevenlabs", r.status, reason); return json({ error: "tts", status: r.status, reason }, 502); }
   const buf = await r.arrayBuffer();
   await st.set(key, buf).catch(() => null);
   return audio(buf);
@@ -156,6 +170,7 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (!u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (u.pathname === "/api/voice-check" && req.method === "GET") return voiceCheck(store(env), env).catch(() => json({ error: "server" }, 500));
     if (!env.FAMILY_KEY || req.headers.get("x-family-key") !== env.FAMILY_KEY) return json({ error: "unauthorized" }, 401);
     const st = store(env);
     try {
