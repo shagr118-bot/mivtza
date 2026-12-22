@@ -45,6 +45,11 @@ const MISSIONS = [
   { id: 'laundry', title: 'סל כביסה לאמא', icon: 'toy', target: 1, stars: 2, req: true },
   { id: 'trash', title: 'להוציא את הזבל לפח', icon: 'cart', target: 1, stars: 2, req: true },
   { id: 'table', title: 'לערוך את השולחן', icon: 'meal', target: 1, stars: 2, req: true },
+  { id: 'siddur', title: 'הסידור של אבא', icon: 'school', target: 1, stars: 2, req: true },
+  { id: 'water', title: 'כוס מים לאבא', icon: 'cup', target: 1, stars: 2, req: true },
+  { id: 'toy', title: 'המכונית של מאיר שאבדה', icon: 'toy', target: 1, stars: 3, req: true },
+  { id: 'mail', title: 'מכתבים מהתיבה לאמא', icon: 'mezuzah', target: 1, stars: 2, req: true },
+  { id: 'sibbook', title: 'ספר בשביל אח/ות', icon: 'school', target: 1, stars: 2, req: true },
   { id: 'brush', title: 'לצחצח שיניים ולהתארגן', icon: 'water', target: 1, stars: 2 },
   { id: 'dinner', title: 'ארוחת ערב עם המשפחה', icon: 'meal', target: 1, stars: 2 },
   { id: 'sleep', title: 'קריאת שמע ולישון', icon: 'moon', target: 1, stars: 2 },
@@ -146,17 +151,25 @@ const imaSpot = { id: 'ima', x: 5.55, z: -0.95, r: 1.3, label: 'לדבר עם א
 W.spots.push(imaSpot, { id: 'meir', x: -7.4, z: 3.3, r: 1.1, label: 'לדבר עם מאיר', room: 'living' }, { id: 'abba', x: -4.65, z: -0.55, r: 1.2, label: 'לדבר עם אבא', room: 'living', npc: 'abba' });
 const ERR = { // Ima's errands: take something here, bring it there
   plant: { get: 'לקחת את המזלף', give: 'להשקות את העציץ', item: () => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.22, 16), T('#38b07a'))); g.add(mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.26, 8), T('#38b07a'), 0.16, 0.06, 0, { rz: -0.9 })); g.add(mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 14, Math.PI), T('#2f8a5a'), -0.04, 0.12, 0)); return g; } },
-  laundry: { get: 'לקחת את סל הכביסה', give: 'לתת לאמא את סל הכביסה', item: () => { const g = new THREE.Group(); g.add(rbox(0.46, 0.24, 0.32, '#e9dcc6')); for (const [x, c] of [[-0.12, '#9fd0f5'], [0.05, '#f3d9e8'], [0.15, '#ffffff']]) g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), T(c), x, 0.13, 0)); return g; } },
+  laundry: { by: 'ima', get: 'לקחת את סל הכביסה', give: 'לתת לאמא את סל הכביסה', item: () => { const g = new THREE.Group(); g.add(rbox(0.46, 0.24, 0.32, '#e9dcc6')); for (const [x, c] of [[-0.12, '#9fd0f5'], [0.05, '#f3d9e8'], [0.15, '#ffffff']]) g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), T(c), x, 0.13, 0)); return g; } },
   trash: { get: 'לקחת את שקית הזבל', give: 'לזרוק לפח הגדול', item: () => { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(0.17, 14, 10), T('#2b3240'), 0, 0, 0, { s: [1, 1.15, 1] })); g.add(mesh(new THREE.ConeGeometry(0.06, 0.12, 8), T('#2b3240'), 0, 0.22, 0)); return g; } },
+  siddur: { by: 'abba', get: 'לקחת את הסידור של אבא', give: 'לתת לאבא את הסידור', item: () => { const g = new THREE.Group(); g.add(rbox(0.22, 0.05, 0.3, '#2b3240')); g.add(rbox(0.2, 0.04, 0.28, '#f0b941', 0, 0.02, 0)); return g; } },
+  water: { by: 'abba', get: 'למזוג כוס מים', give: 'לתת לאבא את הכוס', item: () => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 12), new THREE.MeshLambertMaterial({ color: '#bfe3ff', transparent: true, opacity: 0.8 }))); return g; } },
+  toy: { by: 'meir', get: 'מצאת את המכונית של מאיר! לקחת', give: 'להחזיר למאיר את המכונית', item: () => { const g = new THREE.Group(); g.add(rbox(0.3, 0.1, 0.16, '#e05a4f')); g.add(rbox(0.16, 0.08, 0.14, '#bfe3ff', -0.03, 0.08, 0)); for (const x of [-0.1, 0.1]) for (const z of [-0.08, 0.08]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), T('#22252d'), x, -0.05, z, { rx: Math.PI / 2 })); return g; } },
+  mail: { by: 'ima', get: 'להוציא את המכתבים מהתיבה', give: 'לתת לאמא את המכתבים', item: () => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) g.add(rbox(0.26, 0.015, 0.16, ['#ffffff', '#fff1c9', '#dff1ff'][k], k * 0.02, k * 0.02, k * 0.015)); return g; } },
+  sibbook: { by: 'sib', get: 'לקחת את הספר מהמדף', give: 'לתת את הספר', item: () => { const g = new THREE.Group(); g.add(rbox(0.24, 0.05, 0.32, '#4a7fc8')); g.add(rbox(0.22, 0.04, 0.3, '#fff6e0', 0, 0.02, 0)); return g; } },
   table: { get: 'לקחת צלחות', give: 'לערוך את השולחן', item: () => { const g = new THREE.Group(); for (let k = 0; k < 5; k++) g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.025, 20), T('#ffffff'), 0, k * 0.03, 0)); return g; } },
 };
+W.spots.push({ id: 'skate', kind: 'game', game: 'skate', x: -3, z: 23.6, r: 1.2, label: '⛸️ החלקה על האגם הקפוא — משחק', room: 'street' });
+{ const sg = new THREE.Group(); sg.position.set(-3, 0, 22.4); scene.add(sg); sg.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), T('#6b4630'), 0, 0.8, 0)); sg.add(rbox(1.3, 0.5, 0.06, '#9fd0f5', 0, 1.55, 0)); sg.add(mesh(new THREE.PlaneGeometry(1.2, 0.4), new THREE.MeshBasicMaterial({ map: zoneSign('⛸️ לאגם') }), 0, 1.55, 0.04)); }
 W.spots.push({ id: 'challah', kind: 'game', game: 'challah', x: 6.0, z: 2.2, r: 0.9, label: '🍞 אופים חלות — משחק', room: 'kitchen' }, { id: 'words', kind: 'game', game: 'words', x: 92.5, z: 33, r: 1.1, label: '🔎 תפזורת מילים — משחק', room: 'library' }, { id: 'cashier', kind: 'game', game: 'cashier', x: 75, z: 34.5, r: 1.1, label: '🧮 לעבוד כקופאי — משחק', room: 'grocery' });
-const ERRSPOT = { plant: [[5.2, 3.9, 'kitchen'], [-4.4, 3.2, 'living']], laundry: [[9.8, -6.2, 'bath'], [5.6, -10.0, 'parents']], trash: [[9.9, 1.0, 'kitchen'], [-3.0, 11.3, 'street']], table: [[8.0, -1.9, 'kitchen'], [1.6, 2.75, 'dining']] };
+const ERRSPOT = { siddur: [[-11.2, -0.8, 'living'], [0, 0, 'living']], water: [[9.2, -2.2, 'kitchen'], [0, 0, 'living']], toy: [[-10.5, -6.6, 'boys'], [0, 0, 'living']], mail: [[2.7, 10.5, 'street'], [0, 0, 'kitchen']], sibbook: [[-2.25, -9.6, 'girls'], [0, 0, 'living']], plant: [[5.2, 3.9, 'kitchen'], [-4.4, 3.2, 'living']], laundry: [[9.8, -6.2, 'bath'], [5.6, -10.0, 'parents']], trash: [[9.9, 1.0, 'kitchen'], [-3.0, 11.3, 'street']], table: [[8.0, -1.9, 'kitchen'], [1.6, 2.75, 'dining']] };
 const errProps = {};
 for (const [e, [[gx, gz, gr], [dx, dz, dr]]] of Object.entries(ERRSPOT)) {
   W.spots.push({ id: e + '_get', kind: 'errget', err: e, x: gx, z: gz, r: 0.8, label: ERR[e].get, room: gr, req: e }, { id: e + '_give', kind: 'errgive', err: e, x: dx, z: dz, r: 0.9, label: ERR[e].give, room: dr, req: e, need: e });
   const pr = ERR[e].item(); pr.position.set(gx + (e === 'table' ? 0 : 0.35), e === 'table' ? 0.92 : 0.15, gz - (e === 'table' ? 0.55 : 0.2)); pr.visible = false; scene.add(pr); errProps[e] = pr;
 }
+{ const mb = new THREE.Group(); mb.position.set(2.7, 0, 9.85); scene.add(mb); mb.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), T('#2b3240'), 0, 0.5, 0)); mb.add(rbox(0.5, 0.36, 0.34, '#2f5a9e', 0, 1.15, 0)); mb.add(rbox(0.3, 0.04, 0.02, '#ffffff', 0, 1.22, 0.18)); W.obstacles.push({ x0: 2.5, z0: 9.7, x1: 2.9, z1: 10.0 }); }
 { const bin = new THREE.Group(); bin.position.set(-3.0, 0, 10.35); scene.add(bin); bin.add(rbox(0.9, 1.05, 0.7, '#2f7a52', 0, 0.53, 0)); bin.add(rbox(0.95, 0.1, 0.75, '#25623f', 0, 1.1, 0)); bin.add(rbox(0.92, 0.06, 0.72, '#ffffff', 0, 1.17, 0)); W.obstacles.push({ x0: -3.45, z0: 10.0, x1: -2.55, z1: 10.7 }); }
 W.spots.find(s => s.id === 'fridge').req = 'bottle'; W.spots.find(s => s.id === 'shoes').req = 'shoes'; // only when Ima asked
 for (const c of [meir]) { const s = c.root.position; W.obstacles.push({ x0: s.x - 0.32, z0: s.z - 0.32, x1: s.x + 0.32, z1: s.z + 0.32 }); }
@@ -321,7 +334,7 @@ function hud() {
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
   const q = questOf(), qs = questStep(); const qhtml = P.mode !== 'free' && q && qs ? `<li class="quest"><b>${q.icon} ${q.title}</b><span>${P.quest.step + 1}/${q.steps.length} · ${qs.text}</span></li>` : '';
-  $('#blist').innerHTML = P.mode === 'free' ? `<li class="ptitle">🎈 מצב משחק חופשי</li>` + FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : dots + qhtml + list; $('#bday').textContent = `יום ${P.gday || 1} · ${hhmm(gm)}`;
+  $('#blist').innerHTML = P.mode === 'free' ? `<li class="ptitle">🎈 מצב משחק חופשי</li>` + FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : dots + qhtml + list; { const pl = P.plan && P.plan.day === P.gday ? P.plan : null, tl = pl && pl.timer && pl.t0 && !pl.closed ? Math.max(0, Math.ceil(pl.timer - (performance.now() - pl.t0) / 1000)) : null; $('#bday').textContent = `יום ${P.gday || 1} · רמת עזרה ${P.helpLv || 1}${tl !== null ? ` · ⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}` : ''}`; }
   if (lastPhase !== null && ph > lastPhase) { const was = lastPhase; lastPhase = ph; setTimeout(() => onPhase(ph, was), 1800); }
 }
 function tools() {
@@ -383,11 +396,11 @@ $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
 /* ---------- the neighbourhood games and the family records ---------- */
-const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' } };
+const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, skate: { name: 'החלקה על הקרח', icon: '⛸️', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' } };
 function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
 function playGame(id) {
   if (mode !== 'play' || cine) return; const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
-  if (id === 'sled') return startSled(); if (id === 'memory') return startMemory();
+  if (id === 'sled') return startSled(); if (id === 'memory') return startMemory(); if (id === 'skate') return startRink(); if (id === 'snowball') return startField();
   ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
 }
 function gameEnd(id, score, stars, text) {
@@ -474,10 +487,146 @@ function endSled() {
     me.root.position.copy(sl.back); camTarget.copy(me.root.position); sl = null; mode = 'play'; gameEnd('sled', score, stars, text);
   }, 450), 900);
 }
+/* ---------- more games in the world itself: skating on the frozen lake, and the snowball field ---------- */
+let zg = null; // the running zone game
+function zoneHud(html) { document.body.classList.add('sledding'); const h = document.createElement('div'); h.id = 'sledHud'; h.innerHTML = `<div class="sh">${html}</div><button class="slx" id="slX">✖ יציאה</button>`; document.body.append(h); h.querySelector('#slX').onclick = () => { if (zg && !zg.end) zg.left = 0; }; return h; }
+function zoneLeave(id, score, stars, text) {
+  report('event', id + ' end', `score=${score}`);
+  setTimeout(() => fadeDo(() => { const h = $('#sledHud'); if (h) h.remove(); document.body.classList.remove('sledding'); if (zg.cleanup) zg.cleanup(); zg.g.visible = false; me.root.rotation.z = 0; me.root.visible = true; me.root.position.copy(zg.back); camTarget.copy(me.root.position); zg = null; mode = 'play'; gameEnd(id, score, stars, text); }, 450), 700);
+}
+const zoneTree = (g, x, z, s = 1.2) => { const t = slopeTree(s); t.position.set(x, 0, z); g.add(t); };
+
+/* the frozen lake: glide and collect the stars before time runs out */
+const RKX = 420, rink = { g: null };
+function buildRink() {
+  if (rink.g) return rink.g; const g = rink.g = new THREE.Group(); g.visible = false; g.position.set(RKX, 0, 0); scene.add(g);
+  const snow = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), T('#f4f8ff')); snow.rotation.x = -Math.PI / 2; snow.position.y = -0.01; snow.receiveShadow = true; g.add(snow);
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(13, 48), new THREE.MeshLambertMaterial({ color: '#bfe3f7' })); ice.rotation.x = -Math.PI / 2; ice.position.y = 0.02; ice.scale.set(1.35, 1, 1); ice.receiveShadow = true; g.add(ice);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; const l = mesh(new THREE.PlaneGeometry(rnd(1, 3), 0.06), new THREE.MeshBasicMaterial({ color: '#e9f6fd' }), Math.cos(a) * rnd(2, 10), 0.03, Math.sin(a) * rnd(2, 8), { rx: -Math.PI / 2, rz: a }); g.add(l); }
+  for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2; zoneTree(g, Math.cos(a) * rnd(21, 27), Math.sin(a) * rnd(16, 22), rnd(1.1, 1.6)); }
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; g.add(mesh(new THREE.SphereGeometry(0.7, 10, 8), T('#ffffff'), Math.cos(a) * 18.4, 0, Math.sin(a) * 13.8, { s: [1.4, 0.6, 1] })); }
+  return g;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function startRink() {
+  if (mode !== 'play' || cine || zg) return; const t = TIER(); buildRink(); dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on');
+  zg = { id: 'skate', g: rink.g, t, left: [50, 45, 45, 45][t], score: 0, n: 0, vx: 0, vz: 0, x: 0, z: 6, stars: [], cones: [], back: me.root.position.clone(), aim: null, end: false };
+  mode = 'zone'; report('event', 'skate start', '');
+  fadeDo(() => {
+    rink.g.visible = true; me.root.position.set(RKX, 0, 6); me.heading = Math.PI; me.root.rotation.y = Math.PI;
+    const skates = new THREE.Group(); for (const sx of [-0.12, 0.12]) skates.add(rbox(0.08, 0.03, 0.42, '#d7dee8', sx, 0.01, 0.02)); me.root.add(skates); zg.cleanup = () => { me.root.remove(skates); canvas.removeEventListener('pointerdown', pd); removeEventListener('pointermove', pm); removeEventListener('pointerup', pu); };
+    for (let k = 0; k < 3; k++) rinkStar();
+    if (t >= 2) for (let k = 0; k < t; k++) { const c = new THREE.Group(); c.add(mesh(new THREE.ConeGeometry(0.28, 0.6, 12), T('#f08a3a'), 0, 0.3, 0)); c.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), T('#f08a3a'), 0, 0.02, 0)); rink.g.add(c); const o = { m: c, a: rnd(0, 6), r: rnd(4, 9), s: rnd(0.4, 0.7) * (k % 2 ? 1 : -1) }; zg.cones.push(o); }
+    zoneHud(`<span id="zS">⭐ 0</span><span id="zT"></span>`);
+    const pd = e => { if (e.target !== canvas) return; zg && (zg.aim = [e.clientX, e.clientY]); }, pm = e => { if (zg && zg.aim) zg.aim = [e.clientX, e.clientY]; }, pu = () => { zg && (zg.aim = null); };
+    canvas.addEventListener('pointerdown', pd); addEventListener('pointermove', pm); addEventListener('pointerup', pu);
+    say(me, '', 'מחליקים! ⛸️ אוספים את הכוכבים', 2000); sfx.whoosh();
+  }, 450);
+}
+function rinkStar() { const s = slopeStar(); s.scale.setScalar(1.2); let x, z; do { x = rnd(-15, 15); z = rnd(-11, 11); } while ((x * x) / 225 + (z * z) / 121 > 0.8 || Math.hypot(x - zg.x, z - zg.z) < 4); s.position.set(x, 0, z); rink.g.add(s); zg.stars.push(s); }
+function rinkTick(dt) {
+  if (!zg || zg.id !== 'skate' || zg.end || !$('#zS')) return; const t = zg.t;
+  let ix = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), iz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  if (zg.aim) { const dx = zg.aim[0] - innerWidth / 2, dy = zg.aim[1] - innerHeight * 0.55, l = Math.hypot(dx, dy); if (l > 20) { ix = dx / l; iz = dy / l; } }
+  const l = Math.hypot(ix, iz); if (l) { ix /= l; iz /= l; }
+  const acc = [9, 8, 7, 6.5][t], grip = [2.2, 1.5, 1.0, 0.7][t]; // the bigger, the more slippery
+  zg.vx += ix * acc * dt; zg.vz += iz * acc * dt; const f = Math.exp(-grip * dt); zg.vx *= f; zg.vz *= f;
+  const sp = Math.hypot(zg.vx, zg.vz), maxS = 7.5; if (sp > maxS) { zg.vx *= maxS / sp; zg.vz *= maxS / sp; }
+  zg.x += zg.vx * dt; zg.z += zg.vz * dt; const e = (zg.x * zg.x) / (17 * 17) + (zg.z * zg.z) / (12.5 * 12.5); if (e > 1) { const k = 1 / Math.sqrt(e); zg.x *= k; zg.z *= k; zg.vx *= -0.5; zg.vz *= -0.5; sfx.boop(); }
+  me.root.position.set(RKX + zg.x, 0, zg.z); if (sp > 0.3) { const h = Math.atan2(zg.vx, zg.vz); let d = h - me.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.root.rotation.y += d * Math.min(1, dt * 8); } me.root.rotation.z = -ix * 0.15;
+  for (const c of zg.cones) { c.a += c.s * dt; c.m.position.set(Math.cos(c.a) * c.r * 1.3, 0, Math.sin(c.a) * c.r); if (Math.hypot(c.m.position.x - zg.x, c.m.position.z - zg.z) < 0.7 && !zg.hurt) { zg.hurt = 1; zg.vx *= -0.8; zg.vz *= -0.8; zg.score = Math.max(0, zg.score - 1); sfx.boop(); say(me, '', 'אופס! 🙃', 900); } }
+  zg.hurt = Math.max(0, (zg.hurt || 0) - dt);
+  for (let i = zg.stars.length - 1; i >= 0; i--) { const s = zg.stars[i]; s.rotation.y += dt * 3; if (Math.hypot(s.position.x - zg.x, s.position.z - zg.z) < 0.9) { rink.g.remove(s); zg.stars.splice(i, 1); zg.score++; sfx.coin(); sparkle(new THREE.Vector3(RKX + s.position.x, 1, s.position.z), 14, '#ffd24a'); rinkStar(); } }
+  zg.left -= dt; $('#zS').textContent = `⭐ ${zg.score}`; $('#zT').textContent = `⏱ ${Math.ceil(Math.max(0, zg.left))}`;
+  if (zg.left <= 0) { zg.end = true; const g = [[6, 10, 14], [8, 13, 18], [9, 14, 20], [10, 16, 22]][t], stars = zg.score >= g[2] ? 3 : zg.score >= g[1] ? 2 : zg.score >= g[0] ? 1 : 0; for (const s of zg.stars) rink.g.remove(s); for (const c of zg.cones) rink.g.remove(c.m); zoneLeave('skate', zg.score * 10, stars, `אספת ${zg.score} כוכבים על הקרח! ⛸️`); }
+}
+
+/* the snowball field: targets pop up around you; tap them to throw */
+const FLX = 520, field = { g: null, posts: [] };
+function buildField() {
+  if (field.g) return field.g; const g = field.g = new THREE.Group(); g.visible = false; g.position.set(FLX, 0, 0); scene.add(g);
+  const snow = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), T('#f4f8ff')); snow.rotation.x = -Math.PI / 2; snow.receiveShadow = true; g.add(snow);
+  for (let k = 0; k < 30; k++) { const a = Math.PI + (k / 29) * Math.PI; zoneTree(g, Math.cos(a) * rnd(22, 30), Math.sin(a) * rnd(20, 26) - 2, rnd(1.2, 1.8)); }
+  for (let k = 0; k < 9; k++) { const x = -9 + k * 2.25, z = -4.5 - (k % 3) * 2.4; g.add(mesh(new THREE.SphereGeometry(1.0, 12, 8), T('#ffffff'), x, -0.2, z + 0.9, { s: [1.5, 0.75, 0.8] })); field.posts.push([x, z]); }
+  return g;
+}
+function startField() {
+  if (mode !== 'play' || cine || zg) return; const t = TIER(); buildField(); dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on');
+  zg = { id: 'snowball', g: field.g, t, left: 40, score: 0, hits: 0, combo: 0, tg: [], balls: [], next: 0.6, back: me.root.position.clone(), end: false };
+  mode = 'zone'; report('event', 'snowball start', '');
+  fadeDo(() => {
+    field.g.visible = true; me.root.position.set(FLX + 2.2, 0, 3.2); me.heading = Math.PI; me.root.rotation.y = Math.PI;
+    zoneHud(`<span id="zS">🎯 0</span><span id="zT"></span>`);
+    const pd = e => { if (e.target !== canvas || !zg) return; const v = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(v, camera); const hits = ray.intersectObjects(zg.tg.map(q => q.m), true); let p; if (hits.length) p = hits[0].point; else { p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 6), p)) return; } throwBall(p); };
+    canvas.addEventListener('pointerdown', pd); zg.cleanup = () => { canvas.removeEventListener('pointerdown', pd); for (const q of zg.tg) field.g.remove(q.m); };
+    say(me, '', 'לוחצים על המטרות כדי לזרוק! ❄️', 2200); sfx.whoosh();
+  }, 450);
+}
+function throwBall(p) { const b = mesh(new THREE.SphereGeometry(0.16, 10, 8), T('#ffffff')); scene.add(b); const from = me.root.position.clone().add(new THREE.Vector3(0.3, 1.5, -0.3)); zg.balls.push({ b, from, to: p.clone(), t: 0, dur: Math.max(0.25, from.distanceTo(p) / 22) }); me.setPose('give', 0.4); sfx.whoosh(); }
+function fieldTick(dt) {
+  if (!zg || zg.id !== 'snowball' || zg.end || !$('#zS')) return; const t = zg.t, life = [2.4, 1.9, 1.5, 1.15][t];
+  zg.next -= dt;
+  if (zg.next <= 0) { zg.next = rnd(0.5, 1.0) * [1.2, 1, 0.85, 0.7][t]; const free = field.posts.filter(([x, z]) => !zg.tg.some(q => q.px === x)); if (free.length) { const [x, z] = free[Math.floor(Math.random() * free.length)], kid = t > 0 && Math.random() < 0.18, gold = !kid && Math.random() < 0.12;
+    const m = new THREE.Group(); if (kid) { const c = new Char(Math.random() < 0.5 ? 'boy' : 'girl'); c.root.scale.setScalar(0.85); m.add(c.root); const sg = mesh(new THREE.PlaneGeometry(1.1, 0.36), new THREE.MeshBasicMaterial({ map: zoneSign('לא אותי! 🙂') }), 0, 2.2, 0.1); m.add(sg); }
+    else { m.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), T('#6b4630'), 0, 0.6, 0)); for (const [r, c, dz] of [[0.55, gold ? '#f0b941' : '#e05a4f', 0], [0.4, '#ffffff', 0.01], [0.25, gold ? '#f0b941' : '#e05a4f', 0.02], [0.1, '#ffffff', 0.03]]) m.add(mesh(new THREE.CylinderGeometry(r, r, 0.04, 20), T(c), 0, 1.5, dz, { rx: Math.PI / 2 })); }
+    m.scale.setScalar(kid ? 1 : 1.45); m.position.set(x, -2, z); field.g.add(m); zg.tg.push({ m, px: x, kid, gold, t: 0, life: life * (gold ? 0.75 : 1), vx: t >= 2 && !kid ? rnd(-1, 1) * (t - 1) : 0 }); } }
+  for (const q of zg.tg) { q.t += dt; const up = Math.min(1, q.t * 5, (q.life - q.t) * 5); q.m.position.y = -2 + up * 2; q.m.position.x += q.vx * dt; }
+  zg.tg = zg.tg.filter(q => { if (q.t < q.life) return true; field.g.remove(q.m); return false; });
+  for (const b of zg.balls) { b.t += dt / b.dur; const k = Math.min(1, b.t); b.b.position.lerpVectors(b.from, b.to, k); b.b.position.y += Math.sin(k * Math.PI) * 1.2;
+    if (b.t >= 1 && !b.done) { b.done = true; scene.remove(b.b); const hit = zg.tg.find(q => { const w = q.m.getWorldPosition(new THREE.Vector3()); return Math.hypot(w.x - b.to.x, (w.y + 1.5 * q.m.scale.x) - b.to.y) < (q.kid ? 0.9 : 1.0) && q.t < q.life - 0.1; });
+      if (hit) { field.g.remove(hit.m); zg.tg.splice(zg.tg.indexOf(hit), 1); if (hit.kid) { zg.score = Math.max(0, zg.score - 15); zg.combo = 0; sfx.boop(); say(me, '', 'סליחה! 😅', 900); } else { zg.combo++; zg.hits++; const pts = (hit.gold ? 30 : 10) + Math.min(20, (zg.combo - 1) * 2); zg.score += pts; sfx.pop(); sparkle(b.to.clone(), 16, hit.gold ? '#ffd24a' : '#ffffff'); } }
+      else { zg.combo = 0; sparkle(b.to.clone(), 6, '#ffffff'); } } }
+  zg.balls = zg.balls.filter(b => !b.done);
+  zg.left -= dt; $('#zS').textContent = `🎯 ${zg.score}${zg.combo > 2 ? ` · רצף ×${zg.combo}` : ''}`; $('#zT').textContent = `⏱ ${Math.ceil(Math.max(0, zg.left))}`;
+  if (zg.left <= 0) { zg.end = true; const g = [[60, 120, 180], [100, 200, 300], [150, 280, 420], [200, 360, 520]][t], stars = zg.score >= g[2] ? 3 : zg.score >= g[1] ? 2 : zg.score >= g[0] ? 1 : 0; zoneLeave('snowball', zg.score, stars, `פגעת ב־${zg.hits} מטרות — ${zg.score} נקודות!`); }
+}
+function zoneSign(txt) { const signCache = zoneSign.c || (zoneSign.c = {}); if (signCache[txt]) return signCache[txt]; const c = document.createElement('canvas'); c.width = 256; c.height = 84; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 84); x.strokeStyle = '#e05a4f'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 78); x.fillStyle = '#c0392b'; x.font = 'bold 34px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(txt, 128, 44); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (signCache[txt] = t); }
+/* ---------- family life: Ima, Abba and the children move around the house, each doing something ---------- */
+const PI = Math.PI;
+const ACTS = {
+  ima: [['kitchen', 5.55, -1.75, PI, 0], ['parents', 5.3, -10.9, 0.3, 0], ['living', -10.0, 3.0, 0.6, 0], ['dining', -1.9, 3.5, 0.3, 0], ['entrance', -0.9, 6.6, 0, 0], ['kitchen', 8.6, 1.2, -1.2, 0]],
+  abba: [['living', -4.65, -1.6, 0, 0.36], ['dining', 1.6, -0.05, 0, 0.06], ['living', -8.6, -1.2, 1.4, 0], ['hall', 2.0, -4.3, 0, 0], ['entrance', 0.6, 7.4, PI, 0]],
+  kid: [['girls', -2.1, -7.3, 0.4, 0], ['boys', -8.4, -7.2, -0.3, 0], ['dining', -0.6, -0.05, 0, 0.06], ['dining', 0.5, 2.05, PI, 0.06], ['living', -6.2, 3.4, -0.8, 0], ['living', -6.6, 1.2, 2.6, 0], ['kitchen', 7.2, 0.6, 1.6, 0], ['hall', -3.2, -4.2, 0.3, 0], ['street', -6.0, 7.9, 0.4, 0], ['street', 0.5, 29.5, 2.2, 0], ['street', -3.5, 26.5, -0.6, 0]],
+};
+const life = [];
+function lifeInit() {
+  life.length = 0;
+  life.push({ c: ima, n: NPC.ima, who: 'ima', t: 20 + Math.random() * 20 }, { c: abba, n: NPC.abba, who: 'abba', t: 30 + Math.random() * 30 });
+  for (const s of sibs) life.push({ c: s.c, n: s.n, who: 'kid', sib: s, own: s.p.kind === 'girl' ? 'girls' : 'boys', t: 15 + Math.random() * 40 });
+  NPC.ima.present = true; NPC.abba.present = true; ima.root.position.set(5.55, 0, -1.75); NPC.ima.room = 'kitchen';
+}
+function lifeTaken(a, self) { return life.some(m => m !== self && m.act && m.act[1] === a[1] && m.act[2] === a[2]); }
+function lifeTick(dt) {
+  if (!P || seq || mode === 'menu') return;
+  for (const m of life) {
+    const c = m.c, p = c.root.position;
+    if (m.path && m.path.length) { // walking somewhere
+      const g = m.path[0], dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz), v = 1.7;
+      if (d < 0.12) { m.path.shift(); if (m.path.length) continue; }
+      if (m.path.length) { const k = Math.min(1, v * dt / d); p.x += dx * k; p.z += dz * k; c.speed = v; const h = Math.atan2(dx, dz); let dh = h - c.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); c.root.rotation.y += dh * Math.min(1, dt * 8); c.heading = c.root.rotation.y;
+      const r = roomAt(W.rooms, p.x, p.z); if (r && r.id !== m.n.room) { m.n.room = r.id; npcVis(); }
+      }
+      if (!m.path.length) { const a = m.act; p.set(a[1], 0, a[2]); c.speed = 0; c.heading = a[3]; c.root.rotation.y = a[3]; if (a[4]) { c.sit = true; c.sitDrop = a[4]; m.n.fixed = true; } m.n.room = a[0]; npcVis(); }
+      continue;
+    }
+    m.t -= dt; if (m.t > 0) continue;
+    m.t = 45 + Math.random() * 60;
+    if (carry && ERR[carry] && ((ERR[carry].by === m.who) || (ERR[carry].by === 'sib' && m.sib && m.sib.p.id === planDay().sib))) continue; // stay put while someone brings you something
+    let opts = ACTS[m.who].filter(a => !lifeTaken(a, m) && Math.hypot(a[1] - p.x, a[2] - p.z) > 1);
+    if (m.who === 'kid') opts = opts.filter(a => a[0] !== (m.own === 'girls' ? 'boys' : 'girls'));
+    if (!opts.length) continue;
+    const a = opts[Math.floor(Math.random() * opts.length)], path = findPath(p, { x: a[1], z: a[2] });
+    if (!path) continue; c.sit = false; m.n.fixed = false; m.act = a; m.path = path;
+  }
+  // the places where you talk to them follow them
+  const face = (c, sp) => { sp.x = c.root.position.x + Math.sin(c.root.rotation.y) * 0.9; sp.z = c.root.position.z + Math.cos(c.root.rotation.y) * 0.9; };
+  face(ima, imaSpot); imaSpot.room = NPC.ima.room; const as = W.spots.find(q => q.id === 'abba'); if (as) { face(abba, as); as.room = NPC.abba.room; }
+  for (const s of sibs) { face(s.c, s.spot); s.spot.room = s.n.room; }
+}
 /* ---------- story missions: small adventures in the neighbourhood, each one happens once ---------- */
 function freeNear(x, z) { const G = navGrid(), ok = (a, b) => { const i = Math.floor((a - G.x0) / G.c), j = Math.floor((b - G.z0) / G.c); return i >= 0 && j >= 0 && i < G.nx && j < G.nz && !G.bl[j * G.nx + i]; }; if (ok(x, z)) return [x, z]; for (let r = 0.25; r < 2; r += 0.25) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * Math.PI * 2) * r, pz = z + Math.sin(a / 16 * Math.PI * 2) * r; if (ok(px, pz)) return [px, pz]; } return [x, z]; }
 const GROCER = () => { const [x, z] = W.deco.shopkeeperAt; return freeNear(x, z - 1.2); };
-const QUESTS = [
+const QUESTS_OFF = [
   { id: 'kitten', title: 'החתולה שנעלמה', icon: '🐱', reward: 25, steps: [
     { do: 'talk', who: 'המוכר', at: () => [...GROCER(), 'grocery'], text: 'לדבר עם המוכר בסופר', line: 'אוי, טוב שבאת! מיצי, החתולה של הסופר, ברחה הבוקר. היא אוהבת לטייל בגינה… אולי תוכלו לעזור למצוא אותה?' },
     { do: 'find', prop: 'paws', at: () => [-10, 23.6, 'street'], text: 'לחפש סימנים בגינה, ליד הספסל', line: 'עקבות קטנות בשלג! 🐾 הן הולכות לכיוון הרחוב הראשי…' },
@@ -501,7 +650,7 @@ const QUESTS = [
     { do: 'give', prop: 'table', at: () => [0.5, 2.75, 'dining'], text: 'לסדר הכול על שולחן האוכל ולקרוא לאמא', line: 'אמא! בואי רגע לפינת האוכל… 💐💌🍞' },
   ] },
 ];
-let questProps = [];
+const QUESTS = []; let questProps = [];
 function questOf() { return P && P.quest ? QUESTS.find(q => q.id === P.quest.id) : null; }
 function questStep() { const q = questOf(); return q ? q.steps[P.quest.step] : null; }
 function nextQuest() { const done = P.questsDone || []; return QUESTS.find(q => !done.includes(q.id)); }
@@ -588,7 +737,7 @@ function sibTalk(p) {
     b => { b.querySelector('#chNo').onclick = closePanel; b.querySelector('#chGo').onclick = () => { closePanel(); challenge = { sib: p, game: gk, target: goal, key }; setTimeout(() => playGame(gk), 250); }; });
 }
 function startGame(p) {
-  P = p; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings(); setTimeout(() => { syncQuest(); setMode(P.mode || 'quest', true); }, 100);
+  P = p; P.quest = null; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings(); lifeInit(); setTimeout(() => { syncQuest(); setMode(P.mode || 'quest', true); }, 100);
   if (me) scene.remove(me.root);
   const k = K(); makeMe(); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; me.root.rotation.y = 0.3;
   P.room = Object.assign(defaultRoom(P.kind === 'girl' ? 'girl' : 'boy'), P.room || {}); P.inv ||= [];
@@ -604,7 +753,7 @@ function startGame(p) {
   story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {}; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
-  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${phaseIdx() === 0 ? `הבקשות של אמא לבוקר: ${reqLine(0)}.` : first ? 'מה שצריך לעשות היום כתוב בפנקס.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
+  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${phaseIdx() === 2 ? `הבקשות היום: ${reqLine(2)}.` : first ? 'מה שצריך לעשות היום כתוב בפנקס.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
 }
 
 function makeMe() {
@@ -662,6 +811,10 @@ function interact(over) {
   if (s.kind === 'coat') { P.coatOn = !P.coatOn; savePlayer(P); closeUp(me.root.position.clone().add(new THREE.Vector3(0, 1.0, 0)), { dist: 2.4, h: 0.5, ang: 0.3, dur: 1.4 }); sfx.whoosh(); setTimeout(() => { dressCoat(); me.bounce(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 20); sfx.pop(); portrait(); }, 350); return; }
   if (s.kind === 'errget') { takeItem(s.err); const to = W.rooms.find(r => r.id === [].concat(W.spots.find(q => q.id === s.err + '_give').room)[0]).name; toast(`${ERR[s.err].give.replace(/^ל/, 'עכשיו ל')} — ${to}`, 2600); return; }
   if (s.kind === 'errgive') { if (carry !== s.err) return; const e = s.err; dropCarry(); me.setPose('give', 1); sparkle(new THREE.Vector3(s.x, 1.0, s.z), 22, e === 'plant' ? '#9be3a8' : '#ffe9a8'); sfx.pop();
+    if (e === 'siddur' || e === 'water') { abba.setPose('wave', 1); say(abba, 'אבא', e === 'water' ? 'אהה, בדיוק מה שהייתי צריך. תודה! 😊' : 'הסידור שלי! יישר כוח 📖', 2600); }
+    if (e === 'toy') { meir.bounce(); say(meir, 'מאיר', 'המכונית שלי!!! 🚗 תודה!', 2200); }
+    if (e === 'mail') { say(ima, 'אמא', 'תודה! מכתב מסבתא — איזה כיף 💌', 2600); }
+    if (e === 'sibbook') { const sb = sibs.find(q => q.p.id === planDay().sib); if (sb) { sb.c.setPose('cheer', 1); say(sb.c, sb.p.name, 'הספר שלי! חיפשתי אותו כל היום. תודה! 📘', 2600); } }
     if (e === 'laundry') { ima.setPose('cheer', 1.2); say(ima, 'אמא', `תודה ${G('חמוד', 'חמודה')}! עכשיו אני אקפל 💛`, 2600); }
     if (e === 'trash') { sfx.boop(); say(me, '', 'הופ! לפח 🗑️', 1600); }
     if (e === 'plant') say(me, '', 'שתה, עציץ! 💧', 1600);
@@ -912,19 +1065,32 @@ function imaGoTo(room) {
   ima.root.visible = curRoom === room;
 }
 function nextRequest() { const ph = phaseIdx(), away = ['street', 'cheder', 'gschool', 'library', 'grocery'].includes(curRoom); const allowed = ph === 0 ? ['bottle'] : ph === 2 && !away ? ['shop', 'shoes'] : []; return allowed.find(id => !P.req[id] && !P.done[id]); }
-const REQ_TXT = { toys: 'לסדר את החדר 🧸', bottle: 'בקבוק חלב לשמוליק 🍼', plant: 'להשקות את העציץ בסלון 🪴', shop: 'קניות קטנות בסופר 🛒', shoes: 'להביא למאיר את הנעליים 👟', laundry: 'להביא לי את סל הכביסה מחדר הרחצה 🧺', trash: 'להוציא את שקית הזבל לפח שבחוץ 🗑️', table: 'לערוך את השולחן לארוחת הערב 🍽️' };
+const REQ_TXT = { siddur: 'לאבא — הסידור שלו מהמדף בסלון 📖', water: 'לאבא — כוס מים מהמטבח 🥛', toy: 'למאיר — למצוא את המכונית שהלכה לאיבוד בבית 🚗', mail: 'לאמא — המכתבים מהתיבה שליד הגדר ✉️', toys: 'לסדר את החדר 🧸', bottle: 'בקבוק חלב לשמוליק 🍼', plant: 'להשקות את העציץ בסלון 🪴', shop: 'קניות קטנות בסופר 🛒', shoes: 'להביא למאיר את הנעליים 👟', laundry: 'להביא לי את סל הכביסה מחדר הרחצה 🧺', trash: 'להוציא את שקית הזבל לפח שבחוץ 🗑️', table: 'לערוך את השולחן לארוחת הערב 🍽️' };
 const reqsOf = ph => PHASES[ph].ms.filter(id => planDay().ids.includes(id));
-const reqLine = ph => reqsOf(ph).map(id => REQ_TXT[id]).join(', ');
+const reqLine = ph => reqsOf(ph).map(id => id === 'sibbook' ? `ל${(sibs.find(q => q.p.id === planDay().sib) || { p: { name: 'אח' } }).p.name} — הספר מהמדף בחדר 📘` : REQ_TXT[id]).join(' · ');
+function helpDayDone(pl) {
+  P.helpDays = (P.helpDays || 0) + 1; const fast = pl.timer && pl.t0 && (performance.now() - pl.t0) / 1000 <= pl.timer;
+  if (fast) setTimeout(() => { toast('זריז! עזרת בכל הבקשות בזמן ⚡ +15', 2800); addCoins(15, me.root.position.clone().add(new THREE.Vector3(0, 2.4, 0))); }, 1200);
+  if (P.helpDays % 2 === 0 && (P.helpLv || 1) < 5) { P.helpLv = (P.helpLv || 1) + 1; const what = ['', '', 'מעכשיו יהיו שתי בקשות ביום', 'מעכשיו שלוש בקשות — וחלק מחוץ לבית', 'מעכשיו יש גם שעון: מי שמסיים בזמן מקבל בונוס ⚡', 'ארבע בקשות ביום, עם שעון — רמת המומחים!'][P.helpLv]; setTimeout(() => notify('both', `עלית לרמת עזרה ${P.helpLv}! 💪 ${what}`, 8000), 2400); }
+  savePlayer(P);
+}
 function storyTick(dt) { // Ima asks a few sensible things each day (said once, in the plan) and goes about her day in the house
   if (!P || !me) return;
   const ph = phaseIdx(); let ch = false;
-  for (const id of reqsOf(2)) if (!P.req[id] && ph >= 2) { P.req[id] = true; ch = true; }
+  for (const id of reqsOf(2)) if (!P.req[id] && ph >= 2) { P.req[id] = true; ch = true; const pl = planDay(); if (pl.timer && !pl.t0) pl.t0 = performance.now(); }
   if (ch) { hud(); savePlayer(P); }
   if (mode === 'play' && !seq) ensureQuest();
   if (P.pendingSticker && mode === 'play' && !cine && !seq && !$('#panel').classList.contains('on')) { const [id, why] = P.pendingSticker; P.pendingSticker = null; savePlayer(P); const st = STICKERS.find(x => x[0] === id); if (st) setTimeout(() => { if (mode === 'play') showSticker(st, why); else P.pendingSticker = [id, why]; }, 1500); }
   if (seq) return;
   const want = ph === 2 && P.req.laundry && !P.done.laundry ? 'parents' : ph === 3 ? 'living' : 'kitchen';
-  if ((!NPC.ima.present || NPC.ima.room !== want) && curRoom !== want && curRoom !== NPC.ima.room) imaGoTo(want);
+
+  { const pl = planDay(), who = { ima, abba, meir }; for (const e of pl.ids) { const er = ERR[e]; if (!er || !er.by) continue; const sp = W.spots.find(q => q.id === e + '_give'); let c = who[er.by], room = er.by === 'ima' ? NPC.ima.room : er.by === 'abba' ? NPC.abba.room : 'living';
+      if (er.by === 'sib') { const sb = sibs.find(q => q.p.id === pl.sib); if (!sb) continue; c = sb.c; room = sb.n.room; }
+      sp.x = c.root.position.x + Math.sin(c.root.rotation.y) * 0.85; sp.z = c.root.position.z + Math.cos(c.root.rotation.y) * 0.85; sp.room = room; }
+    if (pl.ids.includes('toy') && !pl.toyAt) { const cand = [[-10.5, -6.6, 'boys'], [2.6, -6.2, 'hall'], [-11.0, 4.2, 'living'], [9.6, 3.9, 'kitchen'], [-4.6, -6.4, 'girls'], [10.2, -6.0, 'bath']]; const c = cand[Math.floor(Math.random() * cand.length)], f = freeNear(c[0], c[1]); pl.toyAt = [f[0], f[1], c[2]]; savePlayer(P); }
+    if (pl.toyAt) { const sp = W.spots.find(q => q.id === 'toy_get'); [sp.x, sp.z, sp.room] = pl.toyAt; errProps.toy.position.set(sp.x, 0.06, sp.z); }
+    if (pl.ids.includes('sibbook')) { const sb = sibs.find(q => q.p.id === pl.sib), sp = W.spots.find(q => q.id === 'sibbook_get'); if (sb) { const g = sb.p.kind === 'girl'; [sp.x, sp.z, sp.room] = g ? [0.3, -9.0, 'girls'] : [-6.4, -11.2, 'boys']; const f = freeNear(sp.x, sp.z); sp.x = f[0]; sp.z = f[1]; } }
+    if (pl.ids.every(id => P.done[id]) && pl.ids.length && !pl.closed) { pl.closed = true; helpDayDone(pl); } }
   for (const [e, pr] of Object.entries(errProps)) pr.visible = !!P.req[e] && !P.done[e] && carry !== e && W.roomShown([].concat(W.spots.find(q => q.id === e + '_get').room)[0]);
 }
 function arrived(c) {
@@ -1064,7 +1230,8 @@ function rideCam() { }
 const nextBus = (stop, from = gm) => nextSlot(stop === 'school' ? 'toHome' : 'toSchool', from);
 
 /* ---------- the day in order: morning at home → school → afternoon → free time ---------- */
-const HELPS = ['bottle', 'plant', 'shop', 'shoes', 'laundry', 'trash', 'table'];
+const HELPS = ['bottle', 'plant', 'shop', 'shoes', 'laundry', 'trash', 'table', 'siddur', 'water', 'toy', 'mail', 'sibbook'];
+const HELP_OUT = ['shop', 'trash', 'mail'];
 const PHASES = [
   { id: 'morning', icon: '☀️', title: '☀️ בוקר טוב', ms: ['negel', 'brush'] },
   { id: 'school', icon: '🏫', title: '🏫 לבית הספר', ms: ['school'] },
@@ -1073,19 +1240,22 @@ const PHASES = [
 ];
 const FREE_IDEAS = ['🎨 לקשט את החדר שלי', '⛄ בגינה: איש שלג, כדורי שלג, מזחלות', '🧮 בסופר: קניות וקופאי', '🔎 בספרייה: סיפורים ותפזורת', '🍞 במטבח: אופים חלות', '🧠 בסלון: משחק זיכרון', '🏆 לשבור שיא של האחים!', '😴 כשמתעייפים — קריאת שמע ולישון במיטה'];
 let lastPhase = null;
-function planDay() { // Ima's requests for today: a few, sensible, a little different every day
+function planDay() { // today's help: how many and how hard grows with your help level
   if (P.plan && P.plan.day === P.gday) return P.plan;
-  if (!P.helpBag || !P.helpBag.length) { const last = P.plan && P.plan.ids[0]; P.helpBag = HELPS.slice().sort(() => Math.random() - 0.5); if (P.helpBag[0] === last) P.helpBag.push(P.helpBag.shift()); }
-  P.plan = { day: P.gday, ids: [P.helpBag.shift()] }; savePlayer(P); return P.plan;
+  const lv = P.helpLv || 1, n = [1, 2, 3, 3, 4][lv - 1], ids = [], last = (P.plan && P.plan.ids) || [];
+  const pool = HELPS.filter(id => !last.includes(id) && (id !== 'sibbook' || sibs.length) && (lv >= 2 || !HELP_OUT.includes(id) || id === 'shop')).sort(() => Math.random() - 0.5);
+  if (lv >= 3) { const o = pool.find(id => HELP_OUT.includes(id)); if (o) ids.push(o); }
+  for (const id of pool) { if (ids.length >= n) break; if (!ids.includes(id)) ids.push(id); }
+  P.plan = { day: P.gday, ids, lv, sib: sibs.length ? sibs[Math.floor(Math.random() * sibs.length)].p.id : null, timer: lv >= 4 ? 240 : 0 }; savePlayer(P); return P.plan;
 }
 const inPlan = id => { const m = MISSIONS.find(x => x.id === id); return !m || !m.req || planDay().ids.includes(id); };
 const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => inPlan(id) && !P.done[id])) return i; return 3; };
-const TODAY = () => ['negel', 'brush', 'school', planDay().ids[0], 'sleep'];
+const TODAY = () => ['negel', 'brush', 'school', ...planDay().ids, 'sleep'];
 function onPhase(ph) {
   if (P && P.mode === 'free') return;
   if (!P || mode === 'menu') return; sfx.fanfare();
   if (ph === 1) notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס מגיע לתחנה ליד הבית כל כמה דקות, ואפשר גם ללכת ברגל 🚶`, 7000);
-  if (ph === 2) notify('ima', `כל הכבוד על השיעור! 🌟 כש${G('תחזור', 'תחזרי')} הביתה, בקשה אחת קטנה: ${reqLine(2)}. תודה 😊`, 8000);
+  if (ph === 2) { const pl = planDay(); notify('both', `כל הכבוד על השיעור! 🌟 בבית מחכות ${pl.ids.length > 1 ? `${pl.ids.length} בקשות` : 'בקשה אחת'} (רמת עזרה ${pl.lv}): ${reqLine(2)}${pl.timer ? ` · ⏱ מי שמסיים תוך ${pl.timer / 60} דקות מקבל בונוס!` : ''}`, 9000); }
   if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
 }
 /* ---------- the clock of the game day, and its light ---------- */
@@ -1579,7 +1749,8 @@ function update(dt) {
     camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
     const dd = mode === 'negel' ? 4.0 : (dist + outK * 5.5) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.27, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
-    if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4, p.z + 6.2); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); }
+    if (mode === 'zone' && zg && zg.g.visible) { const p = me.root.position; if (zg.id === 'skate') { camera.position.set(RKX + (p.x - RKX) * 0.55, 9.5, p.z * 0.55 + 12.5); camera.lookAt(RKX + (p.x - RKX) * 0.65, 0, p.z * 0.65 - 1); } else { camera.position.set(FLX - 0.6, 3.6, 8.5); camera.lookAt(FLX, 1.3, -5); } }
+    else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4, p.z + 6.2); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); }
     else if (mode === 'ride' && ride) rideCam();
     else if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
     else if (cine) { // a short close-up, then back
@@ -1591,13 +1762,14 @@ function update(dt) {
   if (seq && seq.cam) { const k = 1 - Math.pow(0.05, dt); seq.cp = (seq.cp || camera.position.clone()).lerp(seq.cam[0], k); seq.cl = (seq.cl || camTarget.clone()).lerp(seq.cam[1], k); camera.position.copy(seq.cp); camera.lookAt(seq.cl); }
   if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
   lightTick(dt);
-  if (mode === 'sled') sledTick(dt);
+  lifeTick(dt);
+  if (mode === 'sled') sledTick(dt); if (mode === 'zone') { rinkTick(dt); fieldTick(dt); }
   W.update(dt, camera.position, me ? me.root.position : null); if (curRoom) npcVis();
   // nearest interactive spot
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
-    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'quest' ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
+    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'quest' || (s.kind === 'errgive' && carry === s.err) ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
     if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = sibChallenge(best.sib); label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
@@ -1626,4 +1798,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   $('#loading').remove(); show('title'); loop();
 })();
-window.__G = { questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
