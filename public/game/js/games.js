@@ -94,7 +94,7 @@ export function cashier(api) {
   api.open('הקופאי בסופר 🧮', `<div id="cs" style="text-align:center"></div>`, b => {
     const st = { score: 0, served: 0, left: T, t0: performance.now(), giving: 0 }, box = b.querySelector('#cs');
     const newCustomer = () => {
-      const n = [1, 1, 2, 3][t], items = Array.from({ length: n }, () => pick(GOODS)), half = t === 3 && Math.random() < 0.5;
+      const n = [1, 1 + (st.served > 3 ? 1 : 0), 2, 3][t], items = Array.from({ length: n }, () => pick(t <= 1 ? GOODS.filter(g => g[2] <= 9) : GOODS)), half = t === 3 && Math.random() < 0.5;
       let total = items.reduce((a, i) => a + i[2], 0) + (half ? 0.5 : 0);
       if (t === 0) total = Math.min(total, 10);
       const paid = t === 0 ? total : [10, 20, 50, 100].find(v => v > total) || 100;
@@ -132,7 +132,7 @@ export function cashier(api) {
 /* ---------- baking challah: remember the order of the ingredients ---------- */
 const ING = [['🌾', 'קמח', '#f3e2b8'], ['💧', 'מים', '#bfe3ff'], ['🍬', 'סוכר', '#ffd6e6'], ['🫒', 'שמן', '#d6e8a8'], ['🥚', 'ביצה', '#fff4cf'], ['🧂', 'מלח', '#e5ebf3'], ['🟤', 'שמרים', '#e8cfb0'], ['✨', 'שומשום', '#f6e7c8']];
 export function challah(api) {
-  const t = api.tier, n = [4, 5, 6, 8][t], speed = [900, 750, 600, 480][t], ings = ING.slice(0, n);
+  const t = api.tier, n = [3, 5, 6, 8][t], speed = [1100, 750, 600, 480][t], ings = ING.slice(0, n);
   api.open('אופים חלות לשבת 🍞', `<div style="text-align:center"><div id="chM" style="font-size:20px;font-weight:800;min-height:30px">מסתכלים טוב…</div><div style="font-size:64px;margin:4px" id="chB">🥣</div>
     <div id="chG" style="display:grid;grid-template-columns:repeat(${n > 6 ? 4 : n > 4 ? 3 : 2},1fr);gap:10px;max-width:420px;margin:0 auto">${ings.map((g, i) => `<button class="ing" data-i="${i}" style="background:${g[2]}"><span>${g[0]}</span><small>${g[1]}</small></button>`).join('')}</div>
     <div style="margin-top:8px;font-weight:700;color:#5b6b8b">שלב <b id="chL">1</b></div></div>`, b => {
@@ -144,7 +144,7 @@ export function challah(api) {
     const grow = () => { seq.push(Math.floor(Math.random() * n)); play(); };
     btns.forEach(btn => btn.onclick = () => {
       if (st.lock) return; const k = +btn.dataset.i; lit(k, true); setTimeout(() => lit(k, false), 180);
-      if (k !== seq[st.i]) { st.lock = true; api.sfx.boop(); const score = seq.length - 1, g = [[3, 5, 7], [4, 6, 8], [5, 7, 10], [6, 9, 12]][t], stars = score >= g[2] ? 3 : score >= g[1] ? 2 : score >= g[0] ? 1 : 0; msg.textContent = 'אוי, התבלבלנו…'; setTimeout(() => { api.close(); api.end('challah', score, stars, score ? `זכרת ${score} מצרכים ברצף — החלה ${stars >= 2 ? 'יצאה מושלמת! 🍞✨' : 'יצאה טעימה! 🍞'}` : 'ננסה שוב — הפעם לאט 🙂'); }, 900); return; }
+      if (k !== seq[st.i]) { st.lock = true; api.sfx.boop(); const score = seq.length - 1, g = [[2, 3, 5], [4, 6, 8], [5, 7, 10], [6, 9, 12]][t], stars = score >= g[2] ? 3 : score >= g[1] ? 2 : score >= g[0] ? 1 : 0; msg.textContent = 'אוי, התבלבלנו…'; setTimeout(() => { api.close(); api.end('challah', score, stars, score ? `זכרת ${score} מצרכים ברצף — החלה ${stars >= 2 ? 'יצאה מושלמת! 🍞✨' : 'יצאה טעימה! 🍞'}` : 'ננסה שוב — הפעם לאט 🙂'); }, 900); return; }
       api.sfx.coin(); st.i++; if (st.i === seq.length) { st.lock = true; msg.textContent = 'נכון! 👏'; b.querySelector('#chB').textContent = ['🥣', '🫓', '🥖', '🍞'][Math.min(3, Math.floor(seq.length / 3))]; setTimeout(grow, 700); }
     });
     grow();
@@ -177,3 +177,66 @@ export function sled(api) {
     requestAnimationFrame(frame);
   });
 }
+
+/* ================= games for the little ones: pictures and voice only — nothing to read, no sums, no clock ================= */
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const PICS = ['🍎', '🍌', '🍇', '🍓', '🍊', '🍐', '🥕', '🍞', '🚗', '🚌', '🚂', '✈️', '⚽', '🎈', '🧸', '☂️', '⭐', '🌙', '🌳', '🌷', '🦋', '🐟', '🐑', '🐤', '🐢', '🏠', '🔑', '🎩', '🥁', '⛄'];
+// a run of picture questions. make(i) → { say, html, opts: [html…], right, after }
+function rounds(api, id, title, n, make, praise) {
+  api.open(title, '<div id="lgq" class="lgq"></div>', b => {
+    const box = b.querySelector('#lgq'); let i = 0, first = 0;
+    const live = () => box.isConnected && document.getElementById('panel').classList.contains('on');
+    const next = () => {
+      if (!live()) return; const q = make(i); let clean = true, done = false;
+      const bar = `<div class="lgd">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'ok' : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
+      const ask = () => {
+        if (!live()) return;
+        box.innerHTML = `${bar}<div class="lgh">${q.html}</div><button class="lgs" title="לשמוע שוב">🔊</button><div class="lgo">${q.opts.map((o, k) => `<button data-k="${k}">${o}</button>`).join('')}</div>`;
+        box.querySelector('.lgs').onclick = () => api.speak(q.say); api.speak(q.say);
+        box.querySelectorAll('.lgo button').forEach(btn => btn.onclick = () => {
+          if (done || btn.classList.contains('no')) return;
+          if (+btn.dataset.k === q.right) { done = true; btn.classList.add('yes'); if (clean) first++; api.sfx.star(); if (q.after) q.after(box); api.speak(pick(['יופי!', 'נכון מאוד!', 'כל הכבוד!'])); i++; setTimeout(() => { if (!live()) return; if (i < n) next(); else { api.close(); const s = first >= n - 1 ? 3 : first >= n * 0.6 ? 2 : 1; api.end(id, first * 10 + n * 2, s, praise(first, n)); } }, 1300); }
+          else { clean = false; btn.classList.add('no'); api.sfx.boop(); api.speak('כמעט, ננסה עוד פעם'); }
+        });
+      };
+      if (q.before) { box.innerHTML = `${bar}<div class="lgh">${q.before}</div>`; api.speak(q.sayBefore); setTimeout(ask, q.wait); } else ask();
+    };
+    next();
+  });
+}
+const wellDone = (f, n) => f === n ? 'הכול נכון! איזה יופי!' : 'שיחקנו ממש יפה!';
+export function shadows(api) { // which shadow belongs to the picture?
+  rounds(api, 'shadows', 'של מי הצל? 🌗', 7, i => { const c = shuf(PICS.filter(p => p !== '⭐')).slice(0, [2, 3, 3, 3, 4, 4, 4][i]), r = Math.floor(Math.random() * c.length); return { say: 'איזה צל מתאים לתמונה?', html: `<span class="lgbig">${c[r]}</span>`, opts: c.map(p => `<span class="shade">${p}</span>`), right: r, after: b => b.querySelectorAll('.shade').forEach(s => s.classList.remove('shade')) }; }, wellDone);
+}
+export function missing(api) { // look well: one of them hides
+  const more = api.tier * 2;
+  rounds(api, 'missing', 'מה נעלם? 🙈', 6, i => { const k = Math.min(8, [3, 3, 4, 4, 5, 5][i] + more), all = shuf(PICS), show = all.slice(0, k), r = Math.floor(Math.random() * k), opts = shuf([show[r], ...all.slice(k, k + 2 + (api.tier ? 1 : 0))]), row = q => `<div class="lgr">${show.map((p, j) => `<span>${q && j === r ? '❓' : p}</span>`).join('')}</div>`; return { sayBefore: 'תסתכלו טוב טוב, משהו עומד להיעלם', before: row(false), wait: 2600 + k * 500, say: 'מה נעלם?', html: row(true), opts: opts.map(p => `<span>${p}</span>`), right: opts.indexOf(show[r]) }; }, wellDone);
+}
+const GROUPS = [['פירות', '🍎🍌🍇🍓🍊🍐'], ['דברים שנוסעים', '🚗🚌🚂🚕🚜🚒'], ['חיות', '🐑🐤🐢🐟🐄🐴'], ['בגדים', '👕🧦🧤🧣🧥👟'], ['דברים בשמיים', '☀️🌙☁️🌈⭐'], ['כלי נגינה', '🥁🎺🎻🎹🎸'], ['כלים של המטבח', '🥄🍽️🍳🥣🔪'.replace('🔪', '🫖')]].map(([n, s]) => [n, [...new Intl.Segmenter('he', { granularity: 'grapheme' }).segment(s)].map(x => x.segment)]);
+export function odd(api) { // three belong together, one does not
+  let last = null;
+  rounds(api, 'odd', 'מי לא שייך? 🤔', 7, () => { const [a, c] = shuf(GROUPS.filter(g => g !== last)).slice(0, 2); last = a; const o = shuf(c[1])[0], opts = shuf([...shuf(a[1]).slice(0, 3), o]); return { say: 'מי לא שייך לכולם?', html: '<span class="lgt">מי לא שייך?</span>', opts: opts.map(p => `<span>${p}</span>`), right: opts.indexOf(o), after: () => setTimeout(() => api.speak(`נכון! כל השאר הם ${a[0]}`), 100) }; }, wellDone);
+}
+export function pattern(api) { // what comes next in the row?
+  const kinds = [[[0, 1], [0, 1], [0, 0, 1], [0, 1, 1], [0, 1, 2], [0, 1, 2], [0, 0, 1, 1]], [[0, 0, 1], [0, 1, 2], [0, 1, 1, 2], [0, 0, 1, 2], [0, 1, 0, 2], [0, 1, 2, 1], [0, 1, 2, 3]]][Math.min(1, api.tier)], sets = ['🔴🔵🟡🟢', '🟦🟨🟥🟩', '🍎🍌🍇🍊', '⭐🌙☁️🌈', '🚗🚌🚂🚜', '🌷🦋🌳🐤'].map(s => [...new Intl.Segmenter('he', { granularity: 'grapheme' }).segment(s)].map(x => x.segment));
+  rounds(api, 'pattern', 'מה בא עכשיו? 🚂', 7, i => { const p = kinds[i], s = shuf(pick(sets)), len = Math.max(5, p.length * 2) + Math.floor(Math.random() * 2), seq = Array.from({ length: len }, (_, k) => s[p[k % p.length]]), ans = s[p[len % p.length]], opts = shuf([ans, ...shuf(s.filter(q => q !== ans)).slice(0, api.tier ? 3 : 2)]); return { say: 'מה בא עכשיו בשורה?', html: `<div class="lgr sm">${seq.map(q => `<span>${q}</span>`).join('')}<span class="hole">❓</span></div>`, opts: opts.map(q => `<span>${q}</span>`), right: opts.indexOf(ans), after: b => { const h = b.querySelector('.hole'); h.textContent = ans; h.classList.add('pop'); } }; }, wellDone);
+}
+// a little shopkeeper: hear and see what the customer wants, and put it in the bag
+const SHELF = [['🍎', 'תפוח'], ['🍞', 'לחם'], ['🥛', 'חלב'], ['🧀', 'גבינה'], ['🍌', 'בננה'], ['🥚', 'ביצה'], ['🍯', 'דבש'], ['🥕', 'גזר'], ['🍪', 'עוגייה'], ['🍇', 'ענבים'], ['🍅', 'עגבנייה'], ['🧃', 'מיץ']];
+export function grocer(api) {
+  api.open('המוכר הקטן 🛍️', '<div id="lgq" class="lgq"></div>', b => {
+    const box = b.querySelector('#lgq'), sizes = [1, 1, 2, 2, 3, 3], n = sizes.length, faces = shuf(['🧔', '👵', '👴', '🧕', '👦', '👧']); let i = 0, miss = 0;
+    const live = () => box.isConnected && document.getElementById('panel').classList.contains('on');
+    const next = () => { if (!live()) return; const shelf = shuf(SHELF).slice(0, 4 + Math.min(4, i)), want = shuf(shelf).slice(0, sizes[i]), got = new Set(), line = `שלום! אני רוצה ${want.map(w => w[1]).join(', ו').replace(/, ו([^,]*)$/, ' ו$1').replace(/, ו/g, ', ')}, בבקשה`;
+      box.innerHTML = `<div class="lgd">${sizes.map((_, k) => `<i class="${k < i ? 'ok' : k === i ? 'now' : ''}"></i>`).join('')}</div><div class="lgc"><span class="lgbig">${faces[i]}</span><div class="lgbub">${want.map(w => `<span data-w="${w[0]}">${w[0]}</span>`).join('')}</div></div><button class="lgs">🔊</button><div class="lgo">${shelf.map(w => `<button data-g="${w[0]}"><span>${w[0]}</span></button>`).join('')}</div><div class="lgbag">🛍️<span></span></div>`;
+      box.querySelector('.lgs').onclick = () => api.speak(line); api.speak(line);
+      box.querySelectorAll('.lgo button').forEach(btn => btn.onclick = () => { const g = btn.dataset.g; if (got.has(g) || got.size === want.length) return;
+        if (want.some(w => w[0] === g)) { got.add(g); btn.classList.add('yes'); api.sfx.pop(); box.querySelector(`[data-w="${g}"]`).classList.add('in'); box.querySelector('.lgbag span').textContent += g; if (got.size === want.length) { api.sfx.star(); api.speak('תודה רבה! איזה מוכר חרוץ'.replace('מוכר חרוץ', api.girl ? 'מוכרת חרוצה' : 'מוכר חרוץ')); i++; setTimeout(() => { if (!live()) return; if (i < n) next(); else { api.close(); api.end('grocer', Math.max(20, 80 - miss * 5), miss <= 1 ? 3 : miss <= 4 ? 2 : 1, 'כל הלקוחות יצאו שמחים!'); } }, 1700); } }
+        else { miss++; api.sfx.boop(); btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 500); api.speak('לא את זה. ' + line.replace('שלום! ', '')); } }); };
+    next();
+  });
+}
+// a picture quiz for the little class
+const PICQ = [['מה מדליקים לכבוד שבת?', '🕯️', '🎈', '🚗'], ['על מה עושים המוציא בשבת?', '🍞', '🍎', '🧃'], ['מה שמים על הראש של ילד?', 'kippa', '🧦', '🧤'], ['מה תוקעים בראש השנה?', '📯', '🥁', '🎺'], ['איפה גרים בחג הסוכות?', '🛖', '🚌', '⛺'], ['מה טובלים בדבש בראש השנה?', '🍎', '🥕', '🧀'], ['מאיפה מתפללים?', '📖', '📱', '⚽'], ['מי נכנסו לתיבה של נח?', '🐘', '🚗', '🎩'], ['מה הופיע בשמיים אחרי המבול?', '🌈', '✈️', '🎈'], ['מה מדליקים בחנוכה?', '🕎', '🔦', '🚦'], ['מה עושים כשקמים בבוקר ונוטלים ידיים?', '💧', '🍫', '🎨'], ['מה נותנים לצדקה?', '🪙', '🍂', '🧦'], ['מה אוכלים בליל הסדר?', '🫓', '🥐', '🍕'], ['מה שומרים ביום שבת וקוראים בו בבית הכנסת?', '📜', '📺', '📰']]
+  .filter(q => q[1] !== 'kippa' && !/ונוטלים|וקוראים/.test(q[0])).concat([['במה נוטלים ידיים?', '💧', '🍫', '🎨'], ['ממה קוראים את התורה בבית הכנסת?', '📜', '📺', '📰']]);
+export function picQuiz(api, done) { const qs = shuf(PICQ).slice(0, 5); rounds({ ...api, end: (id, score, s) => done(s, Math.round((score - 10) / 10)) }, 'pq', 'חידון תמונות 🌟', 5, i => { const q = qs[i], opts = shuf(q.slice(1)); return { say: q[0], html: `<span class="lgt">${q[0]}</span>`, opts: opts.map(o => `<span>${o}</span>`), right: opts.indexOf(q[1]) }; }, wellDone); }

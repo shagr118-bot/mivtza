@@ -350,14 +350,14 @@ function hud() {
   { const L = levelOf(P.stars || 0), n = CATALOG.filter(i => i.price > 0 && i.lvl <= L && !(P.inv || []).includes(i.id) && i.price <= (P.coins || 0) && !(i.pic === 'tzivosG' && P.kind !== 'girl')).length, b = $('#tDecor'); b.dataset.n = n > 9 ? '9+' : n; b.classList.toggle('hot', n > 0); }
   const ph = phaseIdx();
   const dots = `<li class="phases">${PHASES.map((p, k) => `<span class="${k < ph ? 'ok' : k === ph ? 'now' : ''}" title="${p.title}">${p.icon}</span>`).join('<b></b>')}</li><li class="ptitle">${PHASES[ph].title}</li>`;
-  const list = ph === 3 ? FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : PHASES[ph].ms.filter(inPlan).map(id => MISSIONS.find(m => m.id === id)).map(m => {
+  const list = ph === 3 ? (TIER() === 0 ? FREE_SMALL : FREE_IDEAS).map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : PHASES[ph].ms.filter(inPlan).map(id => MISSIONS.find(m => m.id === id)).map(m => {
     const d = !!P.done[m.id], prog = m.target > 1 ? ` ${Math.min(P.prog[m.id] || 0, m.target)}/${m.target}` : '';
     if (m.req && !d && !P.req[m.id]) return `<li class="wait"><i>${ICON[m.icon]}</i>${esc(m.title)}<em>אמא תבקש בקרוב</em></li>`;
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
   const q = questOf(), qs = questStep(); const qhtml = P.mode !== 'free' && q && qs ? `<li class="quest"><b>${q.icon} ${q.title}</b><span>${P.quest.step + 1}/${q.steps.length} · ${qs.text}</span></li>` : '';
-  $('#blist').innerHTML = P.mode === 'free' ? `<li class="ptitle">🎈 מצב משחק חופשי</li>` + FREE_IDEAS.map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : dots + qhtml + list; { const pl = P.plan && P.plan.day === P.gday ? P.plan : null, tl = pl && pl.timer && pl.t0 && !pl.closed ? Math.max(0, Math.ceil(pl.timer - (performance.now() - pl.t0) / 1000)) : null; $('#bday').textContent = `יום ${P.gday || 1} · רמת עזרה ${P.helpLv || 1}${tl !== null ? ` · ⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}` : ''}`; }
+  $('#blist').innerHTML = P.mode === 'free' ? `<li class="ptitle">🎈 מצב משחק חופשי</li>` + (TIER() === 0 ? FREE_SMALL : FREE_IDEAS).map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : dots + qhtml + list; { const pl = P.plan && P.plan.day === P.gday ? P.plan : null, tl = pl && pl.timer && pl.t0 && !pl.closed ? Math.max(0, Math.ceil(pl.timer - (performance.now() - pl.t0) / 1000)) : null; $('#bday').textContent = `יום ${P.gday || 1} · רמת עזרה ${P.helpLv || 1}${tl !== null ? ` · ⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}` : ''}`; }
   if (lastPhase !== null && ph > lastPhase) { const was = lastPhase; lastPhase = ph; setTimeout(() => onPhase(ph, was), 1800); }
 }
 function tools() {
@@ -419,13 +419,18 @@ $('#startBtn').onclick = () => { sfx.pop(); setMusic(true); showPlayers(); };
 
 /* ---------- start / play ---------- */
 /* ---------- the neighbourhood games and the family records ---------- */
-const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, skate: { name: 'החלקה על הקרח', icon: '⛸️', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' } };
+const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: 'בגינה' }, sled: { name: 'מזחלות', icon: '🛷', where: 'בגינה' }, skate: { name: 'החלקה על הקרח', icon: '⛸️', where: 'בגינה' }, words: { name: 'תפזורת', icon: '🔎', where: 'בספרייה' }, cashier: { name: 'קופאי', icon: '🧮', where: 'בסופר' }, challah: { name: 'אפיית חלות', icon: '🍞', where: 'במטבח' }, memory: { name: 'משחק זיכרון', icon: '🧠', where: 'בסלון' },
+  grocer: { name: 'המוכר הקטן', icon: '🛍️', where: 'בסופר', max: 0 }, shadows: { name: 'של מי הצל?', icon: '🌗', where: 'בספרייה', max: 0 }, odd: { name: 'מי לא שייך?', icon: '🤔', where: 'בספרייה', max: 0 }, missing: { name: 'מה נעלם?', icon: '🙈', where: 'בסלון', max: 1 }, pattern: { name: 'מה בא עכשיו?', icon: '🚂', where: 'בספרייה', max: 1 } };
+GAMES.words.min = 1; GAMES.cashier.min = 1; // reading and sums: not for the little ones
+const gameOk = (id, t = TIER()) => t >= (GAMES[id].min ?? 0) && t <= (GAMES[id].max ?? 3);
+const LITTLE = { cashier: 'grocer', words: 'shadows' }; // the same place in the world opens a game that fits the age
 function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
 function playGame(id) {
+  if (!gameOk(id)) id = LITTLE[id] || 'memory';
   if (mode !== 'play' || cine) return; if (['sled', 'skate', 'snowball'].includes(id) && !me.coatOn) { me.setCoat(true, coatColor()); me.tmpCoat = true; } // straight from the menu: warm clothes first
-  const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd };
+  const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd, speak: t => speak(t, voiceOn()) };
   if (id === 'sled') return startSled(); if (id === 'memory') return startMemory(); if (id === 'skate') return startRink(); if (id === 'snowball') return startField();
-  ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah })[id](api);
+  ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah, grocer: GM.grocer, shadows: GM.shadows, odd: GM.odd, missing: GM.missing, pattern: GM.pattern })[id](api);
 }
 function gameEnd(id, score, stars, text) {
   if (me.tmpCoat) { me.tmpCoat = false; if (curRoom !== 'street') me.setCoat(false); else P.coatOn = true; }
@@ -448,8 +453,8 @@ function gameEnd(id, score, stars, text) {
 }
 async function openRecords() {
   try { if (online) await loadPlayers(); } catch (e) { }
-  const fam = players.map(p => p.id === P.id ? P : p), ids = Object.keys(GAMES).sort((a, b) => (b === 'sled') - (a === 'sled'));
-  openPanel('🎮 המשחקים והשיאים', `<div class="glist">${ids.map(id => { const mine = (P.best || {})[id] || 0, top = familyBest(id); return `<div class="gcard"><span class="gi">${GAMES[id].icon}</span><b>${GAMES[id].name}</b><small>${mine ? 'השיא שלי: ' + mine : 'עוד לא שיחקתי'}${top ? `<br>👑 ${esc(top.name)}: ${top.v}` : ''}</small><button class="gplay" data-g="${id}">לשחק ▶</button></div>`; }).join('')}</div>${fam.length > 1 ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">🏆 טבלת השיאים</h3><div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${ids.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}</td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}`);
+  const fam = players.map(p => p.id === P.id ? P : p), all = Object.keys(GAMES).filter(id => gameOk(id) || fam.some(p => (p.best || {})[id])), ids = all.filter(id => gameOk(id)).sort((a, b) => TIER() === 0 ? ('max' in GAMES[b]) - ('max' in GAMES[a]) : (b === 'sled') - (a === 'sled'));
+  openPanel('🎮 המשחקים והשיאים', `<div class="glist">${ids.map(id => { const mine = (P.best || {})[id] || 0, top = familyBest(id); return `<div class="gcard"><span class="gi">${GAMES[id].icon}</span><b>${GAMES[id].name}</b><small>${mine ? 'השיא שלי: ' + mine : 'עוד לא שיחקתי'}${top ? `<br>👑 ${esc(top.name)}: ${top.v}` : ''}</small><button class="gplay" data-g="${id}">לשחק ▶</button></div>`; }).join('')}</div>${fam.length > 1 ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">🏆 טבלת השיאים</h3><div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${all.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}</td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}`);
   document.querySelectorAll('.gplay').forEach(b => b.onclick = () => { sfx.pop(); closePanel(); setTimeout(() => playGame(b.dataset.g), 80); });
 }
 /* ---------- the sled run, in the world itself: a long snowy slope beyond the park ---------- */
@@ -462,7 +467,7 @@ function buildSlope() {
   const run = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 260), T('#d3dff0', { surf: 'snow', surfOpt: { size: 2.4 } })); run.rotation.x = -Math.PI / 2; run.position.y = 0.012; run.receiveShadow = true; slopeG.add(run); slopeG.userData.run = run;
   hills(slopeG, 0, -125, 13, true); slopeG.userData.far = slopeG.children[slopeG.children.length - 1];
   { const tr = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.012, 0.62), T('#a9bcd8'), 240), z = new THREE.Matrix4().makeScale(0, 0, 0); for (let k = 0; k < 240; k++) tr.setMatrixAt(k, z); tr.frustumCulled = false; tr.receiveShadow = true; slopeG.add(tr); slopeG.userData.trail = { m: tr, i: 0, d: 0 }; }
-  slopeG.userData.pool = { tree: [], star: [], rock: [], side: [], ramp: [], pole: [] };
+  slopeG.userData.pool = { tree: [], star: [], rock: [], side: [], ramp: [], pole: [], boost: [], magnet: [], cocoa: [], shield: [], snowman: [], bigstar: [], gate: [], arch: [] };
   return slopeG;
 }
 const firs = []; // a few ready trees, copied when needed
@@ -475,58 +480,107 @@ function slopeRamp() { const g = new THREE.Group(), s = new THREE.Shape(); s.mov
 function slopePole() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), T('#d8473e'), 0, 0.75, 0)); g.add(mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.25, 8), T('#ffffff'), 0, 1.0, 0)); g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), T('#ffc62e'), 0, 1.52, 0)); return g; }
 // white mountains around the horizon
 function hills(g, x, z, h, arc) { const G = new THREE.Group(); G.position.set(x, 0, z); const M = new THREE.MeshStandardMaterial({ color: '#dfe9f5', roughness: 1, flatShading: true }), N = arc ? 9 : 16; for (let k = 0; k < N; k++) { const a = arc ? 0 : k / N * Math.PI * 2, r = arc ? 0 : 62, geo = new THREE.ConeGeometry(12 + (k * 5) % 7, h * (0.7 + ((k * 7) % 5) * 0.14), 9, 5), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const n = Math.sin(p.getX(i) * 1.3 + k) * Math.cos(p.getZ(i) * 1.7 + k) * 1.1; p.setXYZ(i, p.getX(i) + n, p.getY(i) + n * 0.6, p.getZ(i) + n); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, M); m.position.set(arc ? (k - 4) * 13 : Math.cos(a) * r, h * 0.3, arc ? -(k % 3) * 6 : Math.sin(a) * r); G.add(m); } g.add(G); return G; }
-function takeObj(kind) { const pool = slopeG.userData.pool[kind], o = pool.find(q => !q.visible) || (() => { const n = kind === 'tree' || kind === 'side' ? slopeTree(kind === 'side' ? 1.2 + Math.random() * 0.7 : 0.66) : kind === 'star' ? slopeStar() : kind === 'ramp' ? slopeRamp() : kind === 'pole' ? slopePole() : slopeRock(); slopeG.add(n); pool.push(n); return n; })(); o.visible = true; return o; }
+// things on the way
+const slIcon = {}; function slIconTex(e, bg) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = bg; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.stroke(); x.font = '70px "Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function slopeBadge(e, bg) { const g = new THREE.Group(), m = slIcon[e] || (slIcon[e] = new THREE.SpriteMaterial({ map: slIconTex(e, bg), depthWrite: false, transparent: true, fog: false })), s = new THREE.Sprite(m); s.scale.setScalar(1.15); s.position.y = 1.05; g.add(s); return g; }
+let boostM = null; function slopeBoost() { if (!boostM) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#1f7ad6'; x.fillRect(0, 0, 128, 256); for (let k = 0; k < 3; k++) { x.strokeStyle = k === 1 ? '#fff' : '#ffe36b'; x.lineWidth = 20; x.lineJoin = 'round'; x.beginPath(); x.moveTo(24, 92 + k * 72); x.lineTo(64, 46 + k * 72); x.lineTo(104, 92 + k * 72); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; boostM = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.4 }); } const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.4), boostM); m.rotation.x = -Math.PI / 2; m.position.y = 0.035; g.add(m); return g; }
+function slopeGate() { const g = new THREE.Group(); for (const x of [-1.35, 1.35]) { g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 8), T('#2f6aa8'), x, 0.85, 0)); g.add(mesh(new THREE.PlaneGeometry(0.62, 0.42), T('#3f8fe0', { side: THREE.DoubleSide }), x + (x < 0 ? -0.3 : 0.3), 1.42, 0)); } return g; }
+function slopeArch(txt, col) { const g = new THREE.Group(), W = T('#8a5a3c', { surf: 'wood' }); for (const s of [-1, 1]) { g.add(mesh(new THREE.CylinderGeometry(0.17, 0.2, 4.6, 12), W, s * 6.3, 2.3, 0)); g.add(mesh(new THREE.SphereGeometry(0.6, 16, 10), CT.mats.snow, s * 6.3, 0.05, 0, { s: [1, 0.5, 1] })); }
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 1024, 128); if (txt === 'סיום') for (const o of [0, 824]) for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) { x.fillStyle = (a + b) % 2 ? '#fff' : '#1b1d24'; x.fillRect(o + a * 33.4, b * 32, 33.4, 32); } x.fillStyle = '#fff'; x.font = 'bold 92px Rubik, "Segoe UI", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(txt, 512, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; g.add(mesh(new THREE.BoxGeometry(12.8, 1.5, 0.16), T(col), 0, 4.1, 0)); g.add(mesh(new THREE.PlaneGeometry(12.6, 1.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), 0, 4.1, 0.09, { cast: false })); g.add(mesh(new THREE.PlaneGeometry(12.6, 1.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), 0, 4.1, -0.09, { cast: false, ry: Math.PI })); g.add(mesh(new THREE.BoxGeometry(13.1, 0.2, 0.42), CT.mats.snow, 0, 4.95, 0)); return g; }
+// the end of the run: a big gate, a chequered line, balloons and cheering children
+function buildFinish() { if (slopeG.userData.fin) return slopeG.userData.fin; const g = new THREE.Group(); slopeG.add(g); g.add(slopeArch('סיום', '#c9483c'));
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); for (let a = 0; a < 32; a++) for (let b = 0; b < 4; b++) { x.fillStyle = (a + b) % 2 ? '#fff' : '#22242c'; x.fillRect(a * 16, b * 16, 16, 16); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; g.add(mesh(new THREE.PlaneGeometry(12.4, 1.6), new THREE.MeshStandardMaterial({ map: t }), 0, 0.03, 0, { rx: -Math.PI / 2, cast: false }));
+  const BC = ['#e0483c', '#f2b52e', '#3f8fe0', '#3fae6a', '#9a5fc0'], bg = new THREE.SphereGeometry(0.26, 16, 12); for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const y = 2.6 + (k % 3) * 0.42 + Math.random() * 0.3, bx = s * 7.0 + (k % 3 - 1) * 0.36, bz = 0.35 + Math.floor(k / 3) * 0.3; g.add(mesh(bg, CT.mats.paint(BC[k % 5]), bx, y, bz, { s: [1, 1.2, 1] })); g.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, y, 4), T('#ffffff'), bx * 0.5 + s * 3.5, y / 2, bz, { cast: false })); }
+  const crowd = []; const L = [['boy', '#3f6b4a'], ['girl', '#8a3a4a'], ['boy', '#c07a2a'], ['girl', '#2f4d7a'], ['boy', '#6a4c9c'], ['girl', '#3f5f5a']]; L.forEach(([k, col], i) => { const q = new Char(k), s = i % 2 ? 1 : -1; q.setCoat(true, col); q.root.position.set(s * (4.9 + (i % 3) * 0.35), 0, -3.4 - Math.floor(i / 2) * 1.9); q.root.rotation.y = -s * 0.9 ; q.root.scale.setScalar(0.88 + (i % 3) * 0.06); g.add(q.root); crowd.push(q); });
+  return (slopeG.userData.fin = { g, crowd }); }
+function confetti(p, n = 30) { for (const c of ['#ff6a5a', '#ffd24a', '#5ab0ff', '#6fdc8c', '#d08cff']) sparkle(p, Math.ceil(n / 5), c, 4); }
+const KINDS2 = { magnet: ['🧲', '#d8473e'], cocoa: ['☕', '#a8693a'], shield: ['🛡️', '#3f8fe0'] };
+function takeObj(kind) { const pool = slopeG.userData.pool[kind], o = pool.find(q => !q.visible) || (() => { const n = kind === 'tree' || kind === 'side' ? slopeTree(kind === 'side' ? 1.2 + Math.random() * 0.7 : 0.66) : kind === 'star' ? slopeStar() : KINDS2[kind] ? slopeBadge(...KINDS2[kind]) : kind === 'bigstar' ? (() => { const g = slopeStar(); g.scale.setScalar(1.9); return g; })() : kind === 'boost' ? slopeBoost() : kind === 'gate' ? slopeGate() : kind === 'arch' ? slopeArch('עוד קצת!', '#2f6aa8') : kind === 'snowman' ? (() => { const g = new THREE.Group(); CT.snowman(g, 0, 0, 0.95); bake(g); return g; })() : kind === 'ramp' ? slopeRamp() : kind === 'pole' ? slopePole() : slopeRock(); slopeG.add(n); pool.push(n); return n; })(); o.visible = true; return o; }
 function sledModel() { const g = new THREE.Group(), W = T('#b5703a', { surf: 'wood' }), M = CT.mats.chrome; for (const x of [-0.24, -0.08, 0.08, 0.24]) g.add(rbox(0.145, 0.035, 1.25, W, x, 0.25, 0)); for (const z of [-0.4, 0.4]) g.add(rbox(0.6, 0.04, 0.08, T('#d8473e'), 0, 0.215, z)); const c = new THREE.CatmullRomCurve3([[0, 0.03, -0.75], [0, 0.03, 0.45], [0, 0.07, 0.68], [0, 0.22, 0.84], [0, 0.36, 0.76], [0, 0.37, 0.62]].map(p => new THREE.Vector3(...p))); const geo = new THREE.TubeGeometry(c, 36, 0.024, 8); for (const x of [-0.29, 0.29]) { g.add(mesh(geo, M, x, 0, 0)); for (const z of [-0.4, 0.4]) g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), M, x, 0.12, z)); } g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 8), T('#d8473e'), 0, 0.37, 0.62, { rz: Math.PI / 2 })); return g; }
 function startSled() {
   if (mode !== 'play' || cine || sl) return;
   const t = TIER(); buildSlope(); dropCarry(); moveTo = null; autoNav = false; $('#prompt').classList.remove('on');
-  sl = { t, y: 0, vy: 0, rampIn: 40, v: [8, 10, 12, 14][t], acc: [0.12, 0.2, 0.3, 0.4][t], lives: [5, 3, 3, 3][t], stars: 0, d: 0, x: 0, steer: 0, hurt: 0, objs: [], next: 6, back: me.root.position.clone(), end: false };
+  sl = { t, y: 0, vy: 0, rampIn: 40, L: [420, 620, 820, 980][t], t0: 0, boost: 0, magnet: 0, shield: 0, extra: 0, wayIn: 26, gates: 0, chk: 0, v: [8, 10, 12, 14][t], acc: [0.08, 0.14, 0.2, 0.28][t], lives: [5, 4, 3, 3][t], stars: 0, d: 0, x: 0, steer: 0, hurt: 0, objs: [], next: 6, back: me.root.position.clone(), end: false };
   mode = 'sled'; report('event', 'sled start', `${innerWidth}x${innerHeight} touch:${'ontouchstart' in window}`);
   fadeDo(() => {
     slopeG.visible = true; slopeG.position.set(SLX, 0, 0); Object.values(slopeG.userData.pool).flat().forEach(o => o.visible = false);
-    me.root.position.set(SLX, 0, 0); me.heading = Math.PI; me.root.rotation.y = Math.PI; me.sit = true; me.sitDrop = 0.32;
+    { const f = buildFinish(); f.g.position.set(0, 0, -sl.L); f.crowd.forEach(c => { c.pose = null; }); } me.root.position.set(SLX, 0, 0); me.heading = Math.PI; me.root.rotation.y = Math.PI; me.sit = true; me.sitDrop = 0.32;
     const sled = sledModel(); me.root.add(sled); sl.sledM = sled;
     for (let z = 6; z > -110; z -= 6) for (const sx of [-1, 1]) { const o = takeObj('pole'); o.position.set(sx * 6.5, 0, z); sl.objs.push({ o, side: true }); }
     for (let z = 4; z > -110; z -= 3.6) for (const sx of [-1, 1]) { const o = takeObj('side'); o.position.set(sx * (8.6 + Math.random() * 13), 0, z + Math.random() * 3); sl.objs.push({ o, side: true }); }
-    document.body.classList.add('sledding'); const h = document.createElement('div'); h.id = 'sledHud'; h.innerHTML = `<div class="sh"><span id="slS">⭐ 0</span><span id="slL"></span><span id="slD">0 מ׳</span></div><button class="slx" id="slX">✖ יציאה</button><button class="slb" id="slLft">◀</button><button class="slb" id="slRgt">▶</button>`; document.body.append(h);
+    document.body.classList.add('sledding'); const h = document.createElement('div'); h.id = 'sledHud'; h.innerHTML = `<div class="sh"><span id="slS">⭐ 0</span><span id="slL"></span><span id="slP"></span></div><div class="slbar"><i id="slB"></i><b id="slK">🛷</b><em>🏁</em></div><button class="slx" id="slX">✖ יציאה</button><button class="slb" id="slLft">◀</button><button class="slb" id="slRgt">▶</button>`; document.body.append(h);
     const hold = (el, d) => { el.onpointerdown = e => { e.preventDefault(); sl && (sl.steer = d); }; el.onpointerup = el.onpointerleave = el.onpointercancel = () => { sl && sl.steer === d && (sl.steer = 0); }; };
-    hold(h.querySelector('#slLft'), -1); hold(h.querySelector('#slRgt'), 1); h.querySelector('#slX').onclick = () => { if (sl && !sl.end) { sl.lives = 0; } };
-    say(me, '', 'יאללה, מתגלשים! 🛷', 1800); sfx.whoosh();
+    hold(h.querySelector('#slLft'), -1); hold(h.querySelector('#slRgt'), 1); h.querySelector('#slX').onclick = () => { if (sl && !sl.end && !sl.fin) { sl.quit = true; endSled(); } };
+    say(me, '', 'יאללה, עד קו הסיום! 🏁', 2000); sfx.whoosh();
   }, 450);
 }
 function sledTick(dt) {
   if (!sl || sl.end || !slopeG.visible || !sl.sledM || !$('#slS')) return;
+  if (sl.fin) return finishTick(dt);
   const k = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0), dir = k || sl.steer;
-  sl.v += sl.acc * dt; sl.d += sl.v * dt; sl.x = Math.max(-5.6, Math.min(5.6, sl.x + dir * (5.5 + sl.v * 0.15) * dt)); sl.hurt -= dt;
+  sl.t0 += dt; sl.v += sl.acc * dt; sl.boost = Math.max(0, sl.boost - dt); sl.magnet = Math.max(0, sl.magnet - dt); sl.bk = (sl.bk || 0) + ((sl.boost > 0 ? 1 : 0) - (sl.bk || 0)) * Math.min(1, dt * 5); const ve = sl.v * (1 + sl.bk * 0.65); sl.d += ve * dt; sl.x = Math.max(-5.6, Math.min(5.6, sl.x + dir * (5.5 + sl.v * 0.15) * dt)); sl.hurt -= dt;
   const z = -sl.d; const G = 15; if (sl.y > 0 || sl.vy > 0) { sl.vy -= G * dt; sl.y = Math.max(0, sl.y + sl.vy * dt); if (sl.y === 0) { sl.vy = 0; sfx.boop(); sparkle(new THREE.Vector3(SLX + sl.x, 0.2, z), 18, '#ffffff'); } }
   me.root.position.set(SLX + sl.x, sl.y, z); sl.tilt = (sl.tilt || 0) + (-dir * 0.16 - (sl.tilt || 0)) * Math.min(1, dt * 8); me.root.rotation.z = -sl.tilt; me.root.rotation.x = sl.y > 0 ? Math.max(-0.35, Math.min(0.3, -sl.vy * 0.05)) : 0;
   { const T0 = slopeG.userData.trail; if (sl.y === 0 && sl.d - T0.d > 0.55 || sl.d < T0.d) { T0.d = sl.d; const m = new THREE.Matrix4(); for (const sx of [-0.29, 0.29]) { m.makeTranslation(sl.x + sx, 0.018, z + 0.3); T0.m.setMatrixAt(T0.i++ % 240, m); } T0.m.instanceMatrix.needsUpdate = true; if (dir) sparkle(new THREE.Vector3(SLX + sl.x + dir * -0.4, 0.15, z + 0.5), 2, '#ffffff'); } } me.root.rotation.y = Math.PI;
   slopeG.userData.ground.position.z = slopeG.userData.run.position.z = z - 80; slopeG.userData.far.position.z = z - 118;
   // a jump now and then: fly over the trees and catch the stars in the air
-  sl.rampIn -= sl.v * dt; if (sl.rampIn <= 0) { sl.rampIn = 75 + Math.random() * 45; const o = takeObj('ramp'), x = -3.5 + Math.random() * 7; o.position.set(x, 0, z - 78); o.rotation.y = 0; sl.objs.push({ o, kind: 'ramp', x }); const T = sl.v * 0.9; for (let k = 1; k <= 3; k++) { const q = takeObj('star'), u = k / 4; q.position.set(x, 4 * 1.55 * u * (1 - u) + 0.2, z - 79 - T * u); q.rotation.y = 0; sl.objs.push({ o: q, kind: 'star', x, y: q.position.y }); } sl.next = Math.max(sl.next, 13); }
+  sl.rampIn -= ve * dt; const left = sl.L - sl.d - 70; { const f = slopeG.userData.fin; f.g.visible = sl.L - sl.d < 130; if (f.g.visible) f.crowd.forEach((c, i) => { if (!c.pose && sl.L - sl.d < 60) c.setPose(i % 2 ? 'cheer' : 'wave', 1.5 + i * 0.1); c.update(dt); }); }
+  if (sl.boost > 0 && Math.random() < dt * 40) sparkle(new THREE.Vector3(SLX + sl.x, 0.2, z + 1), 1, '#8fd0ff');
+  if (sl.d >= sl.L) return startFinish();
+  if (sl.rampIn <= 0 && left > 45) { sl.rampIn = 75 + Math.random() * 45; const o = takeObj('ramp'), x = -3.5 + Math.random() * 7; o.position.set(x, 0, z - 78); o.rotation.y = 0; sl.objs.push({ o, kind: 'ramp', x }); const T = sl.v * 0.9; for (let k = 1; k <= 3; k++) { const q = takeObj('star'), u = k / 4; q.position.set(x, 4 * 1.55 * u * (1 - u) + 0.2, z - 79 - T * u); q.rotation.y = 0; sl.objs.push({ o: q, kind: 'star', x, y: q.position.y }); } sl.next = Math.max(sl.next, 13); }
+  // special things: speed arrows, magnet, cocoa, shield, snowmen to burst, gates to pass, a giant star
+  sl.wayIn -= ve * dt; if (sl.wayIn <= 0 && left > 14) { sl.wayIn = [30, 27, 25, 23][sl.t] + Math.random() * 14; const r = Math.random(), kind = r < 0.32 ? 'boost' : r < 0.5 ? 'gate' : r < 0.66 ? 'snowman' : r < 0.77 ? 'magnet' : r < 0.86 ? 'bigstar' : r < 0.93 ? 'shield' : (sl.lives < [5, 4, 3, 3][sl.t] ? 'cocoa' : 'boost'), o = takeObj(kind), x = -3.8 + Math.random() * 7.6; o.position.set(x, 0, z - 74); o.rotation.y = 0; sl.objs.push({ o, kind, x }); sl.next = Math.max(sl.next, 7); }
+  { const c = Math.floor(sl.d / sl.L * 3); if (c > sl.chk) { sl.chk = c; sfx.fanfare(); say(me, '', c === 1 ? 'שליש מהדרך! 💪' : 'כמעט שם! 🏁', 1500); confetti(new THREE.Vector3(SLX, 3, z - 6), 20); } }
   // new things ahead
-  sl.next -= sl.v * dt;
-  if (sl.next <= 0) { sl.next = (5 + Math.random() * 6) * [1.4, 1.1, 0.95, 0.8][sl.t];
+  sl.next -= ve * dt;
+  if (sl.next <= 0 && left > 12) { sl.next = (5 + Math.random() * 6) * [1.4, 1.1, 0.95, 0.8][sl.t];
     const kind = Math.random() < 0.32 ? 'star' : Math.random() < 0.7 ? 'tree' : 'rock', o = takeObj(kind), x = -5 + Math.random() * 10; o.position.set(x, 0, z - 70); o.rotation.y = Math.random() * 6; sl.objs.push({ o, kind, x });
     if (sl.t >= 2 && Math.random() < 0.35) { const o2 = takeObj('tree'), x2 = Math.abs(x) > 2 ? -x * 0.6 : x + (x > 0 ? -4 : 4); o2.position.set(x2, 0, z - 74); sl.objs.push({ o: o2, kind: 'tree', x: x2 }); } }
   for (const s of sl.objs) { if (s.side && s.o.position.z > z + 10) s.o.position.z -= 112;
-    if (s.kind === 'star') s.o.rotation.y += dt * 3;
+    if (s.kind === 'star' || s.kind === 'bigstar') s.o.rotation.y += dt * 3;
+    if (KINDS2[s.kind]) s.o.position.y = Math.sin(performance.now() / 260) * 0.12;
+    if (sl.magnet > 0 && (s.kind === 'star' || s.kind === 'bigstar') && !s.gone && s.o.position.z > z - 9 && s.o.position.z < z + 1) { const q = Math.min(1, dt * 7); s.x += (sl.x - s.x) * q; s.o.position.x = s.x; s.y = (s.y || 0) + (sl.y - (s.y || 0)) * q; s.o.position.y = s.y; }
+    if (s.kind === 'gate') { if (!s.used && s.o.position.z > z - 0.3) { s.used = true; if (Math.abs(s.x - sl.x) < 1.35) { sl.gates++; sl.stars += 2; sfx.star(); sparkle(new THREE.Vector3(SLX + s.x, 1.2, z), 16, '#5ab0ff'); plusAt(me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0)), '', 'שער! +2⭐'); } } continue; }
+    if (s.kind === 'boost') { if (!s.used && sl.y < 0.4 && Math.abs(s.o.position.z - z) < 1.8 && Math.abs(s.x - sl.x) < 1.15) { s.used = true; sl.boost = 2.4; sfx.whoosh(); say(me, '', 'טורבו! 🚀', 1000); } continue; }
     if (s.kind === 'ramp') { if (!s.used && sl.y === 0 && Math.abs(s.o.position.z - z) < 1.2 && Math.abs(s.x - sl.x) < 1.3) { s.used = true; sl.vy = 6.7; sl.y = 0.3; sfx.whoosh(); say(me, '', 'יוהו! 🎉', 900); } continue; }
-    if (s.kind !== 'star' && sl.y > 0.75) continue; if (s.kind === 'star' && Math.abs((s.y || 0) - sl.y) > 1.1) continue;
-    if (!s.side && !s.gone && Math.abs(s.o.position.z - z) < 0.75 && Math.abs(s.x - sl.x) < (s.kind === 'star' ? 0.9 : 0.85)) {
+    if (s.kind !== 'star' && s.kind !== 'bigstar' && sl.y > 0.75) continue; if (s.kind === 'star' && Math.abs((s.y || 0) - sl.y) > 1.1) continue;
+    if (!s.side && !s.gone && Math.abs(s.o.position.z - z) < 0.75 && Math.abs(s.x - sl.x) < (s.kind === 'tree' || s.kind === 'rock' ? 0.85 : 1.05)) {
+      const at = new THREE.Vector3(SLX + s.x, 1.1, z), up = (t) => plusAt(me.root.position.clone().add(new THREE.Vector3(0, 2.3, 0)), '', t);
       if (s.kind === 'star') { s.gone = true; s.o.visible = false; sl.stars++; sfx.coin(); sparkle(new THREE.Vector3(SLX + s.x, 1, z), 12, '#ffd24a'); }
-      else if (sl.hurt <= 0) { sl.lives--; sl.hurt = 1.2; sl.v *= 0.6; sfx.boop(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1, 0)), 20, '#ffffff'); say(me, '', sl.lives > 0 ? 'אופס! 😵' : 'נפלתי לשלג! ⛄', 1200); } } }
+      else if (s.kind === 'bigstar') { s.gone = true; s.o.visible = false; sl.stars += 5; sfx.star(); sparkle(at, 30, '#ffd24a'); up('+5⭐'); }
+      else if (s.kind === 'magnet') { s.gone = true; s.o.visible = false; sl.magnet = 7; sfx.star(); sparkle(at, 16, '#ff8a7a'); up('מגנט לכוכבים! 🧲'); }
+      else if (s.kind === 'cocoa') { s.gone = true; s.o.visible = false; sl.lives = Math.min([5, 4, 3, 3][sl.t], sl.lives + 1); sfx.star(); sparkle(at, 16, '#ffb070'); up('שוקו חם! +❤️'); }
+      else if (s.kind === 'shield') { s.gone = true; s.o.visible = false; sl.shield = 1; sfx.star(); sparkle(at, 16, '#8fd0ff'); up('מגן! 🛡️'); }
+      else if (s.kind === 'snowman') { s.gone = true; s.o.visible = false; sl.stars += 1; sfx.pop(); sparkle(at, 40, '#ffffff', 4); up('פוף! ⛄ +1⭐'); }
+      else if (sl.hurt <= 0 && (sl.shield > 0 || sl.boost > 0.3)) { sl.shield = sl.boost > 0.3 ? sl.shield : 0; s.gone = true; s.o.visible = false; sfx.pop(); sparkle(at, 30, '#ffffff', 4); up('עברנו! 💨'); }
+      else if (sl.hurt <= 0) { if (sl.t > 0 || sl.lives > 1) sl.lives--; // the little ones never fall out
+        sl.hurt = 1.2; sl.v *= 0.6; sfx.boop(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1, 0)), 20, '#ffffff'); say(me, '', sl.lives > 0 ? 'אופס! 😵' : 'נפלתי לשלג! ⛄', 1200); } } }
   sl.objs = sl.objs.filter(s => { if (!s.side && (s.o.position.z > z + 2.2 || s.gone)) { s.o.visible = false; return false; } return true; });
   me.root.visible = sl.hurt <= 0 || Math.floor(performance.now() / 110) % 2 === 0;
-  $('#slS').textContent = `⭐ ${sl.stars}`; $('#slL').textContent = '❤️'.repeat(Math.max(0, sl.lives)); $('#slD').textContent = `${Math.floor(sl.d)} מ׳`;
+  $('#slS').textContent = `⭐ ${sl.stars}`; $('#slL').textContent = '❤️'.repeat(Math.max(0, sl.lives)); $('#slP').textContent = (sl.boost > 0 ? '🚀' : '') + (sl.magnet > 0 ? '🧲' : '') + (sl.shield ? '🛡️' : ''); { const q = Math.min(100, sl.d / sl.L * 100); $('#slB').style.width = q + '%'; $('#slK').style.left = q + '%'; }
   if (sl.lives <= 0) endSled();
 }
+// crossing the line: slide to a stop, stand up, and everybody cheers
+function startFinish() {
+  sl.fin = 0.001; me.root.visible = true; sl.y = 0; me.root.position.y = 0; me.root.rotation.x = 0; sfx.fanfare(); Object.entries(slopeG.userData.pool).forEach(([k, l]) => { if (k !== 'side' && k !== 'pole') l.forEach(o => { o.visible = false; }); }); sl.objs = sl.objs.filter(s => s.side);
+  const h = $('#sledHud'); h.classList.add('done'); h.insertAdjacentHTML('beforeend', `<div class="slfin">🏁 ${G('הגעת', 'הגעת')} לסיום!<small>⭐ ${sl.stars} · ⏱ ${Math.round(sl.t0)} שניות</small></div>`); speak('כל הכבוד! הגעת לקו הסיום!', voiceOn());
+}
+function finishTick(dt) {
+  const v0 = sl.fin; sl.fin += dt; const v = Math.max(0, 9 * (1 - sl.fin / 1.5)); sl.d += v * dt; const z = -sl.d, p = me.root.position; sl.x += (0 - sl.x) * Math.min(1, dt * 2); p.set(SLX + sl.x, 0, z); me.root.rotation.z = 0;
+  if (v > 0) sparkle(new THREE.Vector3(SLX + sl.x + (Math.random() - 0.5), 0.2, z), 2, '#ffffff');
+  if (v0 < 1.6 && sl.fin >= 1.6) { me.sit = false; sl.sledM.position.x = 0.9; me.setPose('cheer', 3.4); sfx.star(); } // up, next to the sled
+  if (Math.floor(v0 / 0.7) !== Math.floor(sl.fin / 0.7)) { confetti(new THREE.Vector3(SLX + (Math.random() - 0.5) * 7, 2.6 + Math.random() * 1.5, z - 1 - Math.random() * 2), 35); if (sl.fin > 1.2) sfx.pop(); }
+  for (const c of slopeG.userData.fin.crowd) { if (!c.pose) c.setPose('cheer', 1.4 + Math.random()); c.update(dt); }
+  if (sl.fin > 5.6) endSled();
+}
 function endSled() {
-  report('event', 'sled end', `d=${Math.round(sl.d)} stars=${sl.stars}`); sl.end = true; const score = Math.floor(sl.d) + sl.stars * 10, g = [[80, 160, 260], [120, 240, 380], [160, 320, 500], [200, 400, 650]][sl.t], stars = score >= g[2] ? 3 : score >= g[1] ? 2 : score >= g[0] ? 1 : 0, text = `גלשת ${Math.floor(sl.d)} מטר ואספת ${sl.stars} כוכבים — ${score} נקודות!`;
+  const won = !!sl.fin, part = Math.min(1, sl.d / sl.L), bonus = won ? 200 + sl.lives * 20 + Math.max(0, Math.round((sl.L / [8, 10, 12, 14][sl.t] - sl.t0) * 5)) : 0;
+  report('event', 'sled end', `d=${Math.round(sl.d)}/${sl.L} stars=${sl.stars} won=${won} t=${Math.round(sl.t0)}`); sl.end = true;
+  const score = Math.floor(Math.min(sl.d, sl.L)) + sl.stars * 10 + bonus, stars = won ? (sl.stars >= [8, 14, 18, 20][sl.t] ? 3 : 2) : part >= 0.5 ? 1 : 0, text = won ? `הגעת לקו הסיום עם ${sl.stars} כוכבים — ${score} נקודות!` : `עברת ${Math.round(part * 100)} אחוז מהמסלול ואספת ${sl.stars} כוכבים. בפעם הבאה עד הסוף!`;
   setTimeout(() => fadeDo(() => {
     const h = $('#sledHud'); if (h) h.remove(); document.body.classList.remove('sledding'); me.root.remove(sl.sledM); me.sit = false; me.root.rotation.z = me.root.rotation.x = 0; me.root.position.y = 0; me.root.visible = true; slopeG.visible = false;
-    me.root.position.copy(sl.back); camTarget.copy(me.root.position); sl = null; mode = 'play'; gameEnd('sled', score, stars, text);
-  }, 450), 900);
+    me.root.position.copy(sl.back); camTarget.copy(me.root.position); sl = null; slopeG.userData.fin.g.visible = false; me.pose = null; mode = 'play'; gameEnd('sled', score, stars, text);
+  }, 450), won ? 100 : 700);
 }
 /* ---------- more games in the world itself: skating on the frozen lake, and the snowball field ---------- */
 let zg = null; // the running zone game
@@ -768,13 +822,16 @@ function makeSiblings() {
   }
 }
 let challenge = null; // { sib, game, target }
-function sibChallenge(p) { // a real challenge: one of the sibling's actual records that you haven't beaten yet; one per sibling a day
-  const recs = Object.keys(GAMES).map(k => [k, (p.best || {})[k] || 0]).filter(r => r[1] > 0 && !(P.chWon || {})[`${p.id}:${r[0]}:${P.gday}`]);
+function sibChallenge(p) { if (TIER() === 0) return null; // a real challenge: one of the sibling's actual records that you haven't beaten yet; one per sibling a day
+  const recs = Object.keys(GAMES).map(k => [k, (p.best || {})[k] || 0]).filter(r => gameOk(r[0]) && r[1] > 0 && !(P.chWon || {})[`${p.id}:${r[0]}:${P.gday}`]);
   if (!recs.length) return null; const i = Math.abs([...(p.id + P.gday)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % recs.length; return recs[i];
 }
 function sibTalk(p) {
   const s = sibs.find(x => x.p.id === p.id); if (!s) return;
   const ch = sibChallenge(p);
+  if (TIER() === 0) { const ids = Object.keys(GAMES).filter(id => gameOk(id)), gk = ids[Math.floor(Math.random() * ids.length)], g = GAMES[gk]; s.c.setPose('wave', 1); // with a little one: an invitation, not a contest
+    openPanel(`${p.name} ${p.kind === 'girl' ? 'רוצה' : 'רוצה'} לשחק איתך!`, `<div style="text-align:center"><div style="font-size:90px">${g.icon}</div><div style="font-size:26px;font-weight:800;margin:6px 0 14px">${g.name}</div><button class="btn" id="siGo" style="background:#9be3a8;font-size:26px;padding:14px 34px">${G('בוא', 'בואי')} נשחק! ▶</button></div>`, b => { b.querySelector('#siGo').onclick = () => { closePanel(); setTimeout(() => playGame(gk), 200); }; });
+    speak(`${G('בוא', 'בואי')} נשחק ביחד! ${g.name}`, voiceOn(), p.kind === 'girl' ? 'cf' : 'cm'); return; }
   if (!ch) { s.c.setPose('wave', 1); const girl = p.kind === 'girl', lines = [`עוד לא קבעתי שיאים… כש${girl ? 'אשחק' : 'אשחק'}, אני אאתגר אותך! 😄`, `יש לי ${(p.album || []).length} מדבקות באלבום. כמה יש לך?`, `קניתי כבר ${(p.inv || []).length} דברים לחדר שלי!`]; say(s.c, p.name, lines[Math.floor(Math.random() * lines.length)], 3200); return; }
   const [gk, target] = ch, goal = target, key = `${p.id}:${gk}:${P.gday}`, won = (P.chWon || {})[key];
   s.c.setPose('wave', 1); s.c.root.rotation.y = Math.atan2(me.root.position.x - s.c.root.position.x, me.root.position.z - s.c.root.position.z);
@@ -1287,12 +1344,13 @@ const PHASES = [
   { id: 'free', icon: '🎈', title: '🎈 זמן חופשי — מה בא לך?', ms: [] },
 ];
 const FREE_IDEAS = ['🎨 לקשט את החדר שלי', '⛄ בגינה: איש שלג, כדורי שלג, מזחלות', '🧮 בסופר: קניות וקופאי', '🔎 בספרייה: סיפורים ותפזורת', '🍞 במטבח: אופים חלות', '🧠 בסלון: משחק זיכרון', '🏆 לשבור שיא של האחים!', '😴 כשמתעייפים — קריאת שמע ולישון במיטה'];
+const FREE_SMALL = ['🎨 לקשט את החדר שלי', '⛄ בגינה: איש שלג ומזחלות', '🛍️ בסופר: המוכר הקטן', '🌗 בספרייה: של מי הצל?', '🧠 בסלון: משחק זיכרון', '🎮 עוד משחקים — בכפתור למטה', '😴 כשמתעייפים — לישון במיטה'];
 let lastPhase = null;
 function planDay() { // today's help: how many and how hard grows with your help level
   if (P.plan && P.plan.day === P.gday) return P.plan;
-  const lv = P.helpLv || 1, n = [1, 2, 3, 3, 4][lv - 1], ids = [], last = (P.plan && P.plan.ids) || [];
-  const pool = HELPS.filter(id => !last.includes(id) && (id !== 'sibbook' || sibs.length) && (lv >= 2 || !HELP_OUT.includes(id) || id === 'shop')).sort(() => Math.random() - 0.5);
-  if (lv >= 3) { const o = pool.find(id => HELP_OUT.includes(id)); if (o) ids.push(o); }
+  const small = TIER() === 0, lv = Math.min(small ? 3 : 5, P.helpLv || 1), n = (small ? [1, 1, 2] : [1, 2, 3, 3, 4])[lv - 1], ids = [], last = (P.plan && P.plan.ids) || [];
+  const pool = HELPS.filter(id => !last.includes(id) && (id !== 'sibbook' || sibs.length) && !(small && HELP_OUT.includes(id)) && (lv >= 2 || !HELP_OUT.includes(id) || id === 'shop')).sort(() => Math.random() - 0.5);
+  if (lv >= 3 && !small) { const o = pool.find(id => HELP_OUT.includes(id)); if (o) ids.push(o); }
   for (const id of pool) { if (ids.length >= n) break; if (!ids.includes(id)) ids.push(id); }
   P.plan = { day: P.gday, ids, lv, sib: sibs.length ? sibs[Math.floor(Math.random() * sibs.length)].p.id : null, timer: lv >= 4 ? 240 : 0 }; savePlayer(P); return P.plan;
 }
@@ -1304,7 +1362,7 @@ function onPhase(ph) {
   if (!P || mode === 'menu') return; sfx.fanfare();
   if (ph === 1) notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס מגיע לתחנה ליד הבית כל כמה דקות, ואפשר גם ללכת ברגל 🚶`, 7000);
   if (ph === 2) { const pl = planDay(); notify('both', `כל הכבוד על השיעור! 🌟 בבית מחכות ${pl.ids.length > 1 ? `${pl.ids.length} בקשות` : 'בקשה אחת'} (רמת עזרה ${pl.lv}): ${reqLine(2)}${pl.timer ? ` · ⏱ מי שמסיים תוך ${pl.timer / 60} דקות מקבל בונוס!` : ''}`, 9000); }
-  if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
+  if (ph === 3 && TIER() === 0) notify('both', `כל הכבוד ${P.name}! עכשיו אפשר לשחק. לוחצים על הכפתור של המשחקים`, 7000); else if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
 }
 /* ---------- the clock of the game day, and its light ---------- */
 const RATE = [1 / 4, 1 / 4, 1 / 3, 1 / 1.5, 1 / 3], CAP = [8 * 60 + 40, 12 * 60 + 50, 17 * 60 + 45, 24 * 60, 21 * 60 + 30];
@@ -1507,6 +1565,7 @@ function goTo(to) {
 /* ---------- school: a light parsha quiz ---------- */
 let qz = null;
 function startQuiz() {
+  if (TIER() === 0) { say(teacher(), tName(), 'חידון תמונות! מוכנים?', 1600); GM.picQuiz({ open: openPanel, close: closePanel, sfx, tier: 0, speak: t => speak(t, voiceOn(), P.kind === 'girl' ? 'f' : 'm') }, (stars, ok) => { teacher().setPose('cheer', 1.4); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 30); schoolDone(stars, ok); }); return; }
   const Q = W.deco.quiz, tr = TIER(), pool = Q.qs.slice().sort(() => Math.random() - 0.5).slice(0, [3, 4, 5, 5][tr]);
   qz = { i: 0, ok: 0, list: pool.map(([q, ...a]) => ({ q, right: a[0], opts: a.slice(0, [2, 3, 4, 4][tr]).sort(() => Math.random() - 0.5) })) };
   closeUp(teacher().root.position.clone().add(new THREE.Vector3(0, 1.5, 0)), { dist: 2.6, h: 0.1, face: 0, dur: 1.4 });
@@ -1592,9 +1651,9 @@ function endLetters(quit) {
 /* ---------- the grocery: Ima's shopping list ---------- */
 let sh = null;
 function startShop() {
-  const tr = TIER(), all = Object.values(W.deco.products), n = [3, 4, 5, 6][tr];
+  const tr = TIER(), all = Object.values(W.deco.products), n = [2, 4, 5, 6][tr];
   const list = all.slice().sort(() => Math.random() - 0.5).slice(0, n);
-  sh = { list, got: [], time: [100, 80, 75, 70][tr], total: list.reduce((a, b) => a + b.price, 0), stage: 'shop', hintT: 0, tr };
+  sh = { list, got: [], time: [240, 80, 75, 70][tr], total: list.reduce((a, b) => a + b.price, 0), stage: 'shop', hintT: 0, tr };
   mode = 'shop'; dropCarry(); $('#book').style.display = 'none'; $('#prompt').classList.remove('on');
   const box = document.createElement('div'); box.id = 'slist'; document.body.append(box); renderList();
   $('#mg').classList.add('on');
@@ -1627,7 +1686,7 @@ function payShop() {
 }
 function endShop() {
   const g = sh; if (!g) return; sh = null; const b = $('#slist'); if (b) b.remove(); $('#book').style.display = ''; $('#mg').classList.remove('on'); me.carry = false; mode = 'play';
-  const frac = g.got.length / g.list.length, stars = frac === 1 ? (g.time > [100, 80, 75, 70][g.tr] * 0.3 ? 3 : 2) : frac >= 0.5 ? 1 : 0;
+  const frac = g.got.length / g.list.length, stars = frac === 1 ? (g.time > [240, 80, 75, 70][g.tr] * 0.3 ? 3 : 2) : frac >= 0.5 ? 1 : 0;
   results(stars ? 'קניות מוצלחות!' : 'כמעט!', stars, `מצאת ${g.got.length} מתוך ${g.list.length} דברים`, () => {
     if (stars && !P.done.shop) { P.req.shop = true; completeMission('shop', stars); setTimeout(() => { notify('ima', `תודה על הקניות! הנה ${stars + (g.mathOk ? 1 : 0)} מטבעות עודף בשבילך`); addCoins(stars + (g.mathOk ? 1 : 0)); }, 1500); }
     else if (stars) { toast('כבר עשית קניות היום — אבל היה כיף!'); if (g.mathOk) addCoins(1); }
@@ -1696,7 +1755,7 @@ function bonusGame(id, stars) { // the smaller games: coins every time you play,
 /* ---------- memory cards ---------- */
 const MEM = ['🕯️', '🕎', '🍷', '🍎', '🍯', '📖', '⭐', '🎁', '🧸', '🚌', '⛄', '🦁', '🐟', '🌳', '🥨'];
 function startMemory() {
-  const tr = TIER(), pairs = [4, 6, 8, 10][tr], cols = [4, 4, 4, 5][tr];
+  const tr = TIER(), pairs = [(P.best || {}).memory ? 6 : 4, 6, 8, 10][tr], cols = [4, 4, 4, 5][tr];
   const deck = MEM.slice().sort(() => Math.random() - 0.5).slice(0, pairs).flatMap(e => [e, e]).sort(() => Math.random() - 0.5);
   const st = { open: [], found: 0, moves: 0, lock: false, pairs, t0: performance.now() };
   openPanel('משחק זיכרון — למצוא זוגות', `<div id="memG" style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;max-width:${cols * 104}px;margin:0 auto">${deck.map((e, i) => `<button class="mc" data-i="${i}" data-e="${e}"><span>${e}</span></button>`).join('')}</div><div id="memS" style="text-align:center;margin-top:10px;font-weight:700;font-size:18px">מהלכים: 0</div>`, b => {
@@ -1801,7 +1860,7 @@ function update(dt) {
     const dd = mode === 'negel' ? 4.0 : (dist + outK * 3.6) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.42 + (shopK += ((curRoom === 'grocery' ? 1 : 0) - shopK) * Math.min(1, dt * 3)) * 0.24, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'zone' && zg && zg.g.visible) { const p = me.root.position; if (zg.id === 'skate') { camera.position.set(RKX + (p.x - RKX) * 0.55, 9.5, p.z * 0.55 + 12.5); camera.lookAt(RKX + (p.x - RKX) * 0.65, 0, p.z * 0.65 - 1); } else { camera.position.set(FLX - 0.6, 3.6, 8.5); camera.lookAt(FLX, 1.3, -5); } }
-    else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4, p.z + 6.2); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); }
+    else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; const f = sl.fin ? Math.min(1, Math.max(0, (sl.fin - 0.9) / 1.3)) : 0, e = f * f * (3 - 2 * f), a = e * 2.6, bk = sl.bk || 0; if (!e) { camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4 - bk * 0.5, p.z + 6.2 + bk * 0.9); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); } else { { const R = 6.2 + e * 2.6; camera.position.set(p.x + Math.sin(a) * R, 3.4 - e * 1.2, p.z + Math.cos(a) * R); camera.lookAt(p.x, 0.6 + e * 1.3, p.z - 7 * (1 - e) + e * 1.5); } } }
     else if (mode === 'ride' && ride) rideCam();
     else if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
     else if (cine) { // a short close-up, then back
@@ -1822,7 +1881,7 @@ function update(dt) {
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
     for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'quest' || (s.kind === 'errgive' && carry === s.err) ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
-    if (best) { let label = best.label; if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = sibChallenge(best.sib); label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
+    if (best) { let label = best.label; if (best.kind === 'game' && !gameOk(best.game)) { const q = GAMES[LITTLE[best.game] || 'memory']; label = `${q.icon} ${q.name} — משחק`; } if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = sibChallenge(best.sib); label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
