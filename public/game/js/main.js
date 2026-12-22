@@ -3,6 +3,7 @@ import { makeFx, makeSky, makeEnv } from './fx.js';
 import * as CT from './city.js';
 import { bake } from './bake.js';
 import { makeBook } from './book.js';
+import './book_more.js';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat, COATS } from './chars.js';
 import { STORIES } from './stories.js';
 import * as GM from './games.js';
