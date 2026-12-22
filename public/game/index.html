@@ -238,6 +238,12 @@ table.rec td:first-child{text-align:right;white-space:nowrap}table.rec td small{
 #sledHud .slb{pointer-events:auto;position:absolute;bottom:26px;width:110px;height:110px;border-radius:50%;border:0;background:rgba(255,255,255,.75);font-size:46px;color:#2f5a9e;box-shadow:0 6px 18px rgba(0,0,0,.2);touch-action:none}
 #slLft{left:26px}#slRgt{right:26px}
 body.sledding #book,body.sledding #map,body.sledding #me,body.sledding .chip,body.sledding #guide,body.sledding #notes,body.sledding #prompt,body.sledding #clock{display:none!important}
+#sledHud .slx{pointer-events:auto;position:absolute;top:14px;right:18px;border:0;border-radius:14px;padding:8px 14px;font-size:18px;font-weight:800;background:rgba(255,255,255,.85);color:#7a2f2f;cursor:pointer}
+
+#tMode{height:56px!important;padding:0 16px!important;font-size:19px!important;background:#e9f7ef!important;border:0!important;box-shadow:0 4px 0 #8fcf9a,0 6px 16px rgba(0,0,0,.15)!important;color:#1f5a3a!important}
+body.freeplay #tMode{background:#fff1f4!important;box-shadow:0 4px 0 #e0a3b4,0 6px 16px rgba(0,0,0,.15)!important;color:#7a2f4d!important}
+body.freeplay #guide{display:none!important}
+#blist li.quest{background:#fff6dc;border-radius:12px;padding:6px 8px;margin:4px 0;list-style:none}#blist li.quest b{display:block;color:#8a5a0e}#blist li.quest span{font-size:15px}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -290,7 +296,7 @@ body.sledding #book,body.sledding #map,body.sledding #me,body.sledding .chip,bod
   <div id="prompt"><span id="promptT"></span><kbd>לחיצה · רווח</kbd></div>
   <div id="guide"></div>
   <div id="keys">חיצים — הליכה · רווח — פעולה · עכבר — לסובב את המצלמה · גלגלת — זום</div>
-  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button><button id="tClothes" class="chip big" title="ארון הבגדים">👕 בגדים</button><button id="tAlbum" class="chip big" title="האלבום שלי">📒 אלבום</button><button id="tRec" class="chip big" title="השיאים של המשפחה">🏆 שיאים</button></div>
+  <div id="tools"><button id="tSound" class="chip" title="צלילים"></button><button id="tMusic" class="chip" title="מוזיקה"></button><button id="tVoice" class="chip" title="הקראה בקול"></button><button id="tExit" class="chip" title="החלפת שחקן"></button><button id="tDecor" class="chip big" title="לקשט את החדר שלי">🎨 החדר שלי</button><button id="tClothes" class="chip big" title="ארון הבגדים">👕 בגדים</button><button id="tAlbum" class="chip big" title="האלבום שלי">📒 אלבום</button><button id="tRec" class="chip big" title="השיאים של המשפחה">🏆 שיאים</button><button id="tMode" class="chip big" title="משימות או משחק חופשי">🧭 מצב משימות</button></div>
   <div id="bubs"></div>
 </div>
 <script type="module" src="js/main.js"></script>
