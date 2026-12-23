@@ -4,6 +4,7 @@ import * as CT from './city.js';
 import { bake } from './bake.js';
 import { makeBook } from './book.js';
 import './book_more.js';
+import { makeMissions } from './quests.js';
 import { Char, T, mesh, rbox, OUTFITS, outfitOf, mat, COATS } from './chars.js';
 import { STORIES } from './stories.js';
 import * as GM from './games.js';
@@ -239,7 +240,7 @@ const starGeo = (() => { const ss = new THREE.Shape(); for (let i = 0; i < 10; i
 const goldMat = mat({ color: '#ffd24a', emissive: '#c88a10', emissiveIntensity: 0.5, gradientMap: T('#fff').gradientMap });
 
 /* ---------- state ---------- */
-let P = null; // current player data
+let P = null, MS = null; // current player data; the missions
 let me = null; // player Char
 const keys = {}; let yaw = 0.16, pitch = 0.86, dist = 9.4, zoom = 1, camTarget = new THREE.Vector3();
 let mode = 'menu'; // menu | play | toys | negel | dialog
@@ -358,6 +359,7 @@ function hud() {
     const reward = m.game ? 'עד 3★' : `${m.stars}★`;
     return `<li class="${d ? 'done' : ''}"><i>${d ? STAR : ICON[m.icon]}</i>${esc(m.title)}${prog}<em>${d ? 'בוצע' : reward}</em></li>`;
   }).join('');
+  if (MS && P.mode !== 'free' && !MS.daily) { $('#book').classList.add('trip'); const h = MS.html(), e = $('#blist'); if (e._h !== h) { e._h = h; e.innerHTML = h; } $('#bday').textContent = `יום ${P.gday || 1}`; lastPhase = ph; return; } $('#book').classList.remove('trip'); $('#blist')._h = '';
   const q = questOf(), qs = questStep(); const qhtml = P.mode !== 'free' && q && qs ? `<li class="quest"><b>${q.icon} ${q.title}</b><span>${P.quest.step + 1}/${q.steps.length} · ${qs.text}</span></li>` : '';
   $('#blist').innerHTML = P.mode === 'free' ? `<li class="ptitle">🎈 מצב משחק חופשי</li>` + (TIER() === 0 ? FREE_SMALL : FREE_IDEAS).map(t => `<li class="idea${t.includes('לקשט') ? ' deco' : ''}">${t}</li>`).join('') : dots + qhtml + list; { const pl = P.plan && P.plan.day === P.gday ? P.plan : null, tl = pl && pl.timer && pl.t0 && !pl.closed ? Math.max(0, Math.ceil(pl.timer - (performance.now() - pl.t0) / 1000)) : null; $('#bday').textContent = `יום ${P.gday || 1} · רמת עזרה ${P.helpLv || 1}${tl !== null ? ` · ⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}` : ''}`; }
   if (lastPhase !== null && ph > lastPhase) { const was = lastPhase; lastPhase = ph; setTimeout(() => onPhase(ph, was), 1800); }
@@ -378,8 +380,8 @@ function openMyBooks() {
 document.addEventListener('click', e => { if (e.target && e.target.id === 'myBooks') { closePanel(); setTimeout(openMyBooks, 200); } });
 function setMode(m, quiet) {
   P.mode = m; savePlayer(P); document.body.classList.toggle('freeplay', m === 'free'); $('#tMode').innerHTML = m === 'free' ? '🎈 משחק חופשי' : '🧭 מצב משימות'; hud();
-  if (!quiet) toast(m === 'free' ? 'מצב חופשי: מסתובבים ומשחקים בלי משימות 🎈' : 'מצב משימות: המשימות והסיפורים מחכים לך 🧭', 2600);
-  if (m !== 'free') ensureQuest();
+  if (!quiet && m === 'free') toast('מצב חופשי: מסתובבים ומשחקים בלי משימות 🎈', 2600);
+  if (m === 'free') MS.pause(); else if (P.trip) MS.resume(); else MS.askBoard(quiet ? 2.5 : 0.35);
 }
 $('#tMode').onclick = () => { if (mode === 'play' && !cine) setMode(P.mode === 'free' ? 'quest' : 'free'); };
 $('#tRec').onclick = () => { if (mode === 'play' && !cine) openRecords(); };
@@ -389,13 +391,13 @@ $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.o
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
 $('#tExit').onclick = () => { if (mode === 'play') showPlayers(); };
-$('#book').onclick = e => { if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
+$('#book').onclick = e => { if (e.target.closest('[data-ms]')) { e.stopPropagation(); if (mode === 'play' && !cine) MS.board(); return; } if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
 
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res' || id === 'panel'); }
 function showPlayers() {
   story.call = null; $('#call').classList.remove('on'); $('#notes').innerHTML = '';
-  mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry(); showHouse();
+  MS && MS.reset(); mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry(); showHouse();
   const kidsLeft = players.length;
   $('#plist').innerHTML = players.map(p => `<div class="pcard" data-id="${esc(p.id)}"><button class="del" data-del="${esc(p.id)}" title="מחיקה">✕</button><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><b>${esc(p.name)}</b><small>בן/בת ${esc(p.age)} · ${esc(rankName(p))}</small><span class="st">★ ${p.stars || 0}</span></div>`).join('') + `<div class="pcard new" id="addP"><span>+</span><b>שחקן חדש</b></div>`;
   $$('.pcard[data-id]').forEach(c => c.onclick = e => { if (e.target.dataset.del) return; startGame(players.find(p => p.id === c.dataset.id)); });
@@ -703,7 +705,7 @@ function lifeTaken(a, self) { return life.some(m => m !== self && m.act && m.act
 function lifeTick(dt) {
   if (!P || seq || mode === 'menu') return;
   for (const m of life) {
-    const c = m.c, p = c.root.position;
+    const c = m.c, p = c.root.position; if (m.hold) continue;
     if (m.path && m.path.length) { // walking somewhere
       const g = m.path[0], dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz), v = 1.7;
       if (d < 0.12) { m.path.shift(); if (m.path.length) continue; }
@@ -713,7 +715,7 @@ function lifeTick(dt) {
       if (!m.path.length) { const a = m.act; p.set(a[1], 0, a[2]); c.speed = 0; c.heading = a[3]; c.root.rotation.y = a[3]; if (a[4]) { c.sit = true; c.sitDrop = a[4]; m.n.fixed = true; } m.n.room = a[0]; npcVis(); }
       continue;
     }
-    m.t -= dt; if (m.t > 0) continue;
+    if (MS && MS.heldBy(c)) continue; m.t -= dt; if (m.t > 0) continue;
     m.t = 45 + Math.random() * 60;
     if (carry && ERR[carry] && ((ERR[carry].by === m.who) || (ERR[carry].by === 'sib' && m.sib && m.sib.p.id === planDay().sib))) continue; // stay put while someone brings you something
     let opts = ACTS[m.who].filter(a => !lifeTaken(a, m) && Math.hypot(a[1] - p.x, a[2] - p.z) > 1);
@@ -830,6 +832,7 @@ function sibChallenge(p) { if (TIER() === 0) return null; // a real challenge: o
 }
 function sibTalk(p) {
   const s = sibs.find(x => x.p.id === p.id); if (!s) return;
+  if (P.mode !== 'free') { const L = MS.on ? [`בהצלחה במשימה! ${MS.run.m.ico}`, `${G('אתה', 'את')} באמצע ״${MS.run.m.name}״? איזה כיף!`, 'צריך עזרה? לעקוב אחרי החץ הצהוב!'] : ['לאיזו משימה יוצאים היום?', 'שמעתי שהאופה צריך עזרה!']; s.c.setPose('wave', 1); say(s.c, p.name, L[Math.floor(Math.random() * L.length)], 2800); return; }
   const ch = sibChallenge(p);
   if (TIER() === 0) { const ids = Object.keys(GAMES).filter(id => gameOk(id)), gk = ids[Math.floor(Math.random() * ids.length)], g = GAMES[gk]; s.c.setPose('wave', 1); // with a little one: an invitation, not a contest
     openPanel(`${p.name} ${p.kind === 'girl' ? 'רוצה' : 'רוצה'} לשחק איתך!`, `<div style="text-align:center"><div style="font-size:90px">${g.icon}</div><div style="font-size:26px;font-weight:800;margin:6px 0 14px">${g.name}</div><button class="btn" id="siGo" style="background:#9be3a8;font-size:26px;padding:14px 34px">${G('בוא', 'בואי')} נשחק! ▶</button></div>`, b => { b.querySelector('#siGo').onclick = () => { closePanel(); setTimeout(() => playGame(gk), 200); }; });
@@ -844,7 +847,7 @@ function sibTalk(p) {
     b => { b.querySelector('#chNo').onclick = closePanel; b.querySelector('#chGo').onclick = () => { closePanel(); challenge = { sib: p, game: gk, target: goal, key }; setTimeout(() => playGame(gk), 250); }; });
 }
 function startGame(p) {
-  P = p; P.quest = null; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings(); lifeInit(); setTimeout(() => { syncQuest(); setMode(P.mode || 'quest', true); }, 100);
+  MS.reset(); P = p; P.quest = null; resetDay(); gm = 9 * 60; savePlayer(P); makeSiblings(); lifeInit(); setTimeout(() => { syncQuest(); setMode(P.mode || 'quest', true); }, 100);
   if (me) scene.remove(me.root);
   const k = K(); makeMe(); me.root.position.set(k.spawn.x, 0, k.spawn.z); me.heading = 0.3; me.root.rotation.y = 0.3;
   P.room = Object.assign(defaultRoom(P.kind === 'girl' ? 'girl' : 'boy'), P.room || {}); P.inv ||= [];
@@ -860,7 +863,7 @@ function startGame(p) {
   story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {}; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
-  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${phaseIdx() === 2 ? `הבקשות היום: ${reqLine(2)}.` : first ? 'מה שצריך לעשות היום כתוב בפנקס.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
+  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${P.mode !== 'free' ? 'השכונה מחכה לך — עוד רגע בוחרים משימה.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
 }
 
 function makeMe() {
@@ -927,6 +930,7 @@ function interact(over) {
     if (e === 'plant') say(me, '', 'שתה, עציץ! 💧', 1600);
     if (e === 'table') say(me, '', 'השולחן ערוך! 🍽️', 1600);
     setTimeout(() => completeMission(e, MISSIONS.find(m => m.id === e).stars), 500); return; }
+  if (s.kind === 'trip') { MS.interact(s); return; }
   if (s.kind === 'quest') { questDo(); return; }
   if (s.kind === 'sib') { sibTalk(s.sib); return; }
   if (s.kind === 'game') { playGame(s.game); return; }
@@ -1360,10 +1364,11 @@ const inPlan = id => { const m = MISSIONS.find(x => x.id === id); return !m || !
 const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => inPlan(id) && !P.done[id])) return i; return 3; };
 const TODAY = () => ['negel', 'brush', 'school', ...planDay().ids, 'sleep'];
 function onPhase(ph) {
-  if (P && P.mode === 'free') return;
+  if (P && (P.mode === 'free' || !MS.daily)) return;
   if (!P || mode === 'menu') return; sfx.fanfare();
   if (ph === 1) notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס מגיע לתחנה ליד הבית כל כמה דקות, ואפשר גם ללכת ברגל 🚶`, 7000);
   if (ph === 2) { const pl = planDay(); notify('both', `כל הכבוד על השיעור! 🌟 בבית מחכות ${pl.ids.length > 1 ? `${pl.ids.length} בקשות` : 'בקשה אחת'} (רמת עזרה ${pl.lv}): ${reqLine(2)}${pl.timer ? ` · ⏱ מי שמסיים תוך ${pl.timer / 60} דקות מקבל בונוס!` : ''}`, 9000); }
+  if (ph === 3) { P.trip = null; savePlayer(P); hud(); MS.askBoard(9); notify('both', `כל הכבוד ${P.name}! 💛 סדר היום הושלם. עכשיו אפשר לצאת למשימה, או לעבור למשחק חופשי`, 7000); return; }
   if (ph === 3 && TIER() === 0) notify('both', `כל הכבוד ${P.name}! עכשיו אפשר לשחק. לוחצים על הכפתור של המשחקים`, 7000); else if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
 }
 /* ---------- the clock of the game day, and its light ---------- */
@@ -1450,14 +1455,14 @@ function newDay() {
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
   seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
   NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
-  mode = 'play'; lightNow(); hud(); P.allowDay = P.gday; savePlayer(P);
-  setTimeout(() => { notify('both', `בוקר טוב ${P.name}! ☀️ יום ${P.gday}. הבקשות של אמא לבוקר: ${reqLine(0)}. דמי כיס: ${ALLOWANCE} מטבעות`, 8000); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 1500);
+  mode = 'play'; lightNow(); hud(); P.allowDay = P.gday; savePlayer(P); if (P.mode !== 'free') MS.askBoard(8);
+  setTimeout(() => { notify('both', `בוקר טוב ${P.name}! ☀️ יום ${P.gday}. דמי כיס: ${ALLOWANCE} מטבעות`, 8000); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 1500);
 }
 
 // where the next task is, and the way there
 function spotOf(f) { const g = P.kind === 'girl' ? 'girl' : 'boy'; return W.spots.find(s => f(s) && (!s.gender || s.gender === g)); }
 function nextTask() {
-  if (!P || seq || P.mode === 'free') return null; const ph = phaseIdx();
+  if (!P || seq || P.mode === 'free') return null; if (MS && MS.on) return MS.nextTask(); if (!MS || !MS.daily) return null; const ph = phaseIdx();
   const qs = questStep(); if (qs && ph >= 2 && !(ph === 2 && P.req[planDay().ids[0]] && carry === planDay().ids[0])) { const sp = qs.do === 'game' ? spotOf(x => x.kind === 'game' && x.game === qs.game) : W.spots.find(x => x.kind === 'quest'); if (sp) return { m: { id: 'quest', title: qs.text, icon: 'star' }, s: sp, room: [].concat(sp.room).includes(curRoom) ? curRoom : [].concat(sp.room)[0] }; }
   if (ph === 3) return null;
   for (const id of PHASES[ph].ms) { if (!inPlan(id)) continue;
@@ -1853,6 +1858,7 @@ function update(dt) {
     } else me.speed = Math.max(0, me.speed - dt * 14);
   } else if (me) me.speed = 0;
   // smooth turning
+  for (const n of npcs) { const c = n.c; if (c === ima || c === abba || c === meir || c === baby || (n.fixed && !n.name) || !c.root.visible) continue; let d = c.heading - c.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); c.root.rotation.y += d * Math.min(1, dt * 8); c.update(dt); }
   for (const c of [me, ima, abba, meir, baby]) { if (!c) continue; let d = c.heading - c.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); c.root.rotation.y += d * Math.min(1, dt * 10); c.update(dt); }
   // NPC life: look at the player when near, wave sometimes
   if (me) for (const n of npcs) { if (n.fixed || n.room !== curRoom) continue; const d = n.c.root.position.distanceTo(me.root.position); if (d < 3.2) { const t = new THREE.Vector3().subVectors(me.root.position, n.c.root.position); n.c.heading = Math.atan2(t.x, t.z); if (!n.waved) { n.waved = true; n.c.setPose('wave', 1.2); } } else if (d > 5) n.waved = false; }
@@ -1863,7 +1869,7 @@ function update(dt) {
     const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : (busP ? busP.clone() : me.root.position.clone()).add(new THREE.Vector3(0, 0.9, 0));
     const out = curRoom === 'street'; if (out) { tgt.z -= 1.0; tgt.y += 0.5; }
     camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
-    const dd = mode === 'negel' ? 4.0 : (dist + outK * 3.6) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.42 + (shopK += ((curRoom === 'grocery' ? 1 : 0) - shopK) * Math.min(1, dt * 3)) * 0.24, yy = mode === 'negel' ? Math.PI / 2 : yaw;
+    const dd = mode === 'negel' ? 4.0 : (dist + outK * 3.6) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.42 + (shopK += ((['grocery', 'bakery', 'toyshop', 'judaica'].includes(curRoom) ? 1 : 0) - shopK) * Math.min(1, dt * 3)) * 0.24, yy = mode === 'negel' ? Math.PI / 2 : yaw;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'zone' && zg && zg.g.visible) { const p = me.root.position; if (zg.id === 'skate') { camera.position.set(RKX + (p.x - RKX) * 0.55, 9.5, p.z * 0.55 + 12.5); camera.lookAt(RKX + (p.x - RKX) * 0.65, 0, p.z * 0.65 - 1); } else { camera.position.set(FLX - 0.6, 3.6, 8.5); camera.lookAt(FLX, 1.3, -5); } }
     else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; const f = sl.fin ? Math.min(1, Math.max(0, (sl.fin - 0.9) / 1.3)) : 0, e = f * f * (3 - 2 * f), a = e * 2.6, bk = sl.bk || 0; if (!e) { camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4 - bk * 0.5, p.z + 6.2 + bk * 0.9); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); } else { { const R = 6.2 + e * 2.6; camera.position.set(p.x + Math.sin(a) * R, 3.4 - e * 1.2, p.z + Math.cos(a) * R); camera.lookAt(p.x, 0.6 + e * 1.3, p.z - 7 * (1 - e) + e * 1.5); } } }
@@ -1878,21 +1884,22 @@ function update(dt) {
   if (seq && seq.cam) { const k = 1 - Math.pow(0.05, dt); seq.cp = (seq.cp || camera.position.clone()).lerp(seq.cam[0], k); seq.cl = (seq.cl || camTarget.clone()).lerp(seq.cam[1], k); camera.position.copy(seq.cp); camera.lookAt(seq.cl); }
   if (camOverride) { camera.position.set(...camOverride[0]); camera.lookAt(...camOverride[1]); }
   lightTick(dt); walkTick(dt); sky.position.copy(camera.position);
-  lifeTick(dt);
+  lifeTick(dt); MS.tick(dt);
   if (mode === 'sled') sledTick(dt); if (mode === 'zone') { rinkTick(dt); fieldTick(dt); }
   W.update(dt, camera.position, me ? me.root.position : null); if (curRoom) npcVis();
   // nearest interactive spot
   if (me && mode === 'play') {
     const p = me.root.position; let best = null, bd = 9;
     const myG = P.kind === 'girl' ? 'girl' : 'boy';
-    for (const s of W.spots) { if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'quest' || (s.kind === 'errgive' && carry === s.err) ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
+    const noGames = P.mode !== 'free' && MS && MS.on;
+    for (const s of W.spots) { if (noGames && (s.req || ['game', 'memory', 'letters', 'sortbooks', 'snowgame', 'treats', 'shoplist', 'quiz', 'books'].includes(s.kind) || ['fridge', 'shoes', 'toys', 'negel', 'brush'].includes(s.id))) continue; if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'trip' ? 1.2 : s.kind === 'quest' || (s.kind === 'errgive' && carry === s.err) ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
-    if (best) { let label = best.label; if (best.kind === 'game' && !gameOk(best.game)) { const q = GAMES[LITTLE[best.game] || 'memory']; label = `${q.icon} ${q.name} — משחק`; } if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = sibChallenge(best.sib); label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
+    if (best) { let label = best.label; if (best.kind === 'game' && !gameOk(best.game)) { const q = GAMES[LITTLE[best.game] || 'memory']; label = `${q.icon} ${q.name} — משחק`; } if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = P.mode === 'free' ? sibChallenge(best.sib) : null; label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
   guideTick(dt); if (clickRing.visible) { clickRing.userData.t += dt; clickRing.scale.setScalar(0.5 + clickRing.userData.t * 2); clickRing.material.opacity = Math.max(0, 0.8 - clickRing.userData.t * 1.6); if (clickRing.userData.t > 0.5) clickRing.visible = false; }
-  if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : curRoom === 'grocery' ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : curRoom === 'street' ? 'street' : 'home');
+  if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : ['grocery', 'bakery', 'toyshop', 'judaica'].includes(curRoom) ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : curRoom === 'street' ? 'street' : 'home');
   classTick(dt); setAmbience(['cheder', 'gschool'].includes(curRoom) && mode !== 'menu' && !$('#panel').classList.contains('on') ? 'class' : null);
   storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
@@ -1907,7 +1914,11 @@ function update(dt) {
   { const zone = mode === 'sled' || mode === 'zone', R = zone ? 24 : 12 + outK * 13, sc = sun.shadow.camera; if (Math.abs(sc.right - R) > 0.5) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.updateProjectionMatrix(); } const st = R * 2 / sun.shadow.mapSize.x * 8, f = camTarget, tx = Math.round(f.x / st) * st, tz = Math.round((f.z - outK * 5 - (zone ? 9 : 0)) / st) * st; sun.position.set(tx + 15, 26, tz + 18); sun.target.position.set(tx, 0, tz); }
 }
 function loop() { if (pbook && pbook.on) { pbook.frame(Math.min(0.05, clock.getDelta())); requestAnimationFrame(loop); return; }
-  const raw = clock.getDelta(), n = window.__fast ? Math.min(6, Math.ceil(raw / 0.05)) : 1; for (let i = 0; i < n; i++) update(Math.min(0.05, raw / n)); gfxTick(raw); fx.render(); requestAnimationFrame(loop); }
+  const raw = clock.getDelta(), n = window.__fast ? Math.min(6, Math.ceil(raw / 0.05)) : 1; for (let i = 0; i < n; i++) update(Math.min(0.05, raw / n)); gfxTick(raw); if (!window.__nodraw) fx.render(); requestAnimationFrame(loop); }
+
+MS = makeMissions({ W, scene, sfx, NPC, npcs, life, ima, abba, meir, baby, grocer, librarian, teacher, COIN, G, TIER, esc, say, speak, voiceOn, notify, toast, sparkle, confetti, plusAt, addCoins, giveStars, grantSticker, results, openPanel, closePanel, hud, npcVis, freeNear, phaseIdx, setMode,
+  roomAt: (x, z) => (roomAt(W.rooms, x, z) || {}).id, one: l => l[Math.floor(Math.random() * l.length)], save: () => savePlayer(P), get P() { return P; }, get me() { return me; }, get mode() { return mode; }, get curRoom() { return curRoom; }, get sibs() { return sibs; }, get carry() { return carry; }, get busy() { return !!(cine || seq || ride || $('#panel').classList.contains('on')); },
+  dailyLine: () => ['להתארגן בבוקר, ללמוד ולעזור בבית', 'ללמוד קצת ולעזור בבית', 'לעזור לאמא בבית'][Math.min(2, phaseIdx())], dailyStart: () => { lastPhase = phaseIdx(); const t = nextTask(); if (t) toast(t.m.title, 2600); } });
 
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
@@ -1915,4 +1926,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   showHouse(); lightNow(); show('title'); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('#loading'); l.classList.add('done'); setTimeout(() => l.remove(), 650); }));
 })();
-window.__G = { openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { get MS() { return MS; }, findPath, freeNear, get nearSpot() { return nearSpot; }, openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

@@ -224,7 +224,7 @@ export class Char {
   // a winter coat, scarf, gloves and woolly hat over the clothes
   setCoat(on, color) {
     if (this.coatParts) { for (const [m, par] of this.coatParts) { par.remove(m); m.geometry.dispose(); } this.coatParts = null; }
-    this.coatOn = !!on; const K = this.kind, girl = K === 'girl' || K === 'ima'; if (!on || !(K === 'boy' || girl)) return;
+    this.coatOn = !!on; const K = this.kind, girl = K === 'girl' || K === 'ima'; if (!on || !(K === 'boy' || K === 'meir' || girl)) return;
     const b = new Parts(), C = new THREE.Color(color), dark = '#' + C.clone().multiplyScalar(0.68).getHexString(), top = this.torsoTop, tr = this.trunk, hr = this.hr, w = K === 'ima' ? 1.1 : 1, wool = girl ? '#f3d9e8' : '#c9483c', trim = girl ? '#fff6ee' : '#e9e2d6';
     const lo = K === 'ima' ? 0.45 : girl ? 0.34 : 0.42, prof = [[0, lo], [0.33 * w, lo], [0.3 * w, (lo + top) / 2 - 0.05], [0.285 * w, top - 0.3], [0.25 * w, top - 0.1], [0.14, top], [0, top + 0.02]];
     b.add(tr, 'cloth', lathe(prof, { folds: 9, amp: 0.03 }), color, 0, 0, 0, { s: [1, 1, 0.9] }); b.add(tr, 'cloth', tor(0.325 * w, 0.032), trim, 0, lo + 0.02, 0, { rx: PI / 2, s: [1.02, 0.92, 1.2] });

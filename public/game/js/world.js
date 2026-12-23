@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { T, mesh, toonGrad, mat, surfT } from './chars.js';
 import * as CT from './city.js';
+import { buildTown } from './town.js';
 import { bake } from './bake.js';
 import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 import { quizFor } from './parsha.js';
@@ -87,9 +88,12 @@ export const ROOMS = [
   { id: 'grocery', name: 'הסופרמרקט', x0: 62, z0: 28, x1: 78, z1: 40, wall: '#f3e8d2', wains: '#5d8a72', floor: ['tile', '#f1e6d2', '#dcc9a8', 1.0] },
   { id: 'library', name: 'הספרייה', x0: 82, z0: 30, x1: 94, z1: 40, wall: '#fbf3e4', wains: '#e3c79d', floor: ['planks', '#c99a66', '#ad7f4f'] },
   { id: 'gschool', name: 'בית הספר', x0: 46, z0: 30, x1: 56, z1: 40, wall: '#f6e8f3', wains: '#ead0e3', floor: ['planks', '#dcb684', '#c29a66'] },
+  { id: 'toyshop', name: 'חנות הצעצועים', x0: 23.8, z0: 32, x1: 29.4, z1: 40, wall: '#e6eefb', wains: '#c3d3ee', floor: ['planks', '#e0c08e', '#c29a66'] },
+  { id: 'bakery', name: 'המאפייה', x0: 40.5, z0: 32, x1: 45.5, z1: 40, wall: '#fbeed6', wains: '#e0bf8e', floor: ['tile', '#f6e6c8', '#d9a878', 0.9] },
+  { id: 'judaica', name: 'חנות היודאיקה', x0: 56.5, z0: 32, x1: 61.5, z1: 40, wall: '#f3ead6', wains: '#b89468', floor: ['planks', '#b98a5a', '#9a6f45'] },
   { id: 'street', name: 'השכונה', x0: -26, z0: -22, x1: 104, z1: 66, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
 ];
-export const BLD = { boys: 'house', girls: 'house', parents: 'house', bath: 'house', hall: 'house', living: 'house', dining: 'house', kitchen: 'house', entrance: 'house', cheder: 'cheder', gschool: 'gschool', grocery: 'grocery', library: 'library', street: null };
+export const BLD = { boys: 'house', girls: 'house', parents: 'house', bath: 'house', hall: 'house', living: 'house', dining: 'house', kitchen: 'house', entrance: 'house', cheder: 'cheder', gschool: 'gschool', grocery: 'grocery', library: 'library', toyshop: 'toyshop', bakery: 'bakery', judaica: 'judaica', street: null };
 // doorways: line 'z' = a wall running along x at z=c (opening a..b in x); line 'x' = a wall along z at x=c
 export const DOORS = [
   { line: 'z', c: -5, a: -9.6, b: -8.2, rooms: ['hall', 'boys'], into: 'boys' },
@@ -107,6 +111,9 @@ export const DOORS = [
   { line: 'z', c: 40, a: 69.3, b: 70.7, rooms: ['grocery'], into: 'grocery', front: true, out: 'street' },
   { line: 'z', c: 40, a: 87.3, b: 88.7, rooms: ['library'], into: 'library', front: true, out: 'street' },
   { line: 'z', c: 40, a: 50.3, b: 51.7, rooms: ['gschool'], into: 'gschool', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 25.9, b: 27.3, rooms: ['toyshop'], into: 'toyshop', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 42.3, b: 43.7, rooms: ['bakery'], into: 'bakery', front: true, out: 'street' },
+  { line: 'z', c: 40, a: 58.3, b: 59.7, rooms: ['judaica'], into: 'judaica', front: true, out: 'street' },
 ];
 
 // how many Chanukah candles tonight (0 when it is not Chanukah); evening counts as the next day
@@ -628,13 +635,14 @@ export function buildWorld(scene) {
     const dm = glass === '#9fd0f5' ? CT.mats.paint('#5f7f95') : surfT(color, 'wood'); B(leaf, w, DH, 0.07, dm, 0, DH / 2, 0); PL(leaf, w * 0.56, 0.62, CT.mats.lit, 0, 1.55, 0.04); for (const sx of [-1, 1]) B(leaf, w * 0.34, 0.72, 0.04, dm, sx * w * 0.21, 0.62, 0.035); BX(leaf, w * 0.6, 0.04, 0.03, dm, 0, 1.22, 0.05); BX(leaf, 0.04, 0.62, 0.03, dm, 0, 1.55, 0.05); SP(leaf, 0.045, CT.mats.chrome, w / 2 - 0.13, 1.08, 0.07); bake(leaf); hinge.userData.live = true;
     deco.leaves.push({ hinge, x: (a + b) / 2, z, open: 0 }); return hinge;
   };
-  function shop(id, rooms, { x0, z0, x1, z1, h, color, roof, door, sign, store, roofType = 'pitch', frame = '#f7f3ea', wall = 'stone', shutter = null }) {
+  function shop(id, rooms, { x0, z0, x1, z1, h, color, roof, door, sign, store, roofType = 'pitch', frame = '#f7f3ea', wall = 'stone', shutter = null, small = null, upper = null }) {
     const p = new THREE.Group(); scene.add(p); const wm = surfT(color, wall), bm = surfT('#a89e90', 'stone');
     const zs = z1 + OFF + EXT / 2, zn = z0 - OFF - EXT / 2, xw = x0 - OFF - EXT / 2, xe = x1 + OFF + EXT / 2;
     wallSeg(p, wm, 'x', zn, x0 - OFF - EXT, x1 + OFF + EXT, h, null, bm); wallSeg(p, wm, 'x', zs, x0 - OFF - EXT, x1 + OFF + EXT, h, door, bm);
     wallSeg(p, wm, 'z', xw, z0 - OFF, z1 + OFF, h, null, bm); wallSeg(p, wm, 'z', xe, z0 - OFF, z1 + OFF, h, null, bm);
     const front = zs + EXT / 2 + 0.01, dm = (door[0] + door[1]) / 2;
-    if (store) { // a big glass shop front
+    if (small) { CT.shopFront(p, dm, front - 0.02, x1 - x0, { ...small, open: true, dw: 1.62 }); B(p, x1 - x0 + 0.3, 0.16, 0.34, '#efe6d6', (x0 + x1) / 2, h - 0.05, front + 0.05); const b = new THREE.Group(); b.position.set((x0 + x1) / 2, h, (z0 + z1) / 2); p.add(b); CT.building(b, x1 - x0 + 0.32, z1 - z0 + 0.32, upper.h, { ...upper, seed: Math.round(x0 * 3 + z0) }); }
+    else if (store) { // a big glass shop front
       for (const [s, e] of [[x0 + 0.5, door[0] - 0.6], [door[1] + 0.6, x1 - 0.5]]) { CT.shopFront(p, (s + e) / 2, front - 0.02, e - s, { color: '#2f6b55', aw: '#3a9a6e', kind: 1 }); }
       B(p, x1 - x0, 1.05, 0.25, CT.mats.paint('#2f8a62'), (x0 + x1) / 2, h - 0.75, front + 0.1); B(p, x1 - x0 + 0.1, 0.1, 0.36, snowMat, (x0 + x1) / 2, h - 0.17, front + 0.12); for (let x = x0 + 1.5; x < x1; x += 2.6) { CY(p, 0.02, 0.02, 0.5, CT.mats.metal, x, h - 0.12, front + 0.42, { rx: 1.2 }); CY(p, 0.05, 0.13, 0.12, CT.mats.metal, x, h - 0.1, front + 0.66, { rx: 0.5 }); SP(p, 0.055, CT.mats.bulb, x, h - 0.17, front + 0.68, { cast: false }); } PL(p, 6.4, 0.9, CT.signMat('סופרמרקט השכונה', '#2f8a62', '#ffffff'), (x0 + x1) / 2, h - 0.75, front + 0.24);
     } else {
@@ -642,11 +650,11 @@ export function buildWorld(scene) {
       if (sign) { B(p, 3.6, 0.8, 0.12, frame, dm, DH + 0.62, front + 0.04); PL(p, 3.4, 0.68, basic(tex('sign', sign)), dm, DH + 0.62, front + 0.11); }
       B(p, 2.2, 0.12, 0.8, frame, dm, DH + 0.15, front + 0.4); B(p, 2.2, 0.1, 0.78, snowMat, dm, DH + 0.24, front + 0.4); // little roof over the door
     }
-    for (const sd of [-1, 1]) for (let z = z0 + 1.6; z < z1 - 1; z += 2.6) { winOn(p, 'z', sd < 0 ? xw : xe, z, 1.5, sd, 1.0, 1.1, frame); if (h > 5) winOn(p, 'z', sd < 0 ? xw : xe, z, 4.0, sd, 1.0, 1.1, frame); }
-    if (roofType === 'flat') { B(p, x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6, '#e6ebf2', (x0 + x1) / 2, h + 0.15, (z0 + z1) / 2); B(p, x1 - x0 + 0.5, 0.12, z1 - z0 + 0.5, snowMat, (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2); }
+    if (!small) for (const sd of [-1, 1]) for (let z = z0 + 1.6; z < z1 - 1; z += 2.6) { winOn(p, 'z', sd < 0 ? xw : xe, z, 1.5, sd, 1.0, 1.1, frame); if (h > 5) winOn(p, 'z', sd < 0 ? xw : xe, z, 4.0, sd, 1.0, 1.1, frame); }
+    if (small) { /* the floors above are the roof */ } else if (roofType === 'flat') { B(p, x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6, '#e6ebf2', (x0 + x1) / 2, h + 0.15, (z0 + z1) / 2); B(p, x1 - x0 + 0.5, 0.12, z1 - z0 + 0.5, snowMat, (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2); }
     else { roofX(p, x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5, h, 2.0, roof); for (const x of [xw, xe]) gable(p, wm, x, z0 - OFF, z1 + OFF, h, 1.95); }
-    doorLeaf(p, door[0], door[1], front - 0.02, '#8a5a3c', store ? '#9fd0f5' : '#a8dcff'); CT.icicles(p, x0 - 0.3, x1 + 0.3, h + 0.02, z1 + (roofType === 'flat' ? 0.36 : 0.62));
-    for (const sd of [-1, 1]) if (!store) { const lx = dm + sd * 1.25; B(p, 0.12, 0.3, 0.12, CT.mats.metal, lx, 2.05, front + 0.12); SP(p, 0.09, CT.mats.bulb, lx, 1.98, front + 0.16, { cast: false }); CT.planter(p, dm + sd * 1.85, front + 0.38); }
+    doorLeaf(p, door[0], door[1], front - 0.02, '#8a5a3c', store ? '#9fd0f5' : '#a8dcff'); if (!small) CT.icicles(p, x0 - 0.3, x1 + 0.3, h + 0.02, z1 + (roofType === 'flat' ? 0.36 : 0.62));
+    for (const sd of [-1, 1]) if (!store && !small) { const lx = dm + sd * 1.25; B(p, 0.12, 0.3, 0.12, CT.mats.metal, lx, 2.05, front + 0.12); SP(p, 0.09, CT.mats.bulb, lx, 1.98, front + 0.16, { cast: false }); CT.planter(p, dm + sd * 1.85, front + 0.38); }
     deco.shells[id] = { g: p, rooms, door: { x: dm, z: front } };
   }
   /* our house: the outside walls of all the rooms together */
@@ -687,10 +695,11 @@ export function buildWorld(scene) {
   /* --- city buildings around (you can't go in) --- */
   const cityBlock = (x0, z0, x1, z1, h, face, opt) => { const side = face === 'w' || face === 'e', b = new THREE.Group(); b.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); b.rotation.y = { s: 0, n: Math.PI, w: -Math.PI / 2, e: Math.PI / 2 }[face]; g.add(b); CT.building(b, side ? z1 - z0 : x1 - x0, side ? x1 - x0 : z1 - z0, h, { ...opt, seed: Math.round(x0 * 3 + z0) }); sol(x0, z0, x1, z1); };
   const sg = CT.signMat;
-  cityBlock(40.4, 31, 45.6, 39.8, 9.2, 's', { wall: 'plaster', color: '#e2c79a', shop: { color: '#6b3a2e', aw: '#c9483c', kind: 0, sign: sg('מאפיית השכונה', '#6b3a2e') }, roof: 'mansard', shutter: '#5f7f6a' });
-  cityBlock(56.4, 30, 61.6, 39.8, 12.6, 's', { wall: 'brick', color: '#a65a45', shop: { color: '#24476b', aw: '#2f6aa8', kind: 1, sign: sg('ספרים ויודאיקה', '#24476b') } });
+  shop('toyshop', ['toyshop'], { x0: 23.8, z0: 32, x1: 29.4, z1: 40, h: 3.4, color: '#d8c4a4', wall: 'stone', door: [25.9, 27.3], small: { color: '#5a3f6b', aw: '#8a5fa8', kind: 1, sign: sg('צעצועים', '#5a3f6b') }, upper: { h: 8.8, wall: 'stone', color: '#d8c4a4', shutter: '#6b7f94' } });
+  shop('bakery', ['bakery'], { x0: 40.5, z0: 32, x1: 45.5, z1: 40, h: 3.4, color: '#e2c79a', wall: 'plaster', door: [42.3, 43.7], small: { color: '#6b3a2e', aw: '#c9483c', kind: 0, sign: sg('מאפיית השכונה', '#6b3a2e') }, upper: { h: 5.8, wall: 'plaster', color: '#e2c79a', roof: 'mansard', shutter: '#5f7f6a' } });
+  shop('judaica', ['judaica'], { x0: 56.5, z0: 32, x1: 61.5, z1: 40, h: 3.4, color: '#a65a45', wall: 'brick', door: [58.3, 59.7], small: { color: '#24476b', aw: '#2f6aa8', kind: 1, sign: sg('ספרים ויודאיקה', '#24476b') }, upper: { h: 9.2, wall: 'brick', color: '#a65a45' } });
+  sol(23.5, 30, 29.8, 32); sol(40, 30, 46, 32); sol(56.3, 30, 61.8, 32);
   cityBlock(78.4, 30, 81.6, 39.8, 10, 's', { wall: 'stone', color: '#e0cfae', balconies: 0.5, roof: 'mansard', roofC: '#5a4a48' });
-  cityBlock(23.5, 30.5, 29.5, 39.8, 12.2, 's', { wall: 'stone', color: '#d8c4a4', shop: { color: '#5a3f6b', aw: '#8a5fa8', kind: 1, sign: sg('צעצועים', '#5a3f6b') }, shutter: '#6b7f94' });
   cityBlock(23.4, 13.5, 29.5, 29.0, 10, 'w', { wall: 'brick', color: '#b9775c', shop: { color: '#2f5a4a', aw: '#d9a13a', kind: 2, sign: sg('פרחים', '#2f5a4a') }, balconies: 0.4, roof: 'mansard' });
   // across the main road: a low hedge, trees and snow (the camera looks from this side, so nothing tall stands here)
   for (let x = 16; x < 103; x += 1.05) CT.bush(g, x, 53.2, 1.25);
@@ -734,16 +743,16 @@ export function buildWorld(scene) {
   { const sl = new THREE.Group(); sl.position.set(-0.5, 0, 31.5); sl.rotation.y = 0.5; g.add(sl); B(sl, 0.6, 0.06, 1.2, '#e05a4f', 0, 0.18, 0); for (const sx of [-0.27, 0.27]) B(sl, 0.05, 0.05, 1.3, '#d7dee8', sx, 0.06, 0.05); }
   for (let k = 0; k < 30; k++) pile(-25 + (k * 3.7) % 38, 19.8 + ((k * 13) % 30), 0.6 + (k % 3) * 0.2);
   // gardens around the house
-  for (const [x, z, s] of [[-24, -10, 1.3], [-20, -6, 1.1], [-24, -1, 1.4], [-19, 4, 1.0], [-15, -10.5, 1.2], [-23, 7, 1.1], [12.4, -10.5, 1.0], [12.4, -4, 1.1], [12.4, 3, 1.0]]) tree(x, z, s);
+  for (const [x, z, s] of [[-24, -10, 1.3], [-20, -6, 1.1], [-15, -10.5, 1.2], [12.4, -10.5, 1.0], [12.4, -4, 1.1], [12.4, 3, 1.0]]) tree(x, z, s);
   for (let x = -24; x < 24; x += 1.2) BX(g, 0.08, 1.2, 0.08, '#8a5a3c', x, 0.6, -12.5, { noline: true }); BX(g, 50, 0.08, 0.06, '#8a5a3c', 0, 1.0, -12.5, { noline: true });
   // lamps, benches, bins along the roads
   for (let x = -22; x < 14; x += 9) { lamp(x, 12.2); lamp(x + 4.5, 17.9); }
   for (let z = 22; z < 43; z += 8) { lamp(14.5, z); lamp(21.6, z + 4); }
   for (let x = 25; x < 102; x += 9) { if (Math.abs(x - 43) > 3) lamp(x, 43.6); lamp(x + 4.5, 50.6); }
-  for (const x of [26, 32, 38.6, 48, 54, 59, 64.5, 75.6, 80, 84.6, 91.6, 96]) { CT.bareTree(g, x, 43.0, 1.15); sol(x - 0.2, 42.8, x + 0.2, 43.2); }
-  for (const [x, z] of [[-19, 11.2], [-9.5, 11.4], [11.2, 11.4]]) { CT.bareTree(g, x, z, 1.2); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); }
-  for (const [x, z] of [[33, 40.6], [57, 40.7], [79.8, 40.6]]) { CT.bin(g, x, z); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } for (const [x, z] of [[62, 43.3], [22.4, 41.6], [-16, 12.0]]) { CT.hydrant(g, x, z); sol(x - 0.15, z - 0.15, x + 0.15, z + 0.15); }
-  for (const x of [60.2, 82]) bench(x, 40.9, 0);
+  for (const x of [26, 32, 38.6, 48, 54, 59, 64.5, 75.6, 84.6, 91.6, 96]) { CT.bareTree(g, x, 43.0, 1.15); sol(x - 0.2, 42.8, x + 0.2, 43.2); }
+  for (const [x, z] of [[-22.6, 11.2], [-9.5, 11.4], [11.2, 11.4]]) { CT.bareTree(g, x, z, 1.2); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); }
+  for (const [x, z] of [[33, 40.6], [56.4, 40.7], [81.9, 40.6]]) { CT.bin(g, x, z); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } for (const [x, z] of [[62, 43.3], [22.4, 41.6], [-16, 12.0]]) { CT.hydrant(g, x, z); sol(x - 0.15, z - 0.15, x + 0.15, z + 0.15); }
+  for (const x of [47.4, 83.6]) bench(x, 40.9, 0);
   for (let k = 0; k < 40; k++) pile(16 + (k * 2.3) % 86, k % 2 ? 51.9 : 43.7, 0.5);
   // parked cars along the main road
   for (const [x, c] of [[28, '#e05a4f'], [58, '#4a7fc8'], [74, '#f0b941'], [90, '#38b07a']]) { const m = car(c); m.position.set(x, 0, 49.1); g.add(m); sol(x - 1.6, 48.3, x + 1.6, 49.9); }
@@ -884,6 +893,8 @@ export function buildWorld(scene) {
     spots.push({ id: 'books', kind: 'books', x: 90.6, z: 37.3, r: 0.8, label: 'הספרנית — להשאיל ספר', room: 'library' });
     spots.push({ id: 'sortbooks', kind: 'sortbooks', x: 89.4, z: 32.6, r: 0.8, label: 'מסדרים את הספרים — משחקון', room: 'library' });
   }
+
+  buildTown({ R, g, put, onWall, solid, deco, spots, rug, pushka, walls: { wallSeg, winOn, roofX, gable, icicles: CT.icicles } });
 
   /* ---------- what is shown: the building you are in shows its rooms (front walls low), every other building shows its outside ---------- */
   let current = null, inside = null;
