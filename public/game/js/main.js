@@ -381,7 +381,7 @@ document.addEventListener('click', e => { if (e.target && e.target.id === 'myBoo
 function setMode(m, quiet) {
   P.mode = m; savePlayer(P); document.body.classList.toggle('freeplay', m === 'free'); $('#tMode').innerHTML = m === 'free' ? '🎈 משחק חופשי' : '🧭 מצב משימות'; hud();
   if (!quiet && m === 'free') toast('מצב חופשי: מסתובבים ומשחקים בלי משימות 🎈', 2600);
-  if (m === 'free') MS.pause(); else if (P.trip) MS.resume(); else MS.askBoard(quiet ? 2.5 : 0.35);
+  if (m === 'free') MS.pause(); else if (P.trip) MS.resume(); else { if (!quiet) toast('מצב משימות: זורמים עם החיים, ורואים מה קורה 👀', 2600); MS.soon(quiet ? 3 : 1.6); }
 }
 $('#tMode').onclick = () => { if (mode === 'play' && !cine) setMode(P.mode === 'free' ? 'quest' : 'free'); };
 $('#tRec').onclick = () => { if (mode === 'play' && !cine) openRecords(); };
@@ -391,7 +391,7 @@ $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.o
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
 $('#tExit').onclick = () => { if (mode === 'play') showPlayers(); };
-$('#book').onclick = e => { if (e.target.closest('[data-ms]')) { e.stopPropagation(); if (mode === 'play' && !cine) MS.board(); return; } if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
+$('#book').onclick = e => { if (e.target.closest('[data-ms]')) { e.stopPropagation(); if (mode === 'play' && !cine) MS.skip(); return; } if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
 
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res' || id === 'panel'); }
@@ -832,7 +832,7 @@ function sibChallenge(p) { if (TIER() === 0) return null; // a real challenge: o
 }
 function sibTalk(p) {
   const s = sibs.find(x => x.p.id === p.id); if (!s) return;
-  if (P.mode !== 'free') { const L = MS.on ? [`בהצלחה במשימה! ${MS.run.m.ico}`, `${G('אתה', 'את')} באמצע ״${MS.run.m.name}״? איזה כיף!`, 'צריך עזרה? לעקוב אחרי החץ הצהוב!'] : ['לאיזו משימה יוצאים היום?', 'שמעתי שהאופה צריך עזרה!']; s.c.setPose('wave', 1); say(s.c, p.name, L[Math.floor(Math.random() * L.length)], 2800); return; }
+  if (P.mode !== 'free') { const L = MS.on ? [`בהצלחה במשימה! ${MS.run.m.ico}`, `${G('אתה', 'את')} באמצע ״${MS.run.m.name}״? איזה כיף!`, 'צריך עזרה? לעקוב אחרי החץ הצהוב!'] : ['מעניין מה יקרה היום…', 'שמעת את הטלפון?']; s.c.setPose('wave', 1); say(s.c, p.name, L[Math.floor(Math.random() * L.length)], 2800); return; }
   const ch = sibChallenge(p);
   if (TIER() === 0) { const ids = Object.keys(GAMES).filter(id => gameOk(id)), gk = ids[Math.floor(Math.random() * ids.length)], g = GAMES[gk]; s.c.setPose('wave', 1); // with a little one: an invitation, not a contest
     openPanel(`${p.name} ${p.kind === 'girl' ? 'רוצה' : 'רוצה'} לשחק איתך!`, `<div style="text-align:center"><div style="font-size:90px">${g.icon}</div><div style="font-size:26px;font-weight:800;margin:6px 0 14px">${g.name}</div><button class="btn" id="siGo" style="background:#9be3a8;font-size:26px;padding:14px 34px">${G('בוא', 'בואי')} נשחק! ▶</button></div>`, b => { b.querySelector('#siGo').onclick = () => { closePanel(); setTimeout(() => playGame(gk), 200); }; });
@@ -863,7 +863,7 @@ function startGame(p) {
   story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {}; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
-  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${P.mode !== 'free' ? 'השכונה מחכה לך — עוד רגע בוחרים משימה.' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
+  setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${P.mode !== 'free' ? 'מעניין מה יקרה היום…' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
 }
 
 function makeMe() {
@@ -1363,13 +1363,14 @@ function planDay() { // today's help: how many and how hard grows with your help
 const inPlan = id => { const m = MISSIONS.find(x => x.id === id); return !m || !m.req || planDay().ids.includes(id); };
 const phaseIdx = () => { if (!P) return 0; for (let i = 0; i < 3; i++) if (PHASES[i].ms.some(id => inPlan(id) && !P.done[id])) return i; return 3; };
 const TODAY = () => ['negel', 'brush', 'school', ...planDay().ids, 'sleep'];
-function onPhase(ph) {
-  if (P && (P.mode === 'free' || !MS.daily)) return;
-  if (!P || mode === 'menu') return; sfx.fanfare();
-  if (ph === 1) notify('ima', `בוקר מצוין! עכשיו לבית הספר — האוטובוס מגיע לתחנה ליד הבית כל כמה דקות, ואפשר גם ללכת ברגל 🚶`, 7000);
-  if (ph === 2) { const pl = planDay(); notify('both', `כל הכבוד על השיעור! 🌟 בבית מחכות ${pl.ids.length > 1 ? `${pl.ids.length} בקשות` : 'בקשה אחת'} (רמת עזרה ${pl.lv}): ${reqLine(2)}${pl.timer ? ` · ⏱ מי שמסיים תוך ${pl.timer / 60} דקות מקבל בונוס!` : ''}`, 9000); }
-  if (ph === 3) { P.trip = null; savePlayer(P); hud(); MS.askBoard(9); notify('both', `כל הכבוד ${P.name}! 💛 סדר היום הושלם. עכשיו אפשר לצאת למשימה, או לעבור למשחק חופשי`, 7000); return; }
-  if (ph === 3 && TIER() === 0) notify('both', `כל הכבוד ${P.name}! עכשיו אפשר לשחק. לוחצים על הכפתור של המשחקים`, 7000); else if (ph === 3) notify('both', `כל הכבוד ${P.name}! 💛 עכשיו זמן חופשי — כדורי שלג ומזחלות בגינה, קופאי בסופר, תפזורת בספרייה, חלות במטבח… וכל שיא חדש מביא מטבעות לחדר!`, 9000);
+function onPhase() { // a part of the day is done: now life may surprise you
+  if (!P || mode === 'menu' || P.mode === 'free' || !MS.daily) return; sfx.fanfare(); P.trip = null; P.lifeTurn = true; savePlayer(P); hud(); toast(['', 'מאורגנים ומוכנים ליום! ☀️', 'יופי של שיעור! 🌟', `עזרה גדולה בבית! כל הכבוד ${P.name} 💛`][phaseIdx()] || 'כל הכבוד!', 2600); MS.soon(5);
+}
+function dailyStart() { // the ordinary part of the day begins by itself
+  const ph = phaseIdx(); lastPhase = ph;
+  if (ph === 0) notify('ima', 'בוקר טוב! נוטלים ידיים, מצחצחים שיניים ומתארגנים', 6000);
+  if (ph === 1) notify('ima', 'הגיע הזמן ללימודים! אפשר לנסוע באוטובוס מהתחנה ליד הבית, או ללכת ברגל 🚶', 6500);
+  if (ph === 2) { const pl = planDay(); notify('ima', `אפשר עזרה קטנה בבית? ${reqLine(2)}${pl.timer ? ` · ⏱ מי שמסיים תוך ${pl.timer / 60} דקות מקבל בונוס!` : ''}`, 8000); }
 }
 /* ---------- the clock of the game day, and its light ---------- */
 const RATE = [1 / 4, 1 / 4, 1 / 3, 1 / 1.5, 1 / 3], CAP = [8 * 60 + 40, 12 * 60 + 50, 17 * 60 + 45, 24 * 60, 21 * 60 + 30];
@@ -1455,7 +1456,7 @@ function newDay() {
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
   seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
   NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
-  mode = 'play'; lightNow(); hud(); P.allowDay = P.gday; savePlayer(P); if (P.mode !== 'free') MS.askBoard(8);
+  mode = 'play'; lightNow(); hud(); P.allowDay = P.gday; savePlayer(P); if (P.mode !== 'free') { P.lifeTurn = false; MS.soon(6); }
   setTimeout(() => { notify('both', `בוקר טוב ${P.name}! ☀️ יום ${P.gday}. דמי כיס: ${ALLOWANCE} מטבעות`, 8000); for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 1500);
 }
 
@@ -1918,7 +1919,7 @@ function loop() { if (pbook && pbook.on) { pbook.frame(Math.min(0.05, clock.getD
 
 MS = makeMissions({ W, scene, sfx, NPC, npcs, life, ima, abba, meir, baby, grocer, librarian, teacher, COIN, G, TIER, esc, say, speak, voiceOn, notify, toast, sparkle, confetti, plusAt, addCoins, giveStars, grantSticker, results, openPanel, closePanel, hud, npcVis, freeNear, phaseIdx, setMode,
   roomAt: (x, z) => (roomAt(W.rooms, x, z) || {}).id, one: l => l[Math.floor(Math.random() * l.length)], save: () => savePlayer(P), get P() { return P; }, get me() { return me; }, get mode() { return mode; }, get curRoom() { return curRoom; }, get sibs() { return sibs; }, get carry() { return carry; }, get busy() { return !!(cine || seq || ride || $('#panel').classList.contains('on')); },
-  dailyLine: () => ['להתארגן בבוקר, ללמוד ולעזור בבית', 'ללמוד קצת ולעזור בבית', 'לעזור לאמא בבית'][Math.min(2, phaseIdx())], dailyStart: () => { lastPhase = phaseIdx(); const t = nextTask(); if (t) toast(t.m.title, 2600); } });
+  dailyStart, findPath, ring: () => { sfx.tick(); sfx.coin(); }, sayVoice: (t, c) => speak(t, voiceOn(), voiceKind(c)), });
 
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
