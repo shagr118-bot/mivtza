@@ -391,7 +391,7 @@ $('#tSound').onclick = () => { sound.on = !sound.on; lsSet('game-sound', sound.o
 $('#tMusic').onclick = () => { setMusic(!sound.music); lsSet('game-music', sound.music ? '1' : '0'); tools(); };
 $('#tVoice').onclick = () => { P.voice = !voiceOn(); savePlayer(P); tools(); if (voiceOn()) speak('הקראה בקול פועלת', true); };
 $('#tExit').onclick = () => { if (mode === 'play') showPlayers(); };
-$('#book').onclick = e => { if (e.target.closest('[data-ms]')) { e.stopPropagation(); if (mode === 'play' && !cine) MS.skip(); return; } if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
+$('#book').onclick = e => { if (e.target.closest('[data-ms]')) { e.stopPropagation(); if (mode === 'play' && !cine) MS.hint(); return; } if (e.target.closest('li.deco')) { e.stopPropagation(); if (mode === 'play' && !cine) openDecor(); return; } $('#book').classList.toggle('min'); };
 
 /* ---------- screens ---------- */
 function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#hud').classList.toggle('on', !id || id === 'res' || id === 'panel'); }
