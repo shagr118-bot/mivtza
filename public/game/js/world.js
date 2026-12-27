@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { T, mesh, toonGrad, mat, surfT } from './chars.js';
 import * as CT from './city.js';
 import { buildTown } from './town.js';
+import { makeTraffic, buildSignals, CROSS, ROADS, STOPS } from './traffic.js';
 import { bake } from './bake.js';
 import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 import { quizFor } from './parsha.js';
@@ -579,10 +580,12 @@ export function buildWorld(scene) {
   for (const [x0, z0, x1, z1] of [[-26, 12.5, 21, 17.5], [15, 17.5, 21, 50], [15, 44, 104, 50]]) flat(x1 - x0, z1 - z0, ROAD, (x0 + x1) / 2, 0.02, (z0 + z1) / 2);
   for (let x = -24; x < 13; x += 3) if (Math.abs(x - 0.3) > 3) flat(1.4, 0.15, PAINT, x, 0.03, 15);
   for (let z = 27; z < 43; z += 3) flat(0.15, 1.4, PAINT, 18, 0.03, z);
-  for (let x = 24; x < 103; x += 3) if (Math.abs(x - 43) > 4) flat(1.4, 0.15, PAINT, x, 0.03, 47);
+  for (let x = 24; x < 103; x += 3) if (Math.abs(x - 43) > 4 && Math.abs(x - 72.5) > 3) flat(1.4, 0.15, PAINT, x, 0.03, 47);
   for (let k = 0; k < 6; k++) flat(0.5, 4.6, PAINT, -2.0 + k * 0.9, 0.032, 15); // crossing from the house to the park
   for (let k = 0; k < 6; k++) flat(5.6, 0.5, PAINT, 18, 0.032, 20.2 + k * 0.9); // across the side road
   for (let k = 0; k < 7; k++) flat(0.5, 5.6, PAINT, 40.3 + k * 0.9, 0.032, 47); // in front of the schools
+  for (let k = 0; k < 4; k++) flat(0.5, 5.6, PAINT, 71.2 + k * 0.9, 0.032, 47); // by the supermarket
+  for (const [x, z, a, b] of [[-3.4, 16.2, 0.3, 2.3], [3.9, 13.85, 0.3, 2.3], [16.6, 18.8, 2.7, 0.3], [19.5, 26.1, 2.7, 0.3], [38.9, 48.4, 0.3, 2.6], [47.1, 45.6, 0.3, 2.6], [69.8, 48.4, 0.3, 2.6], [75.2, 45.6, 0.3, 2.6]]) flat(a, b, PAINT, x, 0.031, z); // where cars stop
   // sidewalks and curbs
   for (const [x0, z0, x1, z1] of [[-26, 9.6, 15, 12.5], [-26, 17.5, 15, 19.2], [13.2, 19.2, 15, 44], [21, 12.5, 23, 40], [21, 40, 104, 44], [15, 50, 104, 52.4], [13, 9.6, 21, 12.5]]) {
     flat(x1 - x0, z1 - z0, WALK, (x0 + x1) / 2, 0.026, (z0 + z1) / 2);
@@ -591,10 +594,10 @@ export function buildWorld(scene) {
   // the front path of our house
   flat(1.6, 0.8, surfT('#c9b59a', 'pavers'), 0.3, 0.03, 9.3);
   // shovelled snow along the kerbs
-  for (const [x0, z0, x1, z1] of [[-25, 12.25, -14, 12.25], [-12, 12.25, -5, 12.25], [8.6, 12.25, 13, 12.25], [-25, 17.8, -9, 17.8], [-7, 17.8, -3, 17.8], [4, 17.8, 13, 17.8], [21.3, 22, 21.3, 38], [14.7, 24, 14.7, 42], [24, 43.75, 32, 43.75], [37.6, 43.75, 40.2, 43.75], [46.4, 43.75, 49, 43.75], [53.4, 43.75, 67, 43.75], [73, 43.75, 85.4, 43.75], [90.6, 43.75, 101, 43.75], [22, 50.4, 39, 50.4], [47, 50.4, 101, 50.4]]) CT.ridge(g, x0, z0, x1, z1);
+  for (const [x0, z0, x1, z1] of [[-25, 12.25, -14, 12.25], [-12, 12.25, -5, 12.25], [9.4, 12.25, 13, 12.25], [-25, 17.8, -9, 17.8], [-7, 17.8, -3, 17.8], [10.6, 17.8, 13, 17.8], [21.3, 27, 21.3, 38], [14.7, 27, 14.7, 42], [24, 43.75, 32, 43.75], [37.6, 43.75, 40.2, 43.75], [54, 43.75, 69.5, 43.75], [82, 43.75, 85.4, 43.75], [90.6, 43.75, 101, 43.75], [22, 50.4, 33, 50.4], [47, 50.4, 64, 50.4], [75.5, 50.4, 101, 50.4]]) CT.ridge(g, x0, z0, x1, z1);
 
   /* --- pieces of the street --- */
-  const tree = (x, z, sc = 1, block = true) => { CT.fir(g, x, z, sc * 1.25); if (block) sol(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
+  const tree = (x, z, sc = 1, block = true) => { CT.fir(g, x, z, sc * 1.25); if (block) { const q = 0.92 * sc; sol(x - q, z - q * 0.75, x + q, z + q * 0.75); sol(x - q * 0.75, z - q, x + q * 0.75, z + q); } };
   const bush = (x, z, s = 1) => { CT.bush(g, x, z, s * 1.15); sol(x - 0.5 * s, z - 0.4 * s, x + 0.5 * s, z + 0.4 * s); };
   const lamp = (x, z) => { CT.lamp(g, x, z); sol(x - 0.12, z - 0.12, x + 0.12, z + 0.12); };
   const bench = (x, z, ry = 0) => { CT.bench(g, x, z, ry); const s = Math.abs(Math.sin(ry)) > 0.5; sol(x - (s ? 0.3 : 0.9), z - (s ? 0.9 : 0.3), x + (s ? 0.3 : 0.9), z + (s ? 0.9 : 0.3)); };
@@ -746,19 +749,15 @@ export function buildWorld(scene) {
   for (const [x, z, s] of [[-24, -10, 1.3], [-20, -6, 1.1], [-15, -10.5, 1.2], [12.4, -10.5, 1.0], [12.4, -4, 1.1], [12.4, 3, 1.0]]) tree(x, z, s);
   for (let x = -24; x < 24; x += 1.2) BX(g, 0.08, 1.2, 0.08, '#8a5a3c', x, 0.6, -12.5, { noline: true }); BX(g, 50, 0.08, 0.06, '#8a5a3c', 0, 1.0, -12.5, { noline: true });
   // lamps, benches, bins along the roads
-  for (let x = -22; x < 14; x += 9) { lamp(x, 12.2); lamp(x + 4.5, 17.9); }
+  for (let x = -22; x < 14; x += 9) { lamp(x, 12.2); if (Math.abs(x + 4) > 1) lamp(x + 4.5, 17.9); }
   for (let z = 22; z < 43; z += 8) { lamp(14.5, z); lamp(21.6, z + 4); }
-  for (let x = 25; x < 102; x += 9) { if (Math.abs(x - 43) > 3) lamp(x, 43.6); lamp(x + 4.5, 50.6); }
-  for (const x of [26, 32, 38.6, 48, 54, 59, 64.5, 75.6, 84.6, 91.6, 96]) { CT.bareTree(g, x, 43.0, 1.15); sol(x - 0.2, 42.8, x + 0.2, 43.2); }
+  for (let x = 25; x < 102; x += 9) { if (Math.abs(x - 43) > 3) lamp(x, 43.6); if (Math.abs(x - 70) > 2) lamp(x + 4.5, 50.6); }
+  for (const x of [26, 32, 38.4, 55.5, 59, 64.5, 84.6, 91.6, 96]) { CT.bareTree(g, x, 43.0, 1.15); sol(x - 0.2, 42.8, x + 0.2, 43.2); }
   for (const [x, z] of [[-22.6, 11.2], [-9.5, 11.4], [11.2, 11.4]]) { CT.bareTree(g, x, z, 1.2); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); }
   for (const [x, z] of [[33, 40.6], [56.4, 40.7], [81.9, 40.6]]) { CT.bin(g, x, z); sol(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } for (const [x, z] of [[62, 43.3], [22.4, 41.6], [-16, 12.0]]) { CT.hydrant(g, x, z); sol(x - 0.15, z - 0.15, x + 0.15, z + 0.15); }
-  for (const x of [47.4, 83.6]) bench(x, 40.9, 0);
+  for (const x of [47.2, 85.6]) bench(x, 40.9, 0);
   for (let k = 0; k < 40; k++) pile(16 + (k * 2.3) % 86, k % 2 ? 51.9 : 43.7, 0.5);
-  // parked cars along the main road
-  for (const [x, c] of [[28, '#e05a4f'], [58, '#4a7fc8'], [74, '#f0b941'], [90, '#38b07a']]) { const m = car(c); m.position.set(x, 0, 49.1); g.add(m); sol(x - 1.6, 48.3, x + 1.6, 49.9); }
-  { const m = car('#a568c9'); m.position.set(-14, 0, 16.6); g.add(m); sol(-15.6, 15.8, -12.4, 17.4); }
-  // cars driving along the main road
-  for (const [c, x, z, dir] of [['#e9e6df', 30, 45.6, 1], ['#d9772f', 80, 48.4, -1], ['#3f6fb0', 60, 45.6, 1]]) { const m = car(c); m.position.set(x, 0, z); m.rotation.y = dir > 0 ? 0 : Math.PI; g.add(m); m.userData.live = true; deco.cars.push({ m, z, dir }); }
+  for (const [a, b, c2, d] of ROADS) sol(a, b, c2, d); // the road itself: you cross only at the crossings
   // outer edges: where you can't walk
   sol(-27, -22, -26, 66); sol(102.2, -22, 104, 44); sol(102.2, 50, 104, 66); sol(-26.5, -22, 24, -12.45); sol(23, -22, 104, 28); sol(-26, 52.6, 104, 66); sol(56.3, 28, 62, 30); sol(78, 28, 82, 30); sol(94, 28, 104, 30);
   sol(40, 28, 46, 31); sol(29.5, 28, 30, 30.5);
@@ -769,8 +768,7 @@ export function buildWorld(scene) {
     const door = CT.busBody(bus, basic(tex('busfront'))); bus.userData.live = true;
     return { g: bus, door };
   };
-  deco.buses.toSchool = { ...makeBus(), route: [[-34, 14.2], [6, 14.2], [17.4, 14.2], [17.4, 46.0], [43, 46.0], [112, 46.0]], stops: { home: 1, school: 4 } };
-  deco.buses.toHome = { ...makeBus(), route: [[112, 48.3], [43, 48.3], [19.4, 48.3], [19.4, 16.0], [6, 16.0], [-34, 16.0]], stops: { school: 1, home: 4 } };
+  deco.traffic = makeTraffic({ g, makeBus }); buildSignals(g, sol);
   const shelter = (x, z, ry, name) => {
     const st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = ry; g.add(st);
     for (const sx of [-1.4, 1.4]) CY(st, 0.05, 0.05, 2.5, '#2b3240', sx, 1.25, -0.5);
@@ -779,10 +777,8 @@ export function buildWorld(scene) {
     CY(st, 0.04, 0.04, 2.8, '#7f93a8', 2.0, 1.4, 0.2); { const sg = new THREE.Group(); sg.position.set(2.0, 2.7, 0.2); st.add(sg); CY(sg, 0.32, 0.32, 0.05, '#38b07a', 0, 0, 0, { rx: Math.PI / 2 }); PL(sg, 0.5, 0.36, basic(tex('busnum')), 0, 0, 0.03); }
     PL(st, 1.6, 0.4, basic(tex('sign', name)), 0, 2.25, -0.72);
   };
-  shelter(6, 11.0, 0, 'תחנה: הבית'); sol(4.5, 10.2, 7.5, 10.7);
-  shelter(43, 42.4, 0, 'תחנה: בתי הספר'); sol(41.5, 41.6, 44.5, 42.1);
-  spots.push({ id: 'bus', kind: 'bus', stop: 'home', x: 6, z: 12.0, r: 2.2, label: 'תחנת אוטובוס', room: 'street' });
-  spots.push({ id: 'bus', kind: 'bus', stop: 'school', x: 43, z: 43.3, r: 2.2, label: 'תחנת אוטובוס', room: 'street' });
+  for (const [x, z, ry, n] of [[6, 11.0, 0, 'תחנה: הבית'], [8.6, 19.6, Math.PI, 'תחנה: הבית'], [50.2, 42.2, 0, 'תחנה: בתי הספר'], [36.2, 52.0, Math.PI, 'תחנה: בתי הספר'], [78.4, 42.2, 0, 'תחנה: הסופר'], [67.2, 52.0, Math.PI, 'תחנה: הסופר']]) { shelter(x, z, ry, n); const k = ry ? 1 : -1; sol(x - 1.5, z + k * 0.35, x + 1.5, z + k * 0.8); }
+  for (const [L, s] of [['east', 'home'], ['east', 'school'], ['west', 'super'], ['west', 'school']]) { const [x, z] = STOPS[L][s].w; spots.push({ id: 'bus', kind: 'bus', line: L, stop: s, x, z, r: 1.5, label: 'לחכות לאוטובוס 🚌', room: 'street' }); }
 
   { // falling snow follows the camera outside
     const N = 900, pos = new Float32Array(N * 3); for (let k = 0; k < N; k++) { pos[k * 3] = (Math.random() - 0.5) * 40; pos[k * 3 + 1] = Math.random() * 14; pos[k * 3 + 2] = (Math.random() - 0.5) * 30; }

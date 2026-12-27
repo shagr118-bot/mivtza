@@ -10,6 +10,7 @@ import { STORIES } from './stories.js';
 import * as GM from './games.js';
 import { CATS, CATALOG, item, defaultRoom, FREE, applyRoom, animateRoom, cardArt } from './decor.js';
 import { buildWorld, collide, roomAt, DOORS } from './world.js';
+import { STOPS, STOP_NAME, onRoad } from './traffic.js';
 import { dressWorld } from './dress.js';
 import { sfx, sound, setMusic, setTheme, speak, hasVoice, setAmbience, naturalVoice, setTTS, ttsReady } from './audio.js';
 
@@ -97,11 +98,11 @@ async function loadPlayers() {
   if (online) { try { const j = await api('/api/game'); players = j.players || []; lsSet(LOCAL, JSON.stringify(players)); return; } catch (e) { online = false; } }
   try { players = JSON.parse(lsGet(LOCAL) || '[]'); } catch (e) { players = []; }
 }
-let saveT = 0;
+const saveT = {}; // each child is saved on its own, so changing players quickly loses nothing
 function savePlayer(p) {
   p.updated = Date.now(); if (p === P && mode !== 'menu') p.gm = Math.round(gm); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
-  lsSet(LOCAL, JSON.stringify(players)); clearTimeout(saveT);
-  saveT = setTimeout(() => { if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
+  lsSet(LOCAL, JSON.stringify(players)); clearTimeout(saveT[p.id]);
+  saveT[p.id] = setTimeout(() => { if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
 }
 // levels: stars are experience; every level opens new things to buy for your room
 const LV_NEED = L => 5 * (L - 1) * (L + 2) / 2; // 0, 10, 25, 45, 70, 100 ...
@@ -369,7 +370,8 @@ function tools() {
   $('#tSound').classList.toggle('off', !sound.on); $('#tMusic').classList.toggle('off', !sound.music); $('#tVoice').classList.toggle('off', !voiceOn());
   $('#tVoice').title = hasVoice() ? 'הקראה בקול' : 'הקראה בקול (אין קול עברי במחשב הזה)';
 }
-$('#guide').onclick = e => { if (e.target.id === 'goBtn') { e.stopPropagation(); autoNav = !autoNav; if (autoNav) sfx.pop(); } };
+$('#guide').onclick = e => { if (e.target.id === 'goBtn') { e.stopPropagation(); autoNav = !autoNav; if (autoNav) sfx.pop(); } if (e.target.id === 'byBus' && gBus()) { e.stopPropagation(); const s = gBus().spot; autoNav = false; moveTo = { x: s.x, z: s.z, spot: s }; sfx.pop(); toast('הולכים לתחנה 🚏', 1800); } };
+const gBus = () => $('#guide')._far;
 $('#prompt').onclick = e => { e.stopPropagation(); if (mode === 'play' && !cine) interact(); };
 $('#tDecor').onclick = () => { if (mode === 'play' && !cine) openDecor(); };
 function openMyBooks() {
@@ -860,7 +862,7 @@ function startGame(p) {
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
   NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
-  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; ride = null; seq = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {}; lightNow();
+  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; ride = null; TR.cancel(); seq = null; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
   setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${P.mode !== 'free' ? 'מעניין מה יקרה היום…' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
@@ -916,7 +918,7 @@ function interact(over) {
   const pos = new THREE.Vector3(s.x, 1.5, s.z);
   const wp = s.mesh ? s.mesh.getWorldPosition(new THREE.Vector3()) : s.at ? s.at : s.look ? new THREE.Vector3(s.look.x, s.look.y, s.look.z) : pos;
   if (!over) face(wp);
-  if (s.kind === 'bus') { if (s.wait) boardBus(s); else toast(`קו 5 ${LINES[lineFrom(s.stop)].name} — ${busEta(lineFrom(s.stop))}`, 3000); return; }
+  if (s.kind === 'bus') { const t = MS.on && nextTask(), far = t && t.room === 'street' ? busFor(t.s.x, t.s.z) : null; goByBus(s, far && far.spot === s ? far.to : null); return; }
   if (s.kind === 'info') { toast(s.text, 3200); speak(s.text, voiceOn()); return; }
   if (s.kind === 'coat') { P.coatOn = !P.coatOn; savePlayer(P); closeUp(me.root.position.clone().add(new THREE.Vector3(0, 1.0, 0)), { dist: 2.4, h: 0.5, ang: 0.3, dur: 1.4 }); sfx.whoosh(); setTimeout(() => { dressCoat(); me.bounce(); sparkle(me.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 20); sfx.pop(); portrait(); }, 350); return; }
   if (s.kind === 'errget') { takeItem(s.err); const to = W.rooms.find(r => r.id === [].concat(W.spots.find(q => q.id === s.err + '_give').room)[0]).name; toast(`${ERR[s.err].give.replace(/^ל/, 'עכשיו ל')} — ${to}`, 2600); return; }
@@ -1288,57 +1290,28 @@ function levelUp(L) {
 
 /* ---------- the bus: line 5 drives along the real road — from our street to the schools, and back ---------- */
 const hhmm = m => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const LINES = { toSchool: { off: 0, from: 'home', to: 'school', name: 'לבתי הספר' }, toHome: { off: 7, from: 'school', to: 'home', name: 'הביתה' } };
-const nextSlot = (L, from = gm) => { const o = LINES[L].off; return Math.ceil((from - o) / 15) * 15 + o; };
-const lineFrom = stop => stop === 'home' ? 'toSchool' : 'toHome';
-let ride = null, busOver = {}, busGoal = null, busWarned = {}, trips = [], spawned = {}, busClock = {};
-const BUS_V = 9;
-function routeInfo(b) { if (b.len) return b; b.cum = [0]; for (let i = 1; i < b.route.length; i++) b.cum.push(b.cum[i - 1] + Math.hypot(b.route[i][0] - b.route[i - 1][0], b.route[i][1] - b.route[i - 1][1])); b.len = b.cum[b.cum.length - 1]; return b; }
-function routeAt(b, d) { let i = 1; while (i < b.route.length - 1 && b.cum[i] < d) i++; const [x0, z0] = b.route[i - 1], [x1, z1] = b.route[i], seg = b.cum[i] - b.cum[i - 1], k = seg ? Math.min(1, Math.max(0, (d - b.cum[i - 1]) / seg)) : 0; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, ry: Math.atan2(-(z1 - z0), x1 - x0) }; }
-function busTick(dt) {
-  dayClock(dt);
-  if (!P || !W.deco.buses.toSchool) return;
-  const live = mode === 'play' || mode === 'ride';
-  for (const L of Object.keys(LINES)) { // a bus on each line every ~40 seconds
-    if (live) busClock[L] = (busClock[L] ?? (L === 'toSchool' ? 3 : 18)) - dt;
-    if (busClock[L] <= 0 && !trips.some(t => t.L === L)) { busClock[L] = 40; const b = routeInfo(W.deco.buses[L]); trips.push({ L, b, slot: performance.now(), d: 0, v: BUS_V, dwell: 0, stop: 1, left: {} }); }
-  }
-  for (let i = trips.length - 1; i >= 0; i--) {
-    const t = trips[i], b = t.b; if (!live) continue;
-    const stops = Object.entries(b.stops).map(([id, k]) => ({ id, d: b.cum[k] })).sort((p, q) => p.d - q.d), next = stops.find(s => s.d > t.d + 0.01 || (Math.abs(s.d - t.d) < 0.02 && t.dwell > 0));
-    if (t.dwell > 0) { t.dwell -= dt; t.door = Math.min(1, (t.door || 0) + dt * 2); if (t.dwell <= 0) { t.door = 0; t.left[t.at] = true; t.v = 0.5; const st = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); if (!ride && st && t.at === LINES[t.L].from && Math.hypot(me.root.position.x - st.x, me.root.position.z - st.z) < 16 && busWarned[t.L] !== t.slot) { busWarned[t.L] = t.slot; sfx.boop(); setTimeout(() => sfx.boop(), 200); toast('אוי! האוטובוס יצא 🚌💨 הבא יגיע עוד מעט', 3400); } t.at = null; } }
-    else {
-      let v = Math.min(BUS_V, t.v + dt * 4); if (next) { const rest = next.d - t.d; v = Math.min(v, Math.max(1.2, rest * 1.1)); if (rest < 0.08 && !t.left[next.id]) { t.d = next.d; t.at = next.id; t.dwell = next.id === LINES[t.L].from ? 7 : 3.5; v = 0; arriveStop(t); } }
-      t.v = v; t.d += v * dt; if (t.d >= b.len) { trips.splice(i, 1); b.g.visible = false; continue; }
-    }
-    const p = routeAt(b, t.d); b.g.visible = true; b.g.position.set(p.x, t.dwell > 0 || t.v < 1 ? 0 : Math.sin(performance.now() / 70) * 0.02, p.z); let dr = p.ry - b.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); b.g.rotation.y += dr * Math.min(1, dt * 5); b.door.position.x = 2.0 - (t.door || 0) * 1.3;
-  }
-  for (const s of W.spots) if (s.kind === 'bus') { const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); s.wait = !!t && !ride; s.label = s.wait ? `לעלות לאוטובוס — קו 5 ${LINES[L].name}` : `תחנה — קו 5 ${LINES[L].name} (${busEta(L)})`; }
-  const out = curRoom === 'street', ck = $('#clock'); ck.classList.toggle('on', out && mode !== 'menu' && !!me);
-  if (out && me) { const p = me.root.position, st = W.spots.filter(q => q.kind === 'bus').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], L = lineFrom(st.stop); ck.innerHTML = `🚌 קו 5 ${LINES[L].name}<small>${st.wait ? 'בתחנה עכשיו!' : busEta(L)}</small>`; }
-  if (mode === 'ride' && ride) rideTick(dt);
+let ride = null; const TR = W.deco.traffic;
+function streetTick(dt) { // lights, cars and buses; nothing pops up on the screen
+  if (!P) return; dayClock(dt); const live = mode === 'play' || mode === 'ride'; if (!live) return;
+  const p = me && me.root.position, out = p && curRoom === 'street' && mode === 'play', people = out ? [[p.x, p.z]] : [];
+  if (MS) for (const f of MS.followers) { const q = f.w.c.root.position; people.push([q.x, q.z]); } for (const m of life) if (m.n.room === 'street') people.push([m.c.root.position.x, m.c.root.position.z]);
+  TR.tick(dt, people, out ? { x: p.x, z: p.z } : null); TR.pump();
+  if (TR.call && TR.call.stage === 'wait' && out) { const [x, z] = STOPS[TR.call.L][TR.call.from].w; if (Math.hypot(p.x - x, p.z - z) > 5) { TR.cancel(); toast('יורדים מהתור? אפשר לחזור לתחנה מתי שרוצים', 2400); } }
+  if (mode === 'ride' && ride) { const b = ride.bus.m.position; p.set(b.x, 0, b.z); }
 }
-function busEta(L) {
-  const st = LINES[L].from, t = trips.find(q => q.L === L), b = routeInfo(W.deco.buses[L]), d1 = b.cum[b.stops[st]];
-  const sec = t && t.d < d1 ? (d1 - t.d) / BUS_V + 1 : (busClock[L] || 0) + d1 / BUS_V + 2;
-  return `מגיע עוד כ־${Math.max(1, Math.round(sec))} שניות`;
+TR.onStop = (s, b) => { const k = TR.call; if (!k || !me) return; if (k.stage === 'wait') { setTimeout(() => { if (TR.call !== k || mode !== 'play') { TR.cancel(); return; } mode = 'ride'; dropCarry(); me.root.visible = false; for (const f of MS.followers) f.w.c.root.visible = false; $('#prompt').classList.remove('on'); sfx.pop(); moveTo = null; autoNav = false; ride = { bus: b, to: k.to }; TR.boarded(); toast('נוסעים! 🚌', 1800); }, 700); }
+  else setTimeout(() => { if (!ride) return; const [x, z] = STOPS[k.L][k.to].w; ride = null; me.root.position.set(x, 0, z); me.heading = z > 48 || (z > 15 && z < 20) ? 0 : Math.PI; me.root.rotation.y = me.heading; me.root.visible = true; for (const f of MS.followers) { f.w.c.root.visible = true; f.w.c.root.position.set(x + 0.7, 0, z); } me.bounce(); mode = 'play'; sfx.pop(); camTarget.copy(me.root.position); TR.off(); MS.arrived(k.to); }, 800); };
+function goByBus(s, to) { // at a stop: choose where to, then the bus comes
+  const dests = ['home', 'school', 'super'].filter(d => TR.lineFor(s.stop, d) === s.line); if (TR.call) { toast('האוטובוס כבר בדרך 🚌', 1800); return; }
+  const go = d => { TR.ask(s.line, s.stop, d); toast('האוטובוס בדרך. מחכים על המדרכה 🚌', 2600); }; if (to && dests.includes(to)) return go(to); if (dests.length === 1) return go(dests[0]);
+  openPanel('לאן נוסעים?', `<div class="opts">${dests.map(d => `<button class="opt" data-d="${d}"><span style="font-size:46px">${{ home: '🏠', school: '🏫', super: '🛒' }[d]}</span><span>${STOP_NAME[d]}</span></button>`).join('')}</div>`, b => b.querySelectorAll('[data-d]').forEach(e => e.onclick = () => { closePanel(); go(e.dataset.d); }));
 }
-function arriveStop(t) { sfx.boop(); if (ride && ride.trip === t && t.at === LINES[t.L].to) { const s = W.spots.find(q => q.kind === 'bus' && q.stop === t.at); ride.trip.dwell = Math.max(ride.trip.dwell, 2.2); setTimeout(() => alight(s), 700); } }
-function alight(s) {
-  if (!ride) return; me.root.position.set(s.x + 1.2, 0, s.z - 0.2); me.heading = Math.PI; me.root.rotation.y = Math.PI; me.root.visible = true; me.bounce(); mode = 'play'; sfx.pop(); camTarget.copy(me.root.position);
-  say(me, '', s.stop === 'school' ? (P.kind === 'girl' ? 'הגעתי! בית הספר שלי — הבניין הוורוד' : 'הגעתי! התלמוד תורה — הבניין הכחול') : 'הגעתי הביתה!', 2800); ride = null;
-}
-function boardBus(s) {
-  const L = lineFrom(s.stop), t = trips.find(q => q.L === L && q.at === s.stop && q.dwell > 0.3); if (!t) return;
-  mode = 'ride'; dropCarry(); me.root.visible = false; $('#prompt').classList.remove('on'); sfx.pop(); moveTo = null; autoNav = false;
-  ride = { trip: t, from: s.stop }; t.dwell = Math.min(t.dwell, 1.2);
-  const onTime = false;
-  toast(onTime ? 'עלית בזמן לאוטובוס! 🚌' : 'נוסעים! 🚌', 2200);
-  if (onTime) { P.done.ontime = true; setTimeout(() => giveStars(2, t.b.g.position.clone().add(new THREE.Vector3(0, 4, 0))), 500); }
-}
-function rideTick(dt) { const b = ride.trip.b; me.root.position.set(b.g.position.x, 0, b.g.position.z); }
-function rideCam() { }
-const nextBus = (stop, from = gm) => nextSlot(stop === 'school' ? 'toHome' : 'toSchool', from);
+// a far errand can be done by bus: which stop to wait at, and where to get off
+function busFor(x, z) { const p = me.root.position, zone = (a, b) => a < 24 && b < 40 ? 'home' : a < 58 ? 'school' : 'super', A = zone(p.x, p.z), B2 = zone(x, z); if (A === B2 || curRoom !== 'street' || Math.hypot(x - p.x, z - p.z) < 40) return null; const L = TR.lineFor(A, B2); return L ? { spot: W.spots.find(s => s.kind === 'bus' && s.line === L && s.stop === A), to: B2 } : null; }
+/* crossing the road: only at a crossing, and only on green */
+let roadSay = 0;
+function roadRules(p, ox, oz, dt) { roadSay -= dt; const a = TR.crossingAt(ox, oz), b = TR.crossingAt(p.x, p.z); if (b && !a && b.state !== 'ped') { p.x = ox; p.z = oz; if (roadSay <= 0) { roadSay = 7; toast('אדום 🔴 מחכים רגע לירוק', 2000); } return true; } return false; }
+function roadHint(ox, oz, dx, dz) { if (roadSay > 0 || curRoom !== 'street') return; const x = ox + dx * 0.6, z = oz + dz * 0.6; if (onRoad(x, z) && !TR.crossingAt(x, z)) { roadSay = 9; toast('עוברים רק במעבר חצייה 🚸', 2200); } }
 
 /* ---------- the day in order: morning at home → school → afternoon → free time ---------- */
 const HELPS = ['bottle', 'plant', 'shop', 'shoes', 'laundry', 'trash', 'table', 'siddur', 'water', 'toy', 'mail', 'sibbook'];
@@ -1452,7 +1425,7 @@ function night() {
 }
 function newDay() {
   P.gday = (P.gday || 1) + 1; P.done = {}; P.prog = {}; P.plays = {}; P.kissed = {}; P.req = {}; P.treats = 0; P.gave = false;
-  gm = 9 * 60; lastPhase = 0; lastMin = 0; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; busOver = {}; busGoal = null; trips.forEach(t => t.b.g.visible = false); trips = []; spawned = {};
+  gm = 9 * 60; lastPhase = 0; lastMin = 0; story = { nextT: 30 + Math.random() * 10, call: null, leaveT: 0 }; ride = null; TR.cancel();
   for (const g of ['boy', 'girl']) W.deco.kids[g].mess.forEach(m => m.visible = true); baby.sleepy = false;
   seq = null; me.sit = false; const s = spotOf(x => x.id === 'sleep'); me.root.position.set(s.x, 0, s.z); me.bounce();
   NPC.ima.present = false; ima.root.visible = false; NPC.abba.present = Math.random() < 0.5; enterRoom(K().room, true); camTarget.copy(me.root.position);
@@ -1505,7 +1478,7 @@ function guideTick(dt) {
   guideAt = { x, z, final: t.room === curRoom, spot: t.s };
   const near = Math.hypot(me.root.position.x - x, me.root.position.z - z) < 1.0;
   guide.visible = !near || !guideAt.final; guide.position.set(x, 0, z); const k = performance.now() / 1000; guide.userData.cone.position.y = 2.3 + Math.sin(k * 4) * 0.15; guide.userData.ring.scale.setScalar(1 + Math.sin(k * 4) * 0.08);
-  const html = `<span>➡️ ${esc(t.m.title)}${where ? ` · ${esc(where)}` : ''}</span><button id="goBtn">${autoNav ? '⏸ עצור' : '🧭 קח אותי'}</button>`; if (gEl._h !== html) { gEl._h = html; gEl.innerHTML = html; } gEl.classList.add('on');
+  const far = t.room === 'street' || W.R[t.room]?.bld !== 'house' || curRoom === 'street' ? busFor(t.s.x, t.s.z) : null; gEl._far = far; const html = `<span>➡️ ${esc(t.m.title)}${where ? ` · ${esc(where)}` : ''}</span><button id="goBtn">${autoNav ? '⏸ עצור' : '🧭 קח אותי'}</button>${far && !autoNav ? '<button id="byBus">🚌 באוטובוס</button>' : ''}`; if (gEl._h !== html) { gEl._h = html; gEl.innerHTML = html; } gEl.classList.add('on');
   const close = Math.hypot(me.root.position.x - wx, me.root.position.z - wz) < 0.4;
   if (autoNav) { if (guideAt.final && close) { autoNav = false; moveTo = null; sfx.pop(); } else if (!moveTo || !moveTo.auto || Math.abs(moveTo.x - wx) + Math.abs(moveTo.z - wz) > 0.01) moveTo = { x: wx, z: wz, auto: true }; }
 }
@@ -1812,15 +1785,6 @@ function startSortBooks() {
     });
   });
 }
-// cars driving along the far lane; they wait if someone is on the road
-function carsTick(dt) { // cars on the main road stop for children crossing
-  const p = me.root.position;
-  for (const c of W.deco.cars) { const m = c.m, ahead = (p.x - m.position.x) * c.dir, block = Math.abs(p.z - c.z) < 1.6 && ahead > 1.2 && ahead < 6 && curRoom === 'street';
-    const busBlock = trips.some(t => Math.abs(t.b.g.position.z - c.z) < 1.5 && (t.b.g.position.x - m.position.x) * c.dir > 0 && (t.b.g.position.x - m.position.x) * c.dir < 8);
-    c.v = Math.max(0, Math.min(6, (c.v ?? 6) + (block || busBlock ? -dt * 14 : dt * 4))); m.position.x += c.dir * c.v * dt;
-    if (c.dir > 0 && m.position.x > 108) m.position.x = 16; if (c.dir < 0 && m.position.x < 16) m.position.x = 108; m.visible = m.position.x > 18; m.position.y = c.v > 0.5 ? Math.sin(performance.now() / 90 + m.position.x) * 0.012 : 0; }
-}
-
 /* ---------- the little map ---------- */
 const mapC = $('#map'), mx = mapC.getContext('2d');
 const MAPN = { boys: 'בנים', girls: 'בנות', parents: 'הורים', bath: 'רחצה', hall: 'מסדרון', living: 'סלון', dining: 'פינת אוכל', kitchen: 'מטבח', entrance: 'כניסה' };
@@ -1852,8 +1816,8 @@ function update(dt) {
       else { dx = ddx / d; dz = ddz / d; len = 1; } }
     if (len) {
       const sp = mode === 'toys' ? 3.8 : 3.3;
-      const p = me.root.position, ox = p.x, oz = p.z; p.x += dx * sp * dt; p.z += dz * sp * dt; doorAssist(p, dx, dz, dt); collide(W.obstacles, p, 0.26);
-      if (moveTo) { const moved = Math.hypot(p.x - ox, p.z - oz); stuckT = moved < sp * dt * 0.25 ? stuckT + dt : 0; if (stuckT > 0.7) { if (!moveTo.retried) { moveTo.retried = true; moveTo.pathKey = null; stuckT = 0; } else { moveTo = null; autoNav = false; stuckT = 0; } } } if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
+      const p = me.root.position, ox = p.x, oz = p.z; p.x += dx * sp * dt; p.z += dz * sp * dt; doorAssist(p, dx, dz, dt); if (curRoom === 'street') roadHint(ox, oz, dx, dz); collide(W.obstacles, p, 0.26); const redWait = curRoom === 'street' && roadRules(p, ox, oz, dt); if (redWait) stuckT = 0;
+      if (moveTo) { const moved = Math.hypot(p.x - ox, p.z - oz); stuckT = moved < sp * dt * 0.25 && !redWait ? stuckT + dt : 0; if (stuckT > 0.7) { if (!moveTo.retried) { moveTo.retried = true; moveTo.pathKey = null; stuckT = 0; } else { moveTo = null; autoNav = false; stuckT = 0; } } } if (NPC.ima.present && NPC.ima.room === curRoom) { const q = ima.root.position, ddx = p.x - q.x, ddz = p.z - q.z, dd = Math.hypot(ddx, ddz); if (dd < 0.6 && dd > 1e-4) { p.x = q.x + ddx / dd * 0.6; p.z = q.z + ddz / dd * 0.6; } }
       me.heading = Math.atan2(dx, dz); me.speed = Math.min(3, me.speed + dt * 12);
       me._step = (me._step || 0) + dt; if (me._step > 0.32) { me._step = 0; sfx.step(); }
     } else me.speed = Math.max(0, me.speed - dt * 14);
@@ -1866,7 +1830,7 @@ function update(dt) {
   abba.carry = true; // holding his book
   // camera
   if (me) {
-    const busP = mode === 'ride' && ride ? ride.trip.b.g.position : null;
+    const busP = mode === 'ride' && ride ? ride.bus.m.position : null;
     const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : (busP ? busP.clone() : me.root.position.clone()).add(new THREE.Vector3(0, 0.9, 0));
     const out = curRoom === 'street'; if (out) { tgt.z -= 1.0; tgt.y += 0.5; }
     camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
@@ -1874,7 +1838,7 @@ function update(dt) {
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'zone' && zg && zg.g.visible) { const p = me.root.position; if (zg.id === 'skate') { camera.position.set(RKX + (p.x - RKX) * 0.55, 9.5, p.z * 0.55 + 12.5); camera.lookAt(RKX + (p.x - RKX) * 0.65, 0, p.z * 0.65 - 1); } else { camera.position.set(FLX - 0.6, 3.6, 8.5); camera.lookAt(FLX, 1.3, -5); } }
     else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; const f = sl.fin ? Math.min(1, Math.max(0, (sl.fin - 0.9) / 1.3)) : 0, e = f * f * (3 - 2 * f), a = e * 2.6, bk = sl.bk || 0; if (!e) { camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4 - bk * 0.5, p.z + 6.2 + bk * 0.9); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); } else { { const R = 6.2 + e * 2.6; camera.position.set(p.x + Math.sin(a) * R, 3.4 - e * 1.2, p.z + Math.cos(a) * R); camera.lookAt(p.x, 0.6 + e * 1.3, p.z - 7 * (1 - e) + e * 1.5); } } }
-    else if (mode === 'ride' && ride) rideCam();
+    else if (mode === 'ride' && ride) { }
     else if (mode === 'decor' && dec) { const c = decorCamFor(dec.cat, dec.slot), k = 1 - Math.pow(0.03, dt); dec.cam = (dec.cam || camera.position.clone()).lerp(c.pos, k); dec.look = (dec.look || camTarget.clone()).lerp(c.look, k); camera.position.copy(dec.cam); camera.lookAt(dec.look); me.root.visible = true; }
     else if (cine) { // a short close-up, then back
       cine.t += dt; const ss = x => x * x * (3 - 2 * x), k = ss(Math.min(1, cine.t / 0.4)) * ss(Math.min(1, Math.max(0, (cine.dur - cine.t) / 0.5)));
@@ -1902,7 +1866,7 @@ function update(dt) {
   guideTick(dt); if (clickRing.visible) { clickRing.userData.t += dt; clickRing.scale.setScalar(0.5 + clickRing.userData.t * 2); clickRing.material.opacity = Math.max(0, 0.8 - clickRing.userData.t * 1.6); if (clickRing.userData.t > 0.5) clickRing.visible = false; }
   if (mode !== 'menu') setTheme(['toys', 'shop', 'snow', 'negel'].includes(mode) || lg ? 'game' : curRoom === 'library' ? 'library' : ['grocery', 'bakery', 'toyshop', 'judaica'].includes(curRoom) ? 'grocery' : ['cheder', 'gschool'].includes(curRoom) ? 'school' : curRoom === 'street' ? 'street' : 'home');
   classTick(dt); setAmbience(['cheder', 'gschool'].includes(curRoom) && mode !== 'menu' && !$('#panel').classList.contains('on') ? 'class' : null);
-  storyTick(dt); busTick(dt); if (me) carsTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
+  storyTick(dt); streetTick(dt); if (mode === 'shop' && sh) shopTick(dt); if (mode === 'snow' && sg) snowTick(dt);
   if (P) animateRoom(K().custom, performance.now() / 1000);
   drawMap(dt);
   // flying objects
@@ -1919,7 +1883,7 @@ function loop() { if (pbook && pbook.on) { pbook.frame(Math.min(0.05, clock.getD
 
 MS = makeMissions({ W, scene, sfx, NPC, npcs, life, ima, abba, meir, baby, grocer, librarian, teacher, COIN, G, TIER, esc, say, speak, voiceOn, notify, toast, sparkle, confetti, plusAt, addCoins, giveStars, grantSticker, results, openPanel, closePanel, hud, npcVis, freeNear, phaseIdx, setMode,
   roomAt: (x, z) => (roomAt(W.rooms, x, z) || {}).id, one: l => l[Math.floor(Math.random() * l.length)], save: () => savePlayer(P), get P() { return P; }, get me() { return me; }, get mode() { return mode; }, get curRoom() { return curRoom; }, get sibs() { return sibs; }, get carry() { return carry; }, get busy() { return !!(cine || seq || ride || $('#panel').classList.contains('on')); },
-  dailyStart, findPath, ring: () => { sfx.tick(); sfx.coin(); }, sayVoice: (t, c) => speak(t, voiceOn(), voiceKind(c)), });
+  dailyStart, findPath, goByBus, busSpot: (L, s) => W.spots.find(q => q.kind === 'bus' && q.line === L && q.stop === s), ring: () => { sfx.tick(); sfx.coin(); }, sayVoice: (t, c) => speak(t, voiceOn(), voiceKind(c)), });
 
 /* ---------- boot ---------- */
 sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0';
@@ -1927,4 +1891,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   showHouse(); lightNow(); show('title'); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('#loading'); l.classList.add('done'); setTimeout(() => l.remove(), 650); }));
 })();
-window.__G = { get MS() { return MS; }, findPath, freeNear, get nearSpot() { return nearSpot; }, openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get trips() { return trips; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, boardBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { TR, get MS() { return MS; }, findPath, freeNear, get nearSpot() { return nearSpot; }, openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, goByBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
