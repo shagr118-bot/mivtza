@@ -740,6 +740,8 @@ export function buildWorld(scene) {
   CT.gameGate(g, -6, 32.6, '❄️ כדורי שלג', '#3f8a5a'); for (const sx of [-1.45, 1.45]) sol(-6 + sx - 0.2, 32.4, -6 + sx + 0.2, 32.8);
   spots.push({ id: 'sled', kind: 'game', game: 'sled', x: 6.6, z: 23.5, r: 1.6, label: '🛷 לגלוש במזחלת!', room: 'street' });
   spots.push({ id: 'sled2', kind: 'game', game: 'sled', x: -20.6, z: 29.0, r: 1.2, label: '🛷 מזחלות במורד הגבעה — משחק', room: 'street' });
+  // the old gate: behind it, the city of the Mishnah
+  CT.oldGate(g, -9.2, 21.3, deco); sol(-11.0, 20.9, -10.1, 21.7); sol(-8.3, 20.9, -7.4, 21.7); sol(-10.1, 20.9, -8.3, 21.3); spots.push({ id: 'mishna', kind: 'mishna', x: -9.2, z: 22.5, r: 1.6, label: '📜 השער העתיק: להיכנס לעיר של המשנה', room: 'street' });
   // the snowman place
   for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 2 + Math.cos(a) * 0.9, 0.05, 30 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(2, 0, 30);
   spots.push({ id: 'snowgame', kind: 'snowgame', x: 2, z: 28.4, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
