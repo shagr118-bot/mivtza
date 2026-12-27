@@ -127,7 +127,7 @@ async function tts(req, st, env) {
   if (req.method === "GET") return json({ ready: !!api, model: MODEL });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const b = await req.json().catch(() => null);
-  const text = b && typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim().slice(0, 320) : "";
+  const text = b && typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim().slice(0, 700) : "";
   const kind = b && VOICES[b.kind] ? b.kind : "f";
   if (!text) return json({ error: "no text" }, 400);
   const key = `v1/${kind}/${await hash(MODEL + "|" + kind + "|" + text)}`;
