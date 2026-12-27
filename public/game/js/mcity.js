@@ -133,10 +133,13 @@ export const man = (robe, sash, turban, o = {}) => new Char('abba', { robe, sash
 export const woman = (top, head, skirt) => new Char('ima', { apron: false, pal: { '#8fb8de': top, '#a8559b': head, '#8a3f80': '#' + new THREE.Color(head).multiplyScalar(0.8).getHexString(), '#34507a': skirt, '#e8c873': top } });
 
 /* ---------- light ---------- */
+const lerpC = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+export function mixHour(A, B2, q) { const a = typeof A === 'string' ? HOURS[A] : A, b = typeof B2 === 'string' ? HOURS[B2] : B2, m = (x, y) => typeof x === 'number' ? x + (y - x) * q : lerpC(x, y, q), o = {}; for (const n in a) o[n] = Array.isArray(a[n]) ? a[n].map((x, i) => m(x, b[n][i])) : m(a[n], b[n]); return o; }
 export const HOURS = {
   day: { a: '#2f86dc', b: '#dcecf4', cl: '#ffffff', st: 0, sk: 1, sun: ['#ffe2b4', 3.6], hemi: ['#cfe4ff', '#b8a060', 0.65], env: 0.45, fog: ['#dfe4d6', 46, 190], ex: 0.8 },
   town: { a: '#2f86dc', b: '#e8eee6', cl: '#ffffff', st: 0, sk: 1.2, sun: ['#ffd6a0', 3.3], hemi: ['#cfe4ff', '#c79a68', 0.6], env: 0.42, fog: ['#e9e4cc', 50, 200], ex: 0.78 },
   gold: { a: '#5b8fcb', b: '#ffd49a', cl: '#fff0d8', st: 0, sk: 1.3, sun: ['#ffc27a', 3.3], hemi: ['#cfe0ff', '#c98f58', 0.5], env: 0.36, fog: ['#f3cd98', 40, 170], ex: 0.8 },
+  night: { a: '#0b1a46', b: '#35498a', cl: '#55669a', st: 1, sk: 0, sun: ['#a6bcff', 1.35], hemi: ['#6c84d0', '#33304c', 0.75], env: 0.24, fog: ['#2a3b70', 40, 170], ex: 0.82 },
   dusk: { a: '#3f4f90', b: '#ff9f6a', cl: '#ffc0a0', st: 0.1, sk: 0.9, sun: ['#ff8f58', 2.3], hemi: ['#a9b4ee', '#8a5a58', 0.6], env: 0.3, fog: ['#e59a78', 34, 150], ex: 0.88 },
   hall: { a: '#33456f', b: '#caa77a', cl: '#d8c8b0', st: 0, sk: 0, sun: ['#ffd6a0', 1.5], hemi: ['#ffe6c4', '#7a5238', 0.62], env: 0.24, fog: ['#a88a64', 40, 120], ex: 0.95 },
 };

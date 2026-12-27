@@ -435,7 +435,7 @@ function playGame(id) {
   if (!gameOk(id)) id = LITTLE[id] || 'memory';
   if (mode !== 'play' || cine) return; if (['sled', 'skate', 'snowball'].includes(id) && !me.coatOn) { me.setCoat(true, coatColor()); me.tmpCoat = true; } // straight from the menu: warm clothes first
   const api = { open: openPanel, close: closePanel, sfx, tier: TIER(), girl: P.kind === 'girl', end: gameEnd, speak: t => speak(t, voiceOn()) };
-  if (id === 'cart') return goMishna('cart'); if (id === 'sled') return startSled(); if (id === 'memory') return startMemory(); if (id === 'skate') return startRink(); if (id === 'snowball') return startField();
+  if (id === 'cart') return goMishna(((P.mw || {}).parts || []).includes(1) || (P.best || {}).cart ? 'cart' : undefined); if (id === 'sled') return startSled(); if (id === 'memory') return startMemory(); if (id === 'skate') return startRink(); if (id === 'snowball') return startField();
   ({ snowball: GM.snowball, words: GM.wordSearch, cashier: GM.cashier, challah: GM.challah, grocer: GM.grocer, shadows: GM.shadows, odd: GM.odd, missing: GM.missing, pattern: GM.pattern })[id](api);
 }
 function gameEnd(id, score, stars, text) {
@@ -458,14 +458,15 @@ function gameEnd(id, score, stars, text) {
   });
 }
 /* ---------- the city of the Mishnah: a world of its own behind the old gate in the park ---------- */
+function swingDoors(to) { const D = W.deco.hallDoors; if (!D) return; const t0 = performance.now(), a = D.k || 0, f = () => { const k = Math.min(1, (performance.now() - t0) / 700), e = k * k * (3 - 2 * k); D.k = a + (to - a) * e; D.l.forEach((d, i) => { d.rotation.y = (i ? -1 : 1) * -(0.25 + D.k * 1.2); }); D.glow.opacity = 0.3 + D.k * 0.6; if (k < 1) requestAnimationFrame(f); }; f(); }
 let mw = null, mwLoading = false, mwStars = 0; // stars won there are handed over on the way home
 async function goMishna(what) {
-  if (mode !== 'play' || cine || mwLoading) return; mwLoading = true; dropCarry(); moveTo = null; autoNav = false; sfx.whoosh(); fade.style.transition = 'opacity .4s'; fade.style.background = '#fff3d6'; fade.style.opacity = 1; const t0 = performance.now();
+  if (mode !== 'play' || cine || mwLoading) return; mwLoading = true; dropCarry(); swingDoors(1); moveTo = null; autoNav = false; sfx.whoosh(); fade.style.transition = 'opacity .4s'; fade.style.background = '#fff3d6'; fade.style.opacity = 1; const t0 = performance.now();
   try {
     mw ||= (await import('./mishna.js')).makeMishna({ renderer, env: scene.environment, exposure: renderer.toneMappingExposure, sfx, esc, G, tier: () => TIER(), level: () => fx.level, setTheme, day: today, speak: (t, k) => speak(t, voiceOn(), k), kidVoice: () => P.kind === 'girl' ? 'cf' : 'cm', save: () => savePlayer(P), coins: n => { P.coins = (P.coins || 0) + n; sfx.coin(); savePlayer(P); }, stars: n => { mwStars += n; }, best: id => (P.best || {})[id] || 0,
       finish(id, score, stars) { P.best ||= {}; P.plays ||= {}; const top = familyBest(id), prev = P.best[id] || 0, n = P.plays[id + ':' + P.gday] = (P.plays[id + ':' + P.gday] || 0) + 1, family = players.length > 1 && (!top || score > top.v); if (score > prev) P.best[id] = score; let coins = stars * 2 + (score > prev && prev ? 3 : 0) + (family ? 5 : 0); if (n > 8) coins = Math.ceil(coins / 2); this.coins(coins); if (!P.done['g_' + id]) { P.done['g_' + id] = true; mwStars += stars; } report('event', 'cart end', `score=${score} stars=${stars}`); return { family, coins }; },
-      onExit() { mode = 'play'; clock.getDelta(); hud(); setTheme('street'); fade.style.opacity = 0; setTimeout(() => { fade.style.background = '#fff'; fade.style.transition = ''; }, 500); setTimeout(() => { if (mwStars && P) giveStars(mwStars); mwStars = 0; checkAch(); }, 900); } });
-    await new Promise(r => setTimeout(r, Math.max(30, 420 - (performance.now() - t0)))); mode = 'dialog'; report('event', 'mishna', what || 'town'); mw.open(P, what); fade.style.opacity = 0;
+      onExit() { mode = 'play'; { const q = W.spots.find(s => s.id === 'mishna'); me.root.position.set(q.x, 0, q.z + 0.6); me.heading = me.root.rotation.y = 0; camTarget.copy(me.root.position); if (curRoom !== 'street') enterRoom('street', true); swingDoors(0); } clock.getDelta(); hud(); setTheme('street'); fade.style.opacity = 0; setTimeout(() => { fade.style.background = '#fff'; fade.style.transition = ''; }, 500); setTimeout(() => { if (mwStars && P) giveStars(mwStars); mwStars = 0; checkAch(); }, 900); } });
+    await new Promise(r => setTimeout(r, Math.max(30, 750 - (performance.now() - t0)))); mode = 'dialog'; report('event', 'mishna', what || 'town'); mw.open(P, what); fade.style.opacity = 0;
   } catch (e) { report('error', 'mishna ' + e.message, (e.stack || '').slice(0, 400)); console.error(e); fade.style.opacity = 0; mode = 'play'; toast('השער נתקע רגע, אפשר לנסות שוב', 2600); } mwLoading = false;
 }
 async function openRecords() {
@@ -1473,7 +1474,7 @@ function nextTask() {
 // one walking map for the whole world: rooms, doors, the street — the character finds the way around everything
 let NAV = null;
 function navGrid() {
-  if (NAV) return NAV; const c = 0.25, x0 = -27, z0 = -23, nx = Math.ceil(132 / c), nz = Math.ceil(90 / c), bl = new Uint8Array(nx * nz), rad = 0.3;
+  if (NAV) return NAV; const c = 0.25, x0 = -43, z0 = -23, nx = Math.ceil(148 / c), nz = Math.ceil(90 / c), bl = new Uint8Array(nx * nz), rad = 0.3;
   for (const b of W.obstacles) { const i0 = Math.max(0, Math.floor((b.x0 - rad - x0) / c)), i1 = Math.min(nx - 1, Math.floor((b.x1 + rad - x0) / c)), j0 = Math.max(0, Math.floor((b.z0 - rad - z0) / c)), j1 = Math.min(nz - 1, Math.floor((b.z1 + rad - z0) / c)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * c, z = z0 + (j + 0.5) * c; if (x > b.x0 - rad && x < b.x1 + rad && z > b.z0 - rad && z < b.z1 + rad) bl[j * nx + i] = 1; } }
   return (NAV = { x0, z0, c, nx, nz, bl });
 }

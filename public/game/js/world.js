@@ -92,7 +92,7 @@ export const ROOMS = [
   { id: 'toyshop', name: 'חנות הצעצועים', x0: 23.8, z0: 32, x1: 29.4, z1: 40, wall: '#e6eefb', wains: '#c3d3ee', floor: ['planks', '#e0c08e', '#c29a66'] },
   { id: 'bakery', name: 'המאפייה', x0: 40.5, z0: 32, x1: 45.5, z1: 40, wall: '#fbeed6', wains: '#e0bf8e', floor: ['tile', '#f6e6c8', '#d9a878', 0.9] },
   { id: 'judaica', name: 'חנות היודאיקה', x0: 56.5, z0: 32, x1: 61.5, z1: 40, wall: '#f3ead6', wains: '#b89468', floor: ['planks', '#b98a5a', '#9a6f45'] },
-  { id: 'street', name: 'השכונה', x0: -26, z0: -22, x1: 104, z1: 66, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
+  { id: 'street', name: 'השכונה', x0: -42, z0: -22, x1: 104, z1: 66, outdoor: true, wall: '#ffffff', floor: ['snow', '#f4f8ff', '#dde8f6', 4] },
 ];
 export const BLD = { boys: 'house', girls: 'house', parents: 'house', bath: 'house', hall: 'house', living: 'house', dining: 'house', kitchen: 'house', entrance: 'house', cheder: 'cheder', gschool: 'gschool', grocery: 'grocery', library: 'library', toyshop: 'toyshop', bakery: 'bakery', judaica: 'judaica', street: null };
 // doorways: line 'z' = a wall running along x at z=c (opening a..b in x); line 'x' = a wall along z at x=c
@@ -577,8 +577,8 @@ export function buildWorld(scene) {
   const flat = (w, d, c, x, y, z) => BX(g, w, 0.02, d, c, x, y, z, { noline: true, cast: false });
   const ROAD = surfT('#7b7f88', 'asphalt'), WALK = surfT('#c9c6c2', 'pavers'), PAINT = mat({ color: '#eef0f2', surf: 'asphalt', surfOpt: { bump: 0.6 } });
   // roads: the home lane, the side road, the main road
-  for (const [x0, z0, x1, z1] of [[-26, 12.5, 21, 17.5], [15, 17.5, 21, 50], [15, 44, 104, 50]]) flat(x1 - x0, z1 - z0, ROAD, (x0 + x1) / 2, 0.02, (z0 + z1) / 2);
-  for (let x = -24; x < 13; x += 3) if (Math.abs(x - 0.3) > 3) flat(1.4, 0.15, PAINT, x, 0.03, 15);
+  for (const [x0, z0, x1, z1] of [[-42, 12.5, 21, 17.5], [15, 17.5, 21, 50], [15, 44, 104, 50]]) flat(x1 - x0, z1 - z0, ROAD, (x0 + x1) / 2, 0.02, (z0 + z1) / 2);
+  for (let x = -39; x < 13; x += 3) if (Math.abs(x - 0.3) > 3) flat(1.4, 0.15, PAINT, x, 0.03, 15);
   for (let z = 27; z < 43; z += 3) flat(0.15, 1.4, PAINT, 18, 0.03, z);
   for (let x = 24; x < 103; x += 3) if (Math.abs(x - 43) > 4 && Math.abs(x - 72.5) > 3) flat(1.4, 0.15, PAINT, x, 0.03, 47);
   for (let k = 0; k < 6; k++) flat(0.5, 4.6, PAINT, -2.0 + k * 0.9, 0.032, 15); // crossing from the house to the park
@@ -587,14 +587,14 @@ export function buildWorld(scene) {
   for (let k = 0; k < 4; k++) flat(0.5, 5.6, PAINT, 71.2 + k * 0.9, 0.032, 47); // by the supermarket
   for (const [x, z, a, b] of [[-3.4, 16.2, 0.3, 2.3], [3.9, 13.85, 0.3, 2.3], [16.6, 18.8, 2.7, 0.3], [19.5, 26.1, 2.7, 0.3], [38.9, 48.4, 0.3, 2.6], [47.1, 45.6, 0.3, 2.6], [69.8, 48.4, 0.3, 2.6], [75.2, 45.6, 0.3, 2.6]]) flat(a, b, PAINT, x, 0.031, z); // where cars stop
   // sidewalks and curbs
-  for (const [x0, z0, x1, z1] of [[-26, 9.6, 15, 12.5], [-26, 17.5, 15, 19.2], [13.2, 19.2, 15, 44], [21, 12.5, 23, 40], [21, 40, 104, 44], [15, 50, 104, 52.4], [13, 9.6, 21, 12.5]]) {
+  for (const [x0, z0, x1, z1] of [[-42, 9.6, 15, 12.5], [-42, 17.5, 15, 19.2], [13.2, 19.2, 15, 44], [21, 12.5, 23, 40], [21, 40, 104, 44], [15, 50, 104, 52.4], [13, 9.6, 21, 12.5]]) {
     flat(x1 - x0, z1 - z0, WALK, (x0 + x1) / 2, 0.026, (z0 + z1) / 2);
   }
-  for (const [ax, c, a0, a1] of [['x', 12.5, -26, 15], ['x', 17.5, -26, 15], ['z', 15, 17.5, 44], ['z', 21, 12.5, 44], ['x', 44, 21, 104], ['x', 50, 15, 104]]) { const len = a1 - a0, m = (a0 + a1) / 2; if (ax === 'x') B(g, len, 0.14, 0.2, surfT('#aaa59d', 'plaster'), m, 0.06, c); else B(g, 0.2, 0.14, len, surfT('#aaa59d', 'plaster'), c, 0.06, m); }
+  for (const [ax, c, a0, a1] of [['x', 12.5, -42, 15], ['x', 17.5, -42, 15], ['z', 15, 17.5, 44], ['z', 21, 12.5, 44], ['x', 44, 21, 104], ['x', 50, 15, 104]]) { const len = a1 - a0, m = (a0 + a1) / 2; if (ax === 'x') B(g, len, 0.14, 0.2, surfT('#aaa59d', 'plaster'), m, 0.06, c); else B(g, 0.2, 0.14, len, surfT('#aaa59d', 'plaster'), c, 0.06, m); }
   // the front path of our house
   flat(1.6, 0.8, surfT('#c9b59a', 'pavers'), 0.3, 0.03, 9.3);
   // shovelled snow along the kerbs
-  for (const [x0, z0, x1, z1] of [[-25, 12.25, -14, 12.25], [-12, 12.25, -5, 12.25], [9.4, 12.25, 13, 12.25], [-25, 17.8, -9, 17.8], [-7, 17.8, -3, 17.8], [10.6, 17.8, 13, 17.8], [21.3, 27, 21.3, 38], [14.7, 27, 14.7, 42], [24, 43.75, 32, 43.75], [37.6, 43.75, 40.2, 43.75], [54, 43.75, 69.5, 43.75], [82, 43.75, 85.4, 43.75], [90.6, 43.75, 101, 43.75], [22, 50.4, 33, 50.4], [47, 50.4, 64, 50.4], [75.5, 50.4, 101, 50.4]]) CT.ridge(g, x0, z0, x1, z1);
+  for (const [x0, z0, x1, z1] of [[-41, 12.25, -34.5, 12.25], [-29.5, 12.25, -14, 12.25], [-12, 12.25, -5, 12.25], [9.4, 12.25, 13, 12.25], [-41, 17.8, -9, 17.8], [-7, 17.8, -3, 17.8], [10.6, 17.8, 13, 17.8], [21.3, 27, 21.3, 38], [14.7, 27, 14.7, 42], [24, 43.75, 32, 43.75], [37.6, 43.75, 40.2, 43.75], [54, 43.75, 69.5, 43.75], [82, 43.75, 85.4, 43.75], [90.6, 43.75, 101, 43.75], [22, 50.4, 33, 50.4], [47, 50.4, 64, 50.4], [75.5, 50.4, 101, 50.4]]) CT.ridge(g, x0, z0, x1, z1);
 
   /* --- pieces of the street --- */
   const tree = (x, z, sc = 1, block = true) => { CT.fir(g, x, z, sc * 1.25); if (block) { const q = 0.92 * sc; sol(x - q, z - q * 0.75, x + q, z + q * 0.75); sol(x - q * 0.75, z - q, x + q * 0.75, z + q); } };
@@ -740,8 +740,10 @@ export function buildWorld(scene) {
   CT.gameGate(g, -6, 32.6, '❄️ כדורי שלג', '#3f8a5a'); for (const sx of [-1.45, 1.45]) sol(-6 + sx - 0.2, 32.4, -6 + sx + 0.2, 32.8);
   spots.push({ id: 'sled', kind: 'game', game: 'sled', x: 6.6, z: 23.5, r: 1.6, label: '🛷 לגלוש במזחלת!', room: 'street' });
   spots.push({ id: 'sled2', kind: 'game', game: 'sled', x: -20.6, z: 29.0, r: 1.2, label: '🛷 מזחלות במורד הגבעה — משחק', room: 'street' });
-  // the old gate: behind it, the city of the Mishnah
-  CT.oldGate(g, -9.2, 21.3, deco); sol(-11.0, 20.9, -10.1, 21.7); sol(-8.3, 20.9, -7.4, 21.7); sol(-10.1, 20.9, -8.3, 21.3); spots.push({ id: 'mishna', kind: 'mishna', x: -9.2, z: 22.5, r: 1.6, label: '📜 השער העתיק: להיכנס לעיר של המשנה', room: 'street' });
+  flat(60, 90, snowMat, -72, -0.02, 22); flat(60, 5, ROAD, -72, 0.02, 15); flat(60, 2.9, WALK, -72, 0.026, 11.05); flat(60, 1.7, WALK, -72, 0.026, 18.35); for (const [x, z, s] of [[-46, 6, 1.5], [-50, 1, 1.7], [-54, 7, 1.4], [-47, -4, 1.6], [-59, 3, 1.8], [-46, 22, 1.4], [-51, 26, 1.7], [-47, 32, 1.5], [-56, 21, 1.6], [-48, 41, 1.6], [-64, 8, 1.7], [-62, 25, 1.8]]) tree(x, z, s, false); // the street goes on
+  // the stone study hall at the end of our street: behind its door, the city of the Mishnah
+  CT.studyHall(g, -32, 3.2, deco); sol(-37.2, -1.4, -26.8, 7.8); for (const x of [-35.0, -33.4, -30.6, -29.0]) sol(x - 0.3, 8.3, x + 0.3, 8.9); spots.push({ id: 'mishna', kind: 'mishna', x: -32, z: 9.4, r: 1.5, label: '📜 להיכנס לבית המדרש', room: 'street' });
+  for (const [x, z, s] of [[-39.4, 3, 1.3], [-40, 8, 1.0], [-39.6, -4, 1.4], [-25.6, -4, 1.1], [-38, 23, 1.3], [-33, 28, 1.2], [-39, 32, 1.4], [-30, 36, 1.1], [-37, 41, 1.3], [-30, 46, 1.2]]) tree(x, z, s); bench(-34, 22, 0); bush(-29, 22.5, 1.1); bush(-35.5, 35, 1.2); for (const x of [-37.4, -26.4]) { CT.bareTree(g, x, 11.2, 1.2); sol(x - 0.2, 11, x + 0.2, 11.4); }
   // the snowman place
   for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; SP(g, 0.12, '#9fc8ef', 2 + Math.cos(a) * 0.9, 0.05, 30 + Math.sin(a) * 0.9, { s: [1, 0.4, 1], noline: true }); } deco.snowSite = new THREE.Vector3(2, 0, 30);
   spots.push({ id: 'snowgame', kind: 'snowgame', x: 2, z: 28.4, r: 1.2, label: 'לבנות איש שלג — משחקון', room: 'street' });
@@ -751,7 +753,7 @@ export function buildWorld(scene) {
   for (const [x, z, s] of [[-24, -10, 1.3], [-20, -6, 1.1], [-15, -10.5, 1.2], [12.4, -10.5, 1.0], [12.4, -4, 1.1], [12.4, 3, 1.0]]) tree(x, z, s);
   for (let x = -24; x < 24; x += 1.2) BX(g, 0.08, 1.2, 0.08, '#8a5a3c', x, 0.6, -12.5, { noline: true }); BX(g, 50, 0.08, 0.06, '#8a5a3c', 0, 1.0, -12.5, { noline: true });
   // lamps, benches, bins along the roads
-  for (let x = -22; x < 14; x += 9) { lamp(x, 12.2); if (Math.abs(x + 4) > 1) lamp(x + 4.5, 17.9); }
+  for (let x = -40; x < 14; x += 9) { if (x === -31) continue; lamp(x, 12.2); if (Math.abs(x + 4) > 1) lamp(x + 4.5, 17.9); }
   for (let z = 22; z < 43; z += 8) { lamp(14.5, z); lamp(21.6, z + 4); }
   for (let x = 25; x < 102; x += 9) { if (Math.abs(x - 43) > 3) lamp(x, 43.6); if (Math.abs(x - 70) > 2) lamp(x + 4.5, 50.6); }
   for (const x of [26, 32, 38.4, 55.5, 59, 64.5, 84.6, 91.6, 96]) { CT.bareTree(g, x, 43.0, 1.15); sol(x - 0.2, 42.8, x + 0.2, 43.2); }
@@ -761,7 +763,7 @@ export function buildWorld(scene) {
   for (let k = 0; k < 40; k++) pile(16 + (k * 2.3) % 86, k % 2 ? 51.9 : 43.7, 0.5);
   for (const [a, b, c2, d] of ROADS) sol(a, b, c2, d); // the road itself: you cross only at the crossings
   // outer edges: where you can't walk
-  sol(-27, -22, -26, 66); sol(102.2, -22, 104, 44); sol(102.2, 50, 104, 66); sol(-26.5, -22, 24, -12.45); sol(23, -22, 104, 28); sol(-26, 52.6, 104, 66); sol(56.3, 28, 62, 30); sol(78, 28, 82, 30); sol(94, 28, 104, 30);
+  sol(-43, -22, -42, 66); sol(102.2, -22, 104, 44); sol(102.2, 50, 104, 66); sol(-42.5, -22, 24, -12.45); sol(23, -22, 104, 28); sol(-42, 52.6, 104, 66); sol(56.3, 28, 62, 30); sol(78, 28, 82, 30); sol(94, 28, 104, 30);
   sol(40, 28, 46, 31); sol(29.5, 28, 30, 30.5);
 
   /* --- the bus: line 5, from our street to the schools and back --- */
