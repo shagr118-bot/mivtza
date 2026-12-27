@@ -103,7 +103,7 @@ async function serverSay(text, kind) {
   if (tts.el) tts.el.pause(); const a = new Audio(url); a.volume = 1; tts.el = a; await a.play();
 }
 export function speak(text, on, kind = 'f') {
-  if (on && tts.on && text) { if (window.speechSynthesis) speechSynthesis.cancel(); serverSay(String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim(), kind).catch(() => { tts.fails = (tts.fails || 0) + 1; if (tts.fails >= 3) tts.on = false; speakLocal(text, on, kind); }); return true; }
+  if (on && tts.on && text) { if (window.speechSynthesis) speechSynthesis.cancel(); serverSay(String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim(), kind).catch(() => { speakLocal(text, on, kind); }); return true; }
   return speakLocal(text, on, kind);
 }
 function speakLocal(text, on, kind = 'f') {

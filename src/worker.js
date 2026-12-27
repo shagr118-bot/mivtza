@@ -134,8 +134,10 @@ async function tts(req, st, env) {
   const kept = await st.get(key, "arrayBuffer").catch(() => null);
   if (kept) return audio(kept);
   if (!api) return json({ error: "no key" }, 503);
+  const off = await st.get("ttsoff", "json").catch(() => null); // the monthly quota is used up: answer at once, ask again every 10 minutes
+  if (off && Date.now() - off.at < 600000) return json({ error: "tts", status: 401, reason: "quota" }, 502);
   const r = await eleven(api, VOICES[kind], text);
-  if (!r.ok) { const reason = await why(r); console.log("elevenlabs", r.status, reason); return json({ error: "tts", status: r.status, reason }, 502); }
+  if (!r.ok) { const reason = await why(r); console.log("elevenlabs", r.status, reason); if (/quota/.test(reason)) await st.set("ttsoff", JSON.stringify({ at: Date.now() })).catch(() => null); return json({ error: "tts", status: r.status, reason }, 502); }
   const buf = await r.arrayBuffer();
   await st.set(key, buf).catch(() => null);
   return audio(buf);
