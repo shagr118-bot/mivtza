@@ -134,18 +134,20 @@ export const woman = (top, head, skirt) => new Char('ima', { apron: false, pal: 
 
 /* ---------- light ---------- */
 const lerpC = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
-export function mixHour(A, B2, q) { const a = typeof A === 'string' ? HOURS[A] : A, b = typeof B2 === 'string' ? HOURS[B2] : B2, m = (x, y) => typeof x === 'number' ? x + (y - x) * q : lerpC(x, y, q), o = {}; for (const n in a) o[n] = Array.isArray(a[n]) ? a[n].map((x, i) => m(x, b[n][i])) : m(a[n], b[n]); return o; }
+export function mixHour(A, B2, q) { const a = typeof A === 'string' ? HOURS[A] : A, b = typeof B2 === 'string' ? HOURS[B2] : B2, m = (x, y) => typeof x === 'number' ? x + (y - x) * q : lerpC(x, y, q), o = {}; for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (n === 'cv') o.cv = (a.cv ?? 0.42) + ((b.cv ?? 0.42) - (a.cv ?? 0.42)) * q; else o[n] = Array.isArray(a[n]) ? a[n].map((x, i) => m(x, b[n][i])) : m(a[n], b[n]); return o; }
 export const HOURS = {
   day: { a: '#2f86dc', b: '#dcecf4', cl: '#ffffff', st: 0, sk: 1, sun: ['#ffe2b4', 3.6], hemi: ['#cfe4ff', '#b8a060', 0.65], env: 0.45, fog: ['#dfe4d6', 46, 190], ex: 0.8 },
   town: { a: '#2f86dc', b: '#e8eee6', cl: '#ffffff', st: 0, sk: 1.2, sun: ['#ffd6a0', 3.3], hemi: ['#cfe4ff', '#c79a68', 0.6], env: 0.42, fog: ['#e9e4cc', 50, 200], ex: 0.78 },
   gold: { a: '#5b8fcb', b: '#ffd49a', cl: '#fff0d8', st: 0, sk: 1.3, sun: ['#ffc27a', 3.3], hemi: ['#cfe0ff', '#c98f58', 0.5], env: 0.36, fog: ['#f3cd98', 40, 170], ex: 0.8 },
   night: { a: '#0b1a46', b: '#35498a', cl: '#55669a', st: 1, sk: 0, sun: ['#a6bcff', 1.35], hemi: ['#6c84d0', '#33304c', 0.75], env: 0.24, fog: ['#2a3b70', 40, 170], ex: 0.82 },
+  peak: { a: '#2f86dc', b: '#cfe6f6', cl: '#ffffff', cv: 0.5, st: 0, sk: 1.3, sun: ['#ffe2b4', 3.6], hemi: ['#cfe4ff', '#b8a060', 0.7], env: 0.45, fog: ['#c3dcec', 70, 520], ex: 0.8 },
+  storm: { a: '#26304a', b: '#66738c', cl: '#4a5570', cv: 1, st: 0, sk: 0, sun: ['#b9c8e6', 1.1], hemi: ['#8fa2c4', '#4a4840', 0.9], env: 0.3, fog: ['#56627a', 30, 150], ex: 1.2 },
   dusk: { a: '#3f4f90', b: '#ff9f6a', cl: '#ffc0a0', st: 0.1, sk: 0.9, sun: ['#ff8f58', 2.3], hemi: ['#a9b4ee', '#8a5a58', 0.6], env: 0.3, fog: ['#e59a78', 34, 150], ex: 0.88 },
   hall: { a: '#33456f', b: '#caa77a', cl: '#d8c8b0', st: 0, sk: 0, sun: ['#ffd6a0', 1.5], hemi: ['#ffe6c4', '#7a5238', 0.62], env: 0.24, fog: ['#a88a64', 40, 120], ex: 0.95 },
 };
 
 /* ---------- a child in the clothes of those days ---------- */
-export const ROBES = [['#d9b45f', '#a8432f', 'חיטה'], ['#7fa0b8', '#c9793a', 'שמיים'], ['#a9b984', '#7a4a2c', 'זית'], ['#c4806a', '#e8d3a2', 'חרס'], ['#efe6d2', '#3f6280', 'פשתן'], ['#a48bb8', '#e8c873', 'ענבים']];
+export const ROBES = [['#d9b45f', '#a8432f', 'חיטה'], ['#7fa0b8', '#c9793a', 'שמיים'], ['#a9b984', '#7a4a2c', 'זית'], ['#c4806a', '#e8d3a2', 'חרס'], ['#efe6d2', '#3f6280', 'פשתן'], ['#a48bb8', '#e8c873', 'ענבים'], ['#f6e3a0', '#c9912a', 'זהב']];
 export function child(kind, robe = ROBES[0][0], sash = ROBES[0][1], hair) {
   const girl = kind === 'girl', pal = girl ? { '#3f6aa0': robe, '#2c3550': '#d8ccb0', '#ffffff': sash, '#1d1d22': '#8a5a3a' } : { '#cfe3f7': robe, '#2c3550': robe, '#ffffff': robe, '#1d1d22': '#8a5a3a', '#17171c': '#f0e6d0', '#34343c': sash, '#f3f3f3': robe };
   const c = new Char(kind, { outfit: girl ? 'dress' : 'weekday', hair, pal }), M = surfT(robe, 'fabric', { local: true, size: 0.4 }), S = surfT(sash, 'fabric', { local: true, size: 0.4 }), tr = live(new THREE.Group()), st = live(new THREE.Group()); c.trunk.add(tr); c.stand.add(st);
