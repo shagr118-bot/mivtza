@@ -2,7 +2,6 @@
 // Everything is kept in one D1 database (table kv), with the same keys the Netlify version used:
 //   m/<kid>/<day>/<item>  mivtza marks     config  mivtza settings
 //   p/<id>                game players     v1/<voice>/<hash>  narration audio
-//   f/<family>            families of the cousins     s/<player>  when each child last played
 // The cousins come in with an invitation key made from FAMILY_KEY: it opens the game (and the voice), never the mivtza app.
 // Secrets live only in the Worker's settings: FAMILY_KEY and ELEVENLABS_KEY.
 
@@ -81,44 +80,31 @@ const ID = /^[a-z0-9]{6,24}$/, HOME = "home";
 const clean = (t, n) => String(t || "").replace(/[<>&"`\\]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const nums = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && Number.isFinite(v)).slice(0, 60));
 const famOf = (p) => p.fam || HOME;
-async function everyone(st, who) {
-  const players = await st.values("p/"), seen = {}, fams = {};
-  players.sort((a, b) => (a.created || 0) - (b.created || 0));
-  for (const x of await st.values("s/")) seen[x.id] = x.t;
-  for (const f of await st.values("f/")) fams[f.id] = { name: f.name, place: f.place };
-  return json({ players, seen, fams, me: who.fam, now: Date.now() });
-}
 async function game(req, st, who) {
-  if (req.method === "GET") return everyone(st, who);
+  if (req.method === "GET") {
+    const players = await st.values("p/");
+    players.sort((a, b) => (a.created || 0) - (b.created || 0));
+    return json({ players, me: who.fam });
+  }
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return json({ error: "bad request" }, 400);
-  if (b.op === "fam") { // the family's name and city, as the others see them
-    const name = clean(b.name, 24), place = clean(b.place, 24);
-    if (!name) return json({ error: "no name" }, 400);
-    if (!(await st.get(`f/${who.fam}`)) && (await st.keys("f/")).length >= 60) return json({ error: "full" }, 409);
-    await st.set(`f/${who.fam}`, JSON.stringify({ id: who.fam, name, place }));
-    return everyone(st, who);
-  }
   const id = b.op === "save" ? b.player && b.player.id : b.id;
   if (!ID.test(id || "")) return json({ error: "bad id" }, 400);
-  const had = await st.get(`p/${id}`, "json"), mine = !had || famOf(had) === who.fam;
-  if (b.op === "ping") { if (had && mine) await st.set(`s/${id}`, JSON.stringify({ id, t: Date.now() })); return everyone(st, who); }
-  if (b.op === "save") {
+  const had = await st.get(`p/${id}`, "json");
+  if (b.op === "save") { // one list for everybody, like brothers and sisters on one computer
     const p = b.player;
-    if (!mine) return json({ error: "not yours" }, 403);
-    if (who.fam !== HOME) {
-      if (!(await st.get(`f/${who.fam}`))) return json({ error: "no family" }, 403);
-      if (!had && (await st.values("p/")).filter((q) => famOf(q) === who.fam).length >= 15) return json({ error: "full" }, 409);
-      p.name = clean(p.name, 20) || "?"; p.kind = p.kind === "girl" ? "girl" : "boy"; p.age = Math.min(99, Math.max(1, p.age | 0)); p.stars = Math.max(0, p.stars | 0); p.best = nums(p.best); p.fam = who.fam;
-    } else delete p.fam;
+    if (!had && who.fam !== HOME && (await st.keys("p/")).length >= 80) return json({ error: "full" }, 409);
+    p.name = clean(p.name, 20) || "?"; p.kind = p.kind === "girl" ? "girl" : "boy"; p.best = nums(p.best); p.stars = Math.max(0, p.stars | 0);
+    const fam = had ? famOf(had) : who.fam; // who added this child; only they, or our own family, can delete
+    if (fam === HOME) delete p.fam; else p.fam = fam;
     if (JSON.stringify(p).length > 20000) return json({ error: "bad player" }, 400);
     await st.set(`p/${id}`, JSON.stringify(p));
     return json({ ok: true });
   }
   if (b.op === "delete") {
-    if (!mine && who.fam !== HOME) return json({ error: "not yours" }, 403);
-    await st.del(`p/${id}`); await st.del(`s/${id}`);
+    if (had && famOf(had) !== who.fam && who.fam !== HOME) return json({ error: "not yours" }, 403);
+    await st.del(`p/${id}`);
     return json({ ok: true });
   }
   return json({ error: "unknown op" }, 400);
