@@ -80,29 +80,49 @@ const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const lsGet = k => { try { return localStorage.getItem(k) } catch (e) { return null } }, lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } };
 const url = new URL(location.href);
-let famKey = url.searchParams.get('k') || lsGet('mivtza-family-key') || '';
+// ?k= our own family; ?g= an invitation for cousins (with &f= the private number of one family, for its other computers)
+{ const g = url.searchParams.get('g'), f = url.searchParams.get('f'); if (g) lsSet('mivtza-guest-key', g); if (g && /^[a-z0-9]{12,32}$/.test(f || '')) lsSet('mivtza-fam', f); }
+const ownKey = url.searchParams.get('k') || (url.searchParams.get('g') ? '' : lsGet('mivtza-family-key')) || '', guest = !ownKey && !!(url.searchParams.get('g') || lsGet('mivtza-guest-key'));
+let famKey = ownKey || (guest ? url.searchParams.get('g') || lsGet('mivtza-guest-key') : '');
 if (url.searchParams.get('k')) lsSet('mivtza-family-key', famKey);
-const LOCAL = 'game-players-local';
-let online = !!famKey; setTTS(famKey);
+const famSecret = guest ? lsGet('mivtza-fam') || [...crypto.getRandomValues(new Uint8Array(20))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('') : ''; if (guest) lsSet('mivtza-fam', famSecret);
+const LOCAL = guest ? 'game-players-guest' : 'game-players-local';
+let online = !!famKey; setTTS(famKey, famSecret);
 // tell the server about problems (and a few game moments), so they can be looked at later
 let reports = 0;
-function report(kind, msg, where = '') { if (!online || reports++ > 25) return; try { fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json', 'x-family-key': famKey }, body: JSON.stringify({ kind, msg, where, who: (typeof P !== 'undefined' && P && P.name) || '' }), keepalive: true }); } catch (e) { } }
+function report(kind, msg, where = '') { if (!online || reports++ > 25) return; try { fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json', 'x-family-key': famKey, 'x-fam': famSecret }, body: JSON.stringify({ kind, msg, where, who: (typeof P !== 'undefined' && P && P.name) || '' }), keepalive: true }); } catch (e) { } }
 addEventListener('error', e => report('error', e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno} ${(e.error && e.error.stack || '').slice(0, 400)}`));
 addEventListener('unhandledrejection', e => report('promise', String(e.reason && e.reason.message || e.reason), String(e.reason && e.reason.stack || '').slice(0, 400)));
 async function api(path, body) {
-  const r = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'content-type': 'application/json', 'x-family-key': famKey }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'content-type': 'application/json', 'x-family-key': famKey, 'x-fam': famSecret }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(r.status); return r.json();
 }
 let players = [];
+/* our own children, and the cousins: everybody plays in the same world */
+let fams = {}, seen = {}, ME = 'home', skew = 0;
+const famOf = p => p.fam || 'home', isMine = p => famOf(p) === ME, famName = p => (fams[famOf(p)] || {}).name || '', famPlace = p => (fams[famOf(p)] || {}).place || '';
+const famLine = p => [famName(p) && 'משפחת ' + famName(p), famPlace(p)].filter(Boolean).join(' · '), fullName = p => isMine(p) || !famName(p) ? p.name : `${p.name} ${famName(p)}`;
+const isLive = p => Date.now() + skew - (seen[p.id] || 0) < 150000;
+const ago = p => { if (isLive(p)) return p.kind === 'girl' ? 'משחקת עכשיו!' : 'משחק עכשיו!'; const t = seen[p.id] || p.updated || 0, d = (Date.now() + skew - t) / 86400000, g = p.kind === 'girl' ? 'שיחקה' : 'שיחק'; return !t ? '' : d < 0.04 ? `${g} לפני רגע` : d < 0.6 ? `${g} היום` : d < 2 ? `${g} אתמול` : d < 14 ? `${g} לפני ${Math.round(d)} ימים` : ''; };
+function takeAll(j) { const keep = new Map(players.filter(p => (p === P && mode !== 'menu') || saveT[p.id]).map(p => [p.id, p])); ME = j.me || 'home'; fams = j.fams || {}; seen = j.seen || {}; skew = (j.now || Date.now()) - Date.now(); const was = new Map(players.map(p => [p.id, p])); players = (j.players || []).map(p => { const o = was.get(p.id); return keep.get(p.id) || (o && (p.fam || 'home') === ME && (o.updated || 0) > (p.updated || 0) ? o : p); }); for (const p of keep.values()) if (!players.includes(p)) players.push(p); lsSet(LOCAL, JSON.stringify(players)); }
 async function loadPlayers() {
-  if (online) { try { const j = await api('/api/game'); players = j.players || []; lsSet(LOCAL, JSON.stringify(players)); return; } catch (e) { online = false; } }
+  if (online) { try { takeAll(await api('/api/game')); return; } catch (e) { online = false; } }
   try { players = JSON.parse(lsGet(LOCAL) || '[]'); } catch (e) { players = []; }
 }
+// every minute: tell the others we are here, and hear who else is playing now and what they achieved
+async function hello() {
+  if (!online || document.hidden || !P && mode !== 'menu') return; const playing = P && mode !== 'menu', old = new Map(players.map(p => [p.id, { live: isLive(p), best: p.best || {} }])), top = playing ? Object.fromEntries(Object.keys(GAMES).map(id => [id, (familyBest(id) || { v: 0 }).v])) : {};
+  try { takeAll(await api('/api/game', playing ? { op: 'ping', id: P.id } : undefined)); } catch (e) { return; }
+  if (!playing) { if ($('#players').classList.contains('on') && !document.querySelector('[data-sure]')) drawPlayers(); return; }
+  if (P && mode !== 'menu') { meetCousins(); const news = []; for (const p of players) { if (p.id === P.id) continue; const o = old.get(p.id), g = p.kind === 'girl'; if (isMine(p)) continue; if (!o) news.push(`🎉 ${fullName(p)} ${g ? 'הצטרפה' : 'הצטרף'} למשחק!`); else if (isLive(p) && !o.live) news.push(`🟢 ${fullName(p)} ${g ? 'משחקת' : 'משחק'} עכשיו!`); for (const [id, v] of Object.entries(p.best || {})) if (GAMES[id] && gameOk(id) && top[id] && v > top[id] && v > ((o || {}).best || {})[id]) news.push(`🏆 ${fullName(p)} ${g ? 'שברה' : 'שבר'} את השיא ב${GAMES[id].name}: ${v}!`); }
+    news.slice(0, 3).forEach((t, i) => setTimeout(() => { if (P && mode === 'play' && !cine) { toast(t, 4200); sfx.pop(); } }, 400 + i * 4600)); }
+}
+setInterval(hello, 60000);
 const saveT = {}; // each child is saved on its own, so changing players quickly loses nothing
 function savePlayer(p) {
   p.updated = Date.now(); if (p === P && mode !== 'menu') p.gm = Math.round(gm); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
   lsSet(LOCAL, JSON.stringify(players)); clearTimeout(saveT[p.id]);
-  saveT[p.id] = setTimeout(() => { if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
+  saveT[p.id] = setTimeout(() => { delete saveT[p.id]; if (online) api('/api/game', { op: 'save', player: p }).catch(() => { }); }, 700);
 }
 // levels: stars are experience; every level opens new things to buy for your room
 const LV_NEED = L => 5 * (L - 1) * (L + 2) / 2; // 0, 10, 25, 45, 70, 100 ...
@@ -400,12 +420,23 @@ function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id ===
 function showPlayers() {
   story.call = null; $('#call').classList.remove('on'); $('#notes').innerHTML = '';
   MS && MS.reset(); mode = 'menu'; if (me) { scene.remove(me.root); me = null; } dropCarry(); showHouse();
-  const kidsLeft = players.length;
-  $('#plist').innerHTML = players.map(p => `<div class="pcard" data-id="${esc(p.id)}"><button class="del" data-del="${esc(p.id)}" title="מחיקה">✕</button><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><b>${esc(p.name)}</b><small>בן/בת ${esc(p.age)} · ${esc(rankName(p))}</small><span class="st">★ ${p.stars || 0}</span></div>`).join('') + `<div class="pcard new" id="addP"><span>+</span><b>שחקן חדש</b></div>`;
-  $$('.pcard[data-id]').forEach(c => c.onclick = e => { if (e.target.dataset.del) return; startGame(players.find(p => p.id === c.dataset.id)); });
-  $$('[data-del]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.sure) { players = players.filter(p => p.id !== b.dataset.del); lsSet(LOCAL, JSON.stringify(players)); if (online) api('/api/game', { op: 'delete', id: b.dataset.del }).catch(() => { }); showPlayers(); } else { b.dataset.sure = 1; b.textContent = 'למחוק?'; b.style.color = '#e05a4f'; } });
-  $('#addP').onclick = newPlayer; show('players');
+  if (guest && online && !fams[ME]) return askFam(); drawPlayers(); show('players'); hello();
 }
+const byLive = l => l.sort((a, b) => isLive(b) - isLive(a) || (seen[b.id] || b.updated || 0) - (seen[a.id] || a.updated || 0));
+function cousinCards() { return byLive(players.filter(p => !isMine(p))).map(p => `<div class="ccard ${isLive(p) ? 'live' : ''}"><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><div><b>${esc(p.name)}</b><small>${esc(famLine(p))}</small><small>${esc(rankName(p))}</small><small class="ag">${ago(p)}</small></div><span class="st">★ ${p.stars | 0}</span></div>`).join(''); }
+function drawPlayers() {
+  const mine = players.filter(isMine), rest = cousinCards(), f = fams[ME];
+  $('#famBar').innerHTML = online ? `<button id="famEdit">${f ? esc('משפחת ' + f.name + (f.place ? ' · ' + f.place : '')) + ' ✏️' : 'שם המשפחה שלנו ✏️'}</button>${guest ? '<button id="famLink">🔗 קישור למחשב נוסף שלנו</button>' : ''}` : '';
+  if (online) { $('#famEdit').onclick = askFam; if (guest) $('#famLink').onclick = async e => { const l = `${location.origin}${location.pathname}?g=${famKey}&f=${famSecret}`; try { await navigator.clipboard.writeText(l); e.target.textContent = '✔ הועתק. הקישור הזה רק למשפחה שלכם'; } catch (x) { prompt('הקישור של המשפחה שלכם:', l); } }; }
+  $('#cousins').innerHTML = rest ? `<h3 class="ttl">בני הדודים</h3><div class="clist">${rest}</div>` : '';
+  $('#plist').innerHTML = mine.map(p => `<div class="pcard" data-id="${esc(p.id)}"><button class="del" data-del="${esc(p.id)}" title="מחיקה">✕</button><img src="img/${p.kind === 'girl' ? 'girl' : 'boy'}.png" alt=""><b>${esc(p.name)}</b><small>בן/בת ${esc(p.age)} · ${esc(rankName(p))}</small><span class="st">★ ${p.stars || 0}</span></div>`).join('') + `<div class="pcard new" id="addP"><span>+</span><b>שחקן חדש</b></div>`;
+  $$('.pcard[data-id]').forEach(c => c.onclick = e => { if (e.target.dataset.del) return; startGame(players.find(p => p.id === c.dataset.id)); });
+  $$('[data-del]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.sure) { players = players.filter(p => p.id !== b.dataset.del); lsSet(LOCAL, JSON.stringify(players)); if (online) api('/api/game', { op: 'delete', id: b.dataset.del }).catch(() => { }); drawPlayers(); } else { b.dataset.sure = 1; b.textContent = 'למחוק?'; b.style.color = '#e05a4f'; } });
+  $('#addP').onclick = newPlayer;
+}
+function askFam() { const f = fams[ME]; $('#famT').textContent = f ? 'שם המשפחה' : guest ? 'ברוכים הבאים!' : 'שם המשפחה'; $('#famP').textContent = guest ? 'מצטרפים למשחק של כל בני הדודים. השמות הפרטיים והנקודות של הילדים יוצגו למשפחות האחרות במשחק.' : 'כך יראו אותנו בני הדודים במשחק.'; $('#gName').value = f ? f.name : ''; $('#gPlace').value = f ? f.place : ''; $('#famErr').textContent = ''; $('#gCancel').style.display = guest && !f ? 'none' : ''; show('famform'); }
+$('#gCancel').onclick = () => showPlayers();
+$('#gform').onsubmit = async e => { e.preventDefault(); const name = $('#gName').value.trim().replace(/^משפחת\s+/, ''); if (!name) return; try { takeAll(await api('/api/game', { op: 'fam', name, place: $('#gPlace').value.trim() })); showPlayers(); } catch (x) { $('#famErr').textContent = 'לא הצלחנו לשמור. כדאי לבדוק את החיבור ולנסות שוב.'; } };
 let fKind = 'boy';
 function newPlayer() {
   $('#fName').value = ''; $('#fAge').innerHTML = Array.from({ length: 16 }, (_, i) => `<option>${i + 3}</option>`).join(''); $('#fAge').value = '8';
@@ -417,7 +448,7 @@ $('#fName').oninput = () => { };
 $('#fCancel').onclick = showPlayers;
 $('#pform').onsubmit = e => {
   e.preventDefault(); const name = $('#fName').value.trim().slice(0, 20); if (!name) return;
-  const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() };
+  const p = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, age: +$('#fAge').value, kind: fKind, stars: 0, day: today(), done: {}, prog: {}, kissed: {}, best: {}, created: Date.now() }; if (ME !== 'home') p.fam = ME;
   savePlayer(p); startGame(p);
 };
 setTimeout(() => { if (!naturalVoice() && !ttsReady()) $('#voiceTip').style.display = 'block'; }, 2500);
@@ -430,7 +461,7 @@ const GAMES = { snowball: { name: 'כדורי שלג', icon: '❄️', where: '�
 GAMES.words.min = 1; GAMES.cashier.min = 1; // reading and sums: not for the little ones
 const gameOk = (id, t = TIER()) => t >= (GAMES[id].min ?? 0) && t <= (GAMES[id].max ?? 3);
 const LITTLE = { cashier: 'grocer', words: 'shadows' }; // the same place in the world opens a game that fits the age
-function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : p.name, me: p.id === P.id }; } return best; }
+function familyBest(id) { let best = null; for (const p of players) { const v = p.id === P.id ? (P.best || {})[id] : (p.best || {})[id]; if (v > 0 && (!best || v > best.v)) best = { v, name: p.id === P.id ? P.name : fullName(p), me: p.id === P.id }; } return best; }
 function playGame(id) {
   if (!gameOk(id)) id = LITTLE[id] || 'memory';
   if (mode !== 'play' || cine) return; if (['sled', 'skate', 'snowball'].includes(id) && !me.coatOn) { me.setCoat(true, coatColor()); me.tmpCoat = true; } // straight from the menu: warm clothes first
@@ -471,8 +502,8 @@ async function goMishna(what) {
 }
 async function openRecords() {
   try { if (online) await loadPlayers(); } catch (e) { }
-  const fam = players.map(p => p.id === P.id ? P : p), all = Object.keys(GAMES).filter(id => gameOk(id) || fam.some(p => (p.best || {})[id])), ids = all.filter(id => gameOk(id)).sort((a, b) => TIER() === 0 ? ('max' in GAMES[b]) - ('max' in GAMES[a]) : (b === 'sled') - (a === 'sled'));
-  openPanel('🎮 המשחקים והשיאים', `<div class="glist">${ids.map(id => { const mine = (P.best || {})[id] || 0, top = familyBest(id); return `<div class="gcard"><span class="gi">${GAMES[id].icon}</span><b>${GAMES[id].name}</b><small>${mine ? 'השיא שלי: ' + mine : 'עוד לא שיחקתי'}${top ? `<br>👑 ${esc(top.name)}: ${top.v}` : ''}</small><button class="gplay" data-g="${id}">לשחק ▶</button></div>`; }).join('')}</div>${fam.length > 1 ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">🏆 טבלת השיאים</h3><div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${all.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}</td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}`);
+  const fam = [...players.filter(isMine), ...players.filter(p => !isMine(p))].map(p => p.id === P.id ? P : p), all = Object.keys(GAMES).filter(id => gameOk(id) || fam.some(p => (p.best || {})[id])), ids = all.filter(id => gameOk(id)).sort((a, b) => TIER() === 0 ? ('max' in GAMES[b]) - ('max' in GAMES[a]) : (b === 'sled') - (a === 'sled'));
+  openPanel('🎮 המשחקים והשיאים', `<div class="glist">${ids.map(id => { const mine = (P.best || {})[id] || 0, top = familyBest(id); return `<div class="gcard"><span class="gi">${GAMES[id].icon}</span><b>${GAMES[id].name}</b><small>${mine ? 'השיא שלי: ' + mine : 'עוד לא שיחקתי'}${top ? `<br>👑 ${esc(top.name)}: ${top.v}` : ''}</small><button class="gplay" data-g="${id}">לשחק ▶</button></div>`; }).join('')}</div>${cousinCards() ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">👋 בני הדודים</h3><div class="clist">${cousinCards()}</div>` : ''}${fam.length > 1 ? `<h3 style="margin:16px 0 6px;text-align:center;color:var(--navy)">🏆 טבלת השיאים</h3><div style="overflow:auto"><table class="rec"><tr><th></th>${fam.map(p => `<th>${esc(p.name)}${isMine(p) ? '' : `<small style="display:block;font-weight:500;font-size:12px">${esc(famName(p))}</small>`}</th>`).join('')}</tr>${all.map(id => { const vals = fam.map(p => (p.best || {})[id] || 0), top = Math.max(...vals); return `<tr><td>${GAMES[id].icon} ${GAMES[id].name}</td>${vals.map(v => `<td class="${v && v === top ? 'top' : ''}">${v ? (v === top ? '👑 ' : '') + v : '–'}</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}`);
   document.querySelectorAll('.gplay').forEach(b => b.onclick = () => { sfx.pop(); closePanel(); setTimeout(() => playGame(b.dataset.g), 80); });
 }
 /* ---------- the sled run, in the world itself: a long snowy slope beyond the park ---------- */
@@ -707,12 +738,14 @@ const ACTS = {
   ima: [['kitchen', 5.55, -1.75, PI, 0], ['parents', 5.3, -10.9, 0.3, 0], ['living', -10.0, 3.0, 0.6, 0], ['dining', -1.9, 3.5, 0.3, 0], ['entrance', -0.9, 6.6, 0, 0], ['kitchen', 8.6, 1.2, -1.2, 0]],
   abba: [['living', -4.65, -1.6, 0, 0.36], ['dining', 1.6, -0.05, 0, 0.06], ['living', -8.6, -1.2, 1.4, 0], ['hall', 2.0, -4.3, 0, 0], ['entrance', 0.6, 7.4, PI, 0]],
   kid: [['girls', -2.1, -7.3, 0.4, 0], ['boys', -8.4, -7.2, -0.3, 0], ['dining', -0.6, -0.05, 0, 0.06], ['dining', 0.5, 2.05, PI, 0.06], ['living', -6.2, 3.4, -0.8, 0], ['living', -6.6, 1.2, 2.6, 0], ['kitchen', 7.2, 0.6, 1.6, 0], ['hall', -3.2, -4.2, 0.3, 0], ['street', -6.0, 7.9, 0.4, 0], ['street', 0.5, 29.5, 2.2, 0], ['street', -3.5, 26.5, -0.6, 0]],
+  cousin: [['street', -3.4, 10.7, 0.2, 0], ['street', -10.5, 10.8, 0.3, 0], ['street', 3.4, 27.2, -2.6, 0], ['street', -7.5, 26.6, 2.6, 0], ['street', 14.5, 11.0, -0.2, 0], ['street', 8.2, 26.4, 2.8, 0]],
 };
 const life = [];
 function lifeInit() {
   life.length = 0;
   life.push({ c: ima, n: NPC.ima, who: 'ima', t: 20 + Math.random() * 20 }, { c: abba, n: NPC.abba, who: 'abba', t: 30 + Math.random() * 30 });
   for (const s of sibs) life.push({ c: s.c, n: s.n, who: 'kid', sib: s, own: s.p.kind === 'girl' ? 'girls' : 'boys', t: 15 + Math.random() * 40 });
+  for (const s of cous) life.push(cousinLife(s));
   NPC.ima.present = true; NPC.abba.present = true; ima.root.position.set(5.55, 0, -1.75); NPC.ima.room = 'kitchen';
 }
 function lifeTaken(a, self) { return life.some(m => m !== self && m.act && m.act[1] === a[1] && m.act[2] === a[2]); }
@@ -741,7 +774,7 @@ function lifeTick(dt) {
   // the places where you talk to them follow them
   const face = (c, sp) => { sp.x = c.root.position.x + Math.sin(c.root.rotation.y) * 0.9; sp.z = c.root.position.z + Math.cos(c.root.rotation.y) * 0.9; };
   face(ima, imaSpot); imaSpot.room = NPC.ima.room; const as = W.spots.find(q => q.id === 'abba'); if (as) { face(abba, as); as.room = NPC.abba.room; }
-  for (const s of sibs) { face(s.c, s.spot); s.spot.room = s.n.room; }
+  for (const s of sibs) { face(s.c, s.spot); s.spot.room = s.n.room; } for (const s of cous) face(s.c, s.spot);
 }
 /* ---------- story missions: small adventures in the neighbourhood, each one happens once ---------- */
 function freeNear(x, z) { const G = navGrid(), ok = (a, b) => { const i = Math.floor((a - G.x0) / G.c), j = Math.floor((b - G.z0) / G.c); return i >= 0 && j >= 0 && i < G.nx && j < G.nz && !G.bl[j * G.nx + i]; }; if (ok(x, z)) return [x, z]; for (let r = 0.25; r < 2; r += 0.25) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * Math.PI * 2) * r, pz = z + Math.sin(a / 16 * Math.PI * 2) * r; if (ok(px, pz)) return [px, pz]; } return [x, z]; }
@@ -829,8 +862,8 @@ let sibs = [];
 const SIB_AT = { girl: [['girls', -2.1, -7.3, 0.4, false], ['dining', -0.6, -0.05, 0, true], ['living', -6.2, 3.4, -0.8, false]], boy: [['boys', -8.4, -7.2, -0.3, false], ['dining', 0.5, 2.05, Math.PI, true], ['living', -6.6, 1.2, 2.6, false]] };
 function makeSiblings() {
   for (const s of sibs) { scene.remove(s.c.root); const i = npcs.indexOf(s.n); if (i >= 0) npcs.splice(i, 1); const j = W.spots.indexOf(s.spot); if (j >= 0) W.spots.splice(j, 1); }
-  sibs = []; const used = new Set();
-  for (const p of players.filter(q => q.id !== P.id)) {
+  sibs = []; const used = new Set(); for (const s of cous) dropCousin(s); cous = [];
+  for (const p of players.filter(q => q.id !== P.id && isMine(q))) {
     const g = p.kind === 'girl' ? 'girl' : 'boy', at = [...SIB_AT[g], ...SIB_AT[g === 'girl' ? 'boy' : 'girl']].find(a => !used.has(a[0] + a[1])); if (!at) break; used.add(at[0] + at[1]);
     const [room, x, z, h, sit] = at, c = new Char(g, { outfit: p.outfit }); c.root.position.set(x, 0, z); c.heading = h; c.root.rotation.y = h; if (sit) { c.sit = true; c.sitDrop = 0.06; }
     c.root.scale.setScalar(Math.max(0.84, Math.min(1.14, 1 + ((p.age || 9) - (P.age || 9)) * 0.022))); c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(c.root);
@@ -838,15 +871,41 @@ function makeSiblings() {
     const spot = { id: 'sib_' + p.id, kind: 'sib', sib: p, x: x + Math.sin(h) * 0.9, z: z + Math.cos(h) * 0.9, r: 1.1, label: `${p.name}`, room }; W.spots.push(spot);
     sibs.push({ c, n, spot, p });
   }
+  meetCousins(true);
 }
+/* ---------- the cousins: they walk around the neighbourhood, first of all whoever is playing right now ---------- */
+let cous = [];
+const COUS_AT = [[-3.4, 10.7, 0.2], [-10.5, 10.8, 0.3], [3.4, 27.2, -2.6], [-7.5, 26.6, 2.6], [14.5, 11.0, -0.2]];
+function dropCousin(s) { scene.remove(s.c.root); let i = npcs.indexOf(s.n); if (i >= 0) npcs.splice(i, 1); i = W.spots.indexOf(s.spot); if (i >= 0) W.spots.splice(i, 1); i = life.findIndex(m => m.c === s.c); if (i >= 0) life.splice(i, 1); s.tag.material.map.dispose(); s.tag.material.dispose(); }
+function cousinTag(p) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 150; const x = c.getContext('2d'), live = isLive(p), line = famLine(p); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 58px Rubik, system-ui'; const w1 = x.measureText(p.name).width + (live ? 50 : 0); x.font = '500 36px Rubik, system-ui'; const w = Math.min(500, Math.max(w1, x.measureText(line).width) + 60);
+  x.fillStyle = 'rgba(19,33,63,.86)'; x.beginPath(); x.roundRect(256 - w / 2, 6, w, line ? 136 : 88, 34); x.fill(); x.fillStyle = '#fff'; x.font = '700 58px Rubik, system-ui'; x.fillText(p.name, 256 - (live ? 20 : 0), 48, 400);
+  if (live) { x.fillStyle = '#4ee08a'; x.beginPath(); x.arc(256 + w1 / 2 - 6, 48, 13, 0, 7); x.fill(); } if (line) { x.fillStyle = '#ffd56b'; x.font = '500 36px Rubik, system-ui'; x.fillText(line, 256, 106, 470); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); m.scale.set(1.75, 0.51, 1); m.position.y = 2.42; m.userData.key = `${live}|${p.name}|${line}`; return m;
+}
+function meetCousins(fresh) {
+  const all = byLive(players.filter(p => p.id !== P.id && !isMine(p))), want = all.slice(0, 4), busy = s => challenge && challenge.sib.id === s.p.id;
+  for (const s of sibs) { const p = players.find(q => q.id === s.p.id); if (p) { s.p = p; s.spot.sib = p; } }
+  for (const s of [...cous]) { const p = players.find(q => q.id === s.p.id); if (!p || (!want.includes(p) && !busy(s) && curRoom !== 'street')) { dropCousin(s); cous.splice(cous.indexOf(s), 1); continue; } s.p = p; s.spot.sib = p; if (s.tag.userData.key !== `${isLive(p)}|${p.name}|${famLine(p)}`) { s.c.root.remove(s.tag); s.tag = cousinTag(p); s.c.root.add(s.tag); } }
+  for (const p of want) {
+    if (cous.length >= 4) break; if (cous.some(s => s.p.id === p.id)) continue; const at = COUS_AT.find(a => !cous.some(s => s.home === a) && (fresh || curRoom !== 'street' || Math.hypot(a[0] - me.root.position.x, a[1] - me.root.position.z) > 7)); if (!at) break;
+    const g = p.kind === 'girl' ? 'girl' : 'boy', c = new Char(g, { outfit: p.outfit }), [x, z] = freeNear(at[0], at[1]); c.root.position.set(x, 0, z); c.heading = c.root.rotation.y = at[2]; c.setCoat(true, (COATS[g][(p.coat | 0) % 3] || COATS[g][0])[0]);
+    c.root.scale.setScalar(Math.max(0.84, Math.min(1.14, 1 + ((p.age || 9) - (P.age || 9)) * 0.022))); c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); const tag = cousinTag(p); c.root.add(tag); scene.add(c.root);
+    const n = { c, name: p.name, room: 'street', fixed: false }, spot = { id: 'cous_' + p.id, kind: 'sib', sib: p, x, z, r: 1.2, label: p.name, room: 'street' }, s = { c, n, spot, p, tag, home: at }; npcs.push(n); W.spots.push(spot); cous.push(s);
+    if (!fresh) life.push(cousinLife(s));
+  }
+  if (!fresh) npcVis();
+}
+const cousinLife = s => ({ c: s.c, n: s.n, who: 'cousin', sib: s, t: 12 + Math.random() * 40 });
 let challenge = null; // { sib, game, target }
 function sibChallenge(p) { if (TIER() === 0) return null; // a real challenge: one of the sibling's actual records that you haven't beaten yet; one per sibling a day
   const recs = Object.keys(GAMES).map(k => [k, (p.best || {})[k] || 0]).filter(r => gameOk(r[0]) && r[1] > 0 && !(P.chWon || {})[`${p.id}:${r[0]}:${P.gday}`]);
   if (!recs.length) return null; const i = Math.abs([...(p.id + P.gday)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % recs.length; return recs[i];
 }
 function sibTalk(p) {
-  const s = sibs.find(x => x.p.id === p.id); if (!s) return;
-  if (P.mode !== 'free') { const L = MS.on ? [`בהצלחה במשימה! ${MS.run.m.ico}`, `${G('אתה', 'את')} באמצע ״${MS.run.m.name}״? איזה כיף!`, 'צריך עזרה? לעקוב אחרי החץ הצהוב!'] : ['מעניין מה יקרה היום…', 'שמעת את הטלפון?']; s.c.setPose('wave', 1); say(s.c, p.name, L[Math.floor(Math.random() * L.length)], 2800); return; }
+  const s = sibs.find(x => x.p.id === p.id) || cous.find(x => x.p.id === p.id); if (!s) return;
+  if (P.mode !== 'free' && (isMine(p) || MS.on)) { const L = MS.on ? [`בהצלחה במשימה! ${MS.run.m.ico}`, `${G('אתה', 'את')} באמצע ״${MS.run.m.name}״? איזה כיף!`, 'צריך עזרה? לעקוב אחרי החץ הצהוב!'] : ['מעניין מה יקרה היום…', 'שמעת את הטלפון?']; s.c.setPose('wave', 1); say(s.c, p.name, L[Math.floor(Math.random() * L.length)], 2800); return; }
   const ch = sibChallenge(p);
   if (TIER() === 0) { const ids = Object.keys(GAMES).filter(id => gameOk(id)), gk = ids[Math.floor(Math.random() * ids.length)], g = GAMES[gk]; s.c.setPose('wave', 1); // with a little one: an invitation, not a contest
     openPanel(`${p.name} ${p.kind === 'girl' ? 'רוצה' : 'רוצה'} לשחק איתך!`, `<div style="text-align:center"><div style="font-size:90px">${g.icon}</div><div style="font-size:26px;font-weight:800;margin:6px 0 14px">${g.name}</div><button class="btn" id="siGo" style="background:#9be3a8;font-size:26px;padding:14px 34px">${G('בוא', 'בואי')} נשחק! ▶</button></div>`, b => { b.querySelector('#siGo').onclick = () => { closePanel(); setTimeout(() => playGame(gk), 200); }; });
@@ -1872,7 +1931,7 @@ function update(dt) {
     const noGames = P.mode !== 'free' && MS && MS.on;
     for (const s of W.spots) { if (noGames && (s.req || ['game', 'memory', 'letters', 'sortbooks', 'snowgame', 'treats', 'shoplist', 'quiz', 'books'].includes(s.kind) || ['fridge', 'shoes', 'toys', 'negel', 'brush'].includes(s.id))) continue; if (s.room && !(Array.isArray(s.room) ? s.room.includes(curRoom) : s.room === curRoom)) continue; if (s.gender && s.gender !== myG) continue; if (s.npc && !NPC[s.npc].present) continue; if (s.req && !(P.req[s.req] && !P.done[s.req])) continue; if (s.need && carry !== s.need) continue; if ((s.kind === 'negel' || s.kind === 'toys') && P.done[s.kind]) continue; if (s.eve && (phaseIdx() !== 3 || P.done[s.kind] || seq)) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.kind === 'trip' ? 1.2 : s.kind === 'quest' || (s.kind === 'errgive' && carry === s.err) ? 0.6 : 0); if (d < s.r && d < bd) { best = s; bd = d; } }
     nearSpot = best; const pr = $('#prompt');
-    if (best) { let label = best.label; if (best.kind === 'game' && !gameOk(best.game)) { const q = GAMES[LITTLE[best.game] || 'memory']; label = `${q.icon} ${q.name} — משחק`; } if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = P.mode === 'free' ? sibChallenge(best.sib) : null; label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
+    if (best) { let label = best.label; if (best.kind === 'game' && !gameOk(best.game)) { const q = GAMES[LITTLE[best.game] || 'memory']; label = `${q.icon} ${q.name} — משחק`; } if (best.id === 'baby' && carry !== 'bottle') label = P.done.bottle ? 'להסתכל על שמוליק' : 'מה שמוליק רוצה?'; if (best.id === 'meir' && carry === 'shoes') label = 'לתת למאיר את הנעליים'; if (best.kind === 'coat') label = P.coatOn ? 'לתלות את המעיל 🧥' : 'ללבוש מעיל וכובע 🧥'; if (best.kind === 'sib') { const ch = P.mode === 'free' || (!isMine(best.sib) && !MS.on) ? sibChallenge(best.sib) : null; label = ch ? `🏆 ${best.sib.name} ${best.sib.kind === 'girl' ? 'מאתגרת' : 'מאתגר'} אותך ב${GAMES[ch[0]].name}` : `לדבר עם ${best.sib.name}`; } $('#promptT').textContent = label; pr.classList.add('on'); } else pr.classList.remove('on');
   }
   if (me && mode !== 'menu') { const room = roomAt(W.rooms, me.root.position.x, me.root.position.z); if (room && room.id !== curRoom) enterRoom(room.id); }
   if (mode === 'toys' && mg) updateToys(dt);
@@ -1896,7 +1955,7 @@ function loop() { if (pbook && pbook.on) { pbook.frame(Math.min(0.05, clock.getD
   const raw = clock.getDelta(), n = window.__fast ? Math.min(6, Math.ceil(raw / 0.05)) : 1; for (let i = 0; i < n; i++) update(Math.min(0.05, raw / n)); gfxTick(raw); if (!window.__nodraw) fx.render(); requestAnimationFrame(loop); }
 
 MS = makeMissions({ W, scene, sfx, NPC, npcs, life, ima, abba, meir, baby, grocer, librarian, teacher, COIN, G, TIER, esc, say, speak, voiceOn, notify, toast, sparkle, confetti, plusAt, addCoins, giveStars, grantSticker, results, openPanel, closePanel, hud, npcVis, freeNear, phaseIdx, setMode,
-  roomAt: (x, z) => (roomAt(W.rooms, x, z) || {}).id, one: l => l[Math.floor(Math.random() * l.length)], save: () => savePlayer(P), get P() { return P; }, get me() { return me; }, get mode() { return mode; }, get curRoom() { return curRoom; }, get sibs() { return sibs; }, get carry() { return carry; }, get busy() { return !!(cine || seq || ride || $('#panel').classList.contains('on')); },
+  roomAt: (x, z) => (roomAt(W.rooms, x, z) || {}).id, one: l => l[Math.floor(Math.random() * l.length)], save: () => savePlayer(P), get P() { return P; }, get me() { return me; }, get mode() { return mode; }, get cous() { return cous; }, get players() { return players; }, hello, get curRoom() { return curRoom; }, get sibs() { return sibs; }, get carry() { return carry; }, get busy() { return !!(cine || seq || ride || $('#panel').classList.contains('on')); },
   dailyStart, findPath, goByBus, busSpot: (L, s) => W.spots.find(q => q.kind === 'bus' && q.line === L && q.stop === s), ring: () => { sfx.tick(); sfx.coin(); }, sayVoice: (t, c) => speak(t, voiceOn(), voiceKind(c)), });
 
 /* ---------- boot ---------- */
@@ -1905,4 +1964,4 @@ sound.on = lsGet('game-sound') !== '0'; sound.music = lsGet('game-music') !== '0
   await loadPlayers();
   showHouse(); lightNow(); show('title'); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('#loading'); l.classList.add('done'); setTimeout(() => l.remove(), 650); }));
 })();
-window.__G = { TR, goMishna, get mw() { return mw; }, get MS() { return MS; }, findPath, freeNear, get nearSpot() { return nearSpot; }, openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, goByBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };
+window.__G = { TR, goMishna, get mw() { return mw; }, get MS() { return MS; }, findPath, freeNear, get nearSpot() { return nearSpot; }, openStory: id => readBook(STORIES.find(s => s.id === id), 0), get pbook() { return pbook; },  get zg() { return zg; }, camera,  get stats() { return { calls: fx.info && fx.info.calls, tris: fx.info && fx.info.tris, level: fx.level, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, setQuality,  get life() { return life.map(m => [m.who, m.n.room, +m.c.root.position.x.toFixed(1), +m.c.root.position.z.toFixed(1), !!(m.path && m.path.length)]); }, questStep, setMode, get quest() { return P && P.quest; }, get sl() { return sl; }, playGame, openRecords, gameEnd, get sibs() { return sibs; }, walkTo: (x, z) => { moveTo = { x, z }; stuckT = 0; }, get moveTo() { return moveTo; }, get curRoom() { return curRoom; }, get ride() { return ride; }, newDay, startDinner, startSleep, get seq() { return seq; }, hud, clickWalk, nextTask, get guideAt() { return guideAt; }, set autoNav(v) { autoNav = v; }, phaseIdx, openBooks, readBook: (i, p) => readBook(STORIES[i], p), startSortBooks, startShop, get sh() { return sh; }, startSnow, get sg() { return sg; }, startMemory, get gm() { return gm; }, set gm(v) { gm = v; }, get ride() { return ride; }, goByBus, goTo, startQuiz, startLetters, get lg() { return lg; }, get qz() { return qz; }, openDecor, closeDecor, pickDecor, get dec() { return dec; }, levelUp, get story() { return story; }, NPC, get cine() { return cine; }, set cam(v) { camOverride = v; }, get room() { return curRoom; }, enterRoom, npcs, get P() { return P; }, get mode() { return mode; }, get cous() { return cous; }, get players() { return players; }, hello, keys, interact, startToys, startNegel, negelPress, negelPour, W, get me() { return me; }, startGame, showPlayers, completeMission, get mg() { return mg; }, endMini };

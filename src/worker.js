@@ -2,6 +2,8 @@
 // Everything is kept in one D1 database (table kv), with the same keys the Netlify version used:
 //   m/<kid>/<day>/<item>  mivtza marks     config  mivtza settings
 //   p/<id>                game players     v1/<voice>/<hash>  narration audio
+//   f/<family>            families of the cousins     s/<player>  when each child last played
+// The cousins come in with an invitation key made from FAMILY_KEY: it opens the game (and the voice), never the mivtza app.
 // Secrets live only in the Worker's settings: FAMILY_KEY and ELEVENLABS_KEY.
 
 const json = (o, status = 200) =>
@@ -74,26 +76,49 @@ async function data(req, st) {
   return json({ error: "unknown op" }, 400);
 }
 
-// ---------- /api/game: the game's players ----------
-const ID = /^[a-z0-9]{6,24}$/;
-async function game(req, st) {
-  if (req.method === "GET") {
-    const players = await st.values("p/");
-    players.sort((a, b) => (a.created || 0) - (b.created || 0));
-    return json({ players });
-  }
+// ---------- /api/game: the game's players, ours and the cousins' ----------
+const ID = /^[a-z0-9]{6,24}$/, HOME = "home";
+const clean = (t, n) => String(t || "").replace(/[<>&"`\\]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+const nums = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && Number.isFinite(v)).slice(0, 60));
+const famOf = (p) => p.fam || HOME;
+async function everyone(st, who) {
+  const players = await st.values("p/"), seen = {}, fams = {};
+  players.sort((a, b) => (a.created || 0) - (b.created || 0));
+  for (const x of await st.values("s/")) seen[x.id] = x.t;
+  for (const f of await st.values("f/")) fams[f.id] = { name: f.name, place: f.place };
+  return json({ players, seen, fams, me: who.fam, now: Date.now() });
+}
+async function game(req, st, who) {
+  if (req.method === "GET") return everyone(st, who);
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return json({ error: "bad request" }, 400);
+  if (b.op === "fam") { // the family's name and city, as the others see them
+    const name = clean(b.name, 24), place = clean(b.place, 24);
+    if (!name) return json({ error: "no name" }, 400);
+    if (!(await st.get(`f/${who.fam}`)) && (await st.keys("f/")).length >= 60) return json({ error: "full" }, 409);
+    await st.set(`f/${who.fam}`, JSON.stringify({ id: who.fam, name, place }));
+    return everyone(st, who);
+  }
+  const id = b.op === "save" ? b.player && b.player.id : b.id;
+  if (!ID.test(id || "")) return json({ error: "bad id" }, 400);
+  const had = await st.get(`p/${id}`, "json"), mine = !had || famOf(had) === who.fam;
+  if (b.op === "ping") { if (had && mine) await st.set(`s/${id}`, JSON.stringify({ id, t: Date.now() })); return everyone(st, who); }
   if (b.op === "save") {
     const p = b.player;
-    if (!p || typeof p !== "object" || !ID.test(p.id || "") || JSON.stringify(p).length > 20000) return json({ error: "bad player" }, 400);
-    await st.set(`p/${p.id}`, JSON.stringify(p));
+    if (!mine) return json({ error: "not yours" }, 403);
+    if (who.fam !== HOME) {
+      if (!(await st.get(`f/${who.fam}`))) return json({ error: "no family" }, 403);
+      if (!had && (await st.values("p/")).filter((q) => famOf(q) === who.fam).length >= 15) return json({ error: "full" }, 409);
+      p.name = clean(p.name, 20) || "?"; p.kind = p.kind === "girl" ? "girl" : "boy"; p.age = Math.min(99, Math.max(1, p.age | 0)); p.stars = Math.max(0, p.stars | 0); p.best = nums(p.best); p.fam = who.fam;
+    } else delete p.fam;
+    if (JSON.stringify(p).length > 20000) return json({ error: "bad player" }, 400);
+    await st.set(`p/${id}`, JSON.stringify(p));
     return json({ ok: true });
   }
   if (b.op === "delete") {
-    if (!ID.test(b.id || "")) return json({ error: "bad id" }, 400);
-    await st.del(`p/${b.id}`);
+    if (!mine && who.fam !== HOME) return json({ error: "not yours" }, 403);
+    await st.del(`p/${id}`); await st.del(`s/${id}`);
     return json({ ok: true });
   }
   return json({ error: "unknown op" }, 400);
@@ -122,7 +147,8 @@ async function voiceCheck(st, env) {
   await st.set("voicecheck2", JSON.stringify(o)); return json(o);
 }
 
-async function tts(req, st, env) {
+const GUEST_DAY = 1500; // new narration for the cousins: at most this many letters a day, all together (what was recorded once is free)
+async function tts(req, st, env, who) {
   const api = cleanKey(env);
   if (req.method === "GET") return json({ ready: !!api, model: MODEL });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -136,7 +162,10 @@ async function tts(req, st, env) {
   if (!api) return json({ error: "no key" }, 503);
   const off = await st.get("ttsoff", "json").catch(() => null); // the monthly quota is used up: answer at once, ask again every 10 minutes
   if (off && Date.now() - off.at < 600000) return json({ error: "tts", status: 401, reason: "quota" }, 502);
+  const day = `gq/${new Date().toISOString().slice(0, 10)}`, used = who.fam === HOME ? 0 : (await st.get(day, "json").catch(() => 0)) || 0;
+  if (who.fam !== HOME && used + text.length > GUEST_DAY) return json({ error: "tts", reason: "day" }, 502);
   const r = await eleven(api, VOICES[kind], text);
+  if (r.ok && who.fam !== HOME) await st.set(day, String(used + text.length)).catch(() => null);
   if (!r.ok) { const reason = await why(r); console.log("elevenlabs", r.status, reason); if (/quota/.test(reason)) await st.set("ttsoff", JSON.stringify({ at: Date.now() })).catch(() => null); return json({ error: "tts", status: r.status, reason }, 502); }
   const buf = await r.arrayBuffer();
   await st.set(key, buf).catch(() => null);
@@ -168,23 +197,35 @@ async function migrate(req, st, env) {
   return json({ ok: true, ...out });
 }
 
+// Who is asking: our own family, or a family of cousins (its number is made from a secret kept in its own link)
+async function whoIs(req, env) {
+  const key = req.headers.get("x-family-key") || "";
+  if (!env.FAMILY_KEY || !key) return null;
+  if (key === env.FAMILY_KEY) return { fam: HOME };
+  if (key !== (await hash("guest|" + env.FAMILY_KEY)).slice(0, 16)) return null;
+  const f = req.headers.get("x-fam") || "";
+  return /^[a-z0-9]{12,32}$/.test(f) ? { fam: "f" + (await hash("fam|" + f)).slice(0, 10) } : null;
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (!u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     if (u.pathname === "/api/voice-check" && req.method === "GET") return voiceCheck(store(env), env).catch(() => json({ error: "server" }, 500));
-    if (!env.FAMILY_KEY || req.headers.get("x-family-key") !== env.FAMILY_KEY) return json({ error: "unauthorized" }, 401);
+    const who = await whoIs(req, env);
+    if (!who) return json({ error: "unauthorized" }, 401);
+    if (who.fam !== HOME && !["/api/game", "/api/tts", "/api/log"].includes(u.pathname)) return json({ error: "unauthorized" }, 401);
     const st = store(env);
     try {
       // First visit after the move: copy the family's data from the old Netlify site once, by itself.
-      if (u.pathname !== "/api/migrate" && !(await st.get("migrated"))) {
+      if (who.fam === HOME && u.pathname !== "/api/migrate" && !(await st.get("migrated"))) {
         const r = await migrate(new Request(u, { method: "POST" }), st, env).then((x) => x.json()).catch(() => null);
         if (r && r.ok) await st.set("migrated", JSON.stringify({ at: Date.now(), ...r }));
       }
       switch (u.pathname) {
         case "/api/data": return await data(req, st);
-        case "/api/game": return await game(req, st);
-        case "/api/tts": return await tts(req, st, env);
+        case "/api/game": return await game(req, st, who);
+        case "/api/tts": return await tts(req, st, env, who);
         case "/api/log": return await log(req);
         case "/api/migrate": return await migrate(req, st, env);
       }

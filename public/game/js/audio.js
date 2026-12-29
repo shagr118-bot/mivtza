@@ -93,12 +93,12 @@ export const femaleVoice = () => voices.some(v => FEMALE.test(v.name));
 // kind: 'f' woman (default), 'm' man, 'cf' girl, 'cm' boy
 // natural voices from the server (made once, then kept); the browser's own voice is the fallback
 const tts = { key: '', on: false, cache: new Map(), el: null, seq: 0 };
-export function setTTS(key) { tts.key = key; if (!key) return; fetch('/api/tts', { headers: { 'x-family-key': key } }).then(r => r.ok ? r.json() : null).then(j => { tts.on = !!(j && j.ready); }).catch(() => { }); }
+export function setTTS(key, fam = '') { tts.key = key; tts.fam = fam; if (!key) return; fetch('/api/tts', { headers: { 'x-family-key': key, 'x-fam': fam } }).then(r => r.ok ? r.json() : null).then(j => { tts.on = !!(j && j.ready); }).catch(() => { }); }
 export const ttsReady = () => tts.on;
 async function serverSay(text, kind) {
   const id = ++tts.seq, k = kind + '|' + text;
   let url = tts.cache.get(k);
-  if (!url) { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-family-key': tts.key }, body: JSON.stringify({ text, kind }) }); if (!r.ok) throw new Error('tts ' + r.status); url = URL.createObjectURL(await r.blob()); tts.cache.set(k, url); }
+  if (!url) { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-family-key': tts.key, 'x-fam': tts.fam }, body: JSON.stringify({ text, kind }) }); if (!r.ok) throw new Error('tts ' + r.status); url = URL.createObjectURL(await r.blob()); tts.cache.set(k, url); }
   if (id !== tts.seq) return; // a newer line came meanwhile
   if (tts.el) tts.el.pause(); const a = new Audio(url); a.volume = 1; tts.el = a; await a.play();
 }
