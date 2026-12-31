@@ -701,6 +701,9 @@ export function buildWorld(scene) {
   shop('toyshop', ['toyshop'], { x0: 23.8, z0: 32, x1: 29.4, z1: 40, h: 3.4, color: '#d8c4a4', wall: 'stone', door: [25.9, 27.3], small: { color: '#5a3f6b', aw: '#8a5fa8', kind: 1, sign: sg('צעצועים', '#5a3f6b') }, upper: { h: 8.8, wall: 'stone', color: '#d8c4a4', shutter: '#6b7f94' } });
   shop('bakery', ['bakery'], { x0: 40.5, z0: 32, x1: 45.5, z1: 40, h: 3.4, color: '#e2c79a', wall: 'plaster', door: [42.3, 43.7], small: { color: '#6b3a2e', aw: '#c9483c', kind: 0, sign: sg('מאפיית השכונה', '#6b3a2e') }, upper: { h: 5.8, wall: 'plaster', color: '#e2c79a', roof: 'mansard', shutter: '#5f7f6a' } });
   shop('judaica', ['judaica'], { x0: 56.5, z0: 32, x1: 61.5, z1: 40, h: 3.4, color: '#a65a45', wall: 'brick', door: [58.3, 59.7], small: { color: '#24476b', aw: '#2f6aa8', kind: 1, sign: sg('ספרים ויודאיקה', '#24476b') }, upper: { h: 9.2, wall: 'brick', color: '#a65a45' } });
+  { // the side of the toy shop, along the side street: windows, flower boxes and a bench
+    const p = new THREE.Group(); p.position.set(23.62, 0, 36); p.rotation.y = -Math.PI / 2; g.add(p); for (const y of [1.75, 5.0, 8.3]) for (const x of [-2.5, 0, 2.5]) CT.win(p, x, y, 0, 1.15, y < 2 ? 1.5 : 1.7, { lit: (y + x) % 2 < 1, shutter: y > 2 ? '#6b7f94' : null, balcony: y === 5.0 && x === 0 }); for (const x of [-2.5, 2.5]) CT.planter(p, x, 0.4); }
+  CT.bench(g, 23.1, 30.9, -Math.PI / 2); sol(22.8, 30, 23.5, 31.8); sol(23.0, 32.8, 23.8, 34.2); sol(23.0, 37.8, 23.8, 39.2);
   sol(23.5, 30, 29.8, 32); sol(40, 30, 46, 32); sol(56.3, 30, 61.8, 32);
   cityBlock(78.4, 30, 81.6, 39.8, 10, 's', { wall: 'stone', color: '#e0cfae', balconies: 0.5, roof: 'mansard', roofC: '#5a4a48' });
   cityBlock(23.4, 13.5, 29.5, 29.0, 10, 'w', { wall: 'brick', color: '#b9775c', shop: { color: '#2f5a4a', aw: '#d9a13a', kind: 2, sign: sg('פרחים', '#2f5a4a') }, balconies: 0.4, roof: 'mansard' });

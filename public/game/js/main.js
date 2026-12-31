@@ -1845,6 +1845,8 @@ function drawMap(dt) {
 
 /* ---------- main loop ---------- */
 const v3 = new THREE.Vector3();
+// the side street: its shops look to the west, so there the camera walks round to the west and shows their fronts (from the south it would stand inside the building)
+let sideK = 0; const SIDE = -0.8, ramp = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, sideView = p => ramp(p.x, 11.5, 20.2) * (1 - ramp(p.x, 24, 26)) * ramp(p.z, 8, 11) * (1 - ramp(p.z, 39, 42.5));
 function update(dt) {
   // movement relative to the camera
   if (me && (mode === 'play' || mode === 'toys' || mode === 'shop' || mode === 'snow') && !cine) {
@@ -1874,9 +1876,9 @@ function update(dt) {
   if (me) {
     const busP = mode === 'ride' && ride ? ride.bus.m.position : null;
     const tgt = mode === 'negel' ? me.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)) : (busP ? busP.clone() : me.root.position.clone()).add(new THREE.Vector3(0, 0.9, 0));
-    const out = curRoom === 'street'; if (out) { tgt.z -= 1.0; tgt.y += 0.5; }
+    const out = curRoom === 'street'; if (out) { tgt.z -= 1.0; tgt.y += 0.5; tgt.x += sideK * 1.5; }
     camTarget.lerp(tgt, Math.min(1, dt * (busP ? 3 : 5))); outK += ((out ? 1 : 0) - outK) * Math.min(1, dt * 2.5);
-    const dd = mode === 'negel' ? 4.0 : (dist + outK * 3.6) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.42 + (shopK += ((['grocery', 'bakery', 'toyshop', 'judaica'].includes(curRoom) ? 1 : 0) - shopK) * Math.min(1, dt * 3)) * 0.24, yy = mode === 'negel' ? Math.PI / 2 : yaw;
+    const dd = mode === 'negel' ? 4.0 : (dist + outK * 3.6) * zoom, pp = mode === 'negel' ? 0.5 : pitch - outK * 0.42 + (shopK += ((['grocery', 'bakery', 'toyshop', 'judaica'].includes(curRoom) ? 1 : 0) - shopK) * Math.min(1, dt * 3)) * 0.24, yy = mode === 'negel' ? Math.PI / 2 : yaw + (sideK += ((out && !busP ? sideView(me.root.position) : 0) - sideK) * Math.min(1, dt * 1.8)) * SIDE;
     camera.position.set(camTarget.x + Math.sin(yy) * Math.cos(pp) * dd, camTarget.y + Math.sin(pp) * dd, camTarget.z + Math.cos(yy) * Math.cos(pp) * dd);
     if (mode === 'zone' && zg && zg.g.visible) { const p = me.root.position; if (zg.id === 'skate') { camera.position.set(RKX + (p.x - RKX) * 0.55, 9.5, p.z * 0.55 + 12.5); camera.lookAt(RKX + (p.x - RKX) * 0.65, 0, p.z * 0.65 - 1); } else { camera.position.set(FLX - 0.6, 3.6, 8.5); camera.lookAt(FLX, 1.3, -5); } }
     else if (mode === 'sled' && sl && slopeG && slopeG.visible) { const p = me.root.position; const f = sl.fin ? Math.min(1, Math.max(0, (sl.fin - 0.9) / 1.3)) : 0, e = f * f * (3 - 2 * f), a = e * 2.6, bk = sl.bk || 0; if (!e) { camera.position.set(p.x * 0.85 + SLX * 0.15, 3.4 - bk * 0.5, p.z + 6.2 + bk * 0.9); camera.lookAt(SLX + (p.x - SLX) * 0.5, 0.6, p.z - 7); } else { { const R = 6.2 + e * 2.6; camera.position.set(p.x + Math.sin(a) * R, 3.4 - e * 1.2, p.z + Math.cos(a) * R); camera.lookAt(p.x, 0.6 + e * 1.3, p.z - 7 * (1 - e) + e * 1.5); } } }
