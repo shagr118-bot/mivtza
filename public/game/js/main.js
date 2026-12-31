@@ -106,6 +106,8 @@ async function loadPlayers() {
 }
 // now and then: quietly bring the others' points and records up to date
 setInterval(async () => { if (!online || document.hidden || !P || mode === 'menu') return; try { takeAll(await api('/api/game')); } catch (e) { return; } for (const s of [...sibs, ...cous]) { const p = players.find(q => q.id === s.p.id); if (p) { s.p = p; s.spot.sib = p; } } }, 120000);
+// closing the window right after something happened: send what is still waiting
+addEventListener('pagehide', () => { if (!online) return; for (const id in saveT) { const p = players.find(q => q.id === id); clearTimeout(saveT[id]); delete saveT[id]; if (p) try { fetch('/api/game', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-family-key': famKey, 'x-fam': famSecret }, body: JSON.stringify({ op: 'save', player: p }) }); } catch (e) { } } });
 const saveT = {}; // each child is saved on its own, so changing players quickly loses nothing
 function savePlayer(p) {
   p.updated = Date.now(); if (p === P && mode !== 'menu') p.gm = Math.round(gm); const i = players.findIndex(x => x.id === p.id); if (i < 0) players.push(p); else players[i] = p;
@@ -469,13 +471,14 @@ function gameEnd(id, score, stars, text) {
 }
 /* ---------- the city of the Mishnah: a world of its own behind the old gate in the park ---------- */
 function swingDoors(to) { const D = W.deco.hallDoors; if (!D) return; const t0 = performance.now(), a = D.k || 0, f = () => { const k = Math.min(1, (performance.now() - t0) / 700), e = k * k * (3 - 2 * k); D.k = a + (to - a) * e; D.l.forEach((d, i) => { d.rotation.y = (i ? -1 : 1) * -(0.25 + D.k * 1.2); }); D.glow.opacity = 0.3 + D.k * 0.6; if (k < 1) requestAnimationFrame(f); }; f(); }
-let mw = null, mwLoading = false, mwStars = 0; // stars won there are handed over on the way home
+let mw = null, mwLoading = false; // stars won there are written down at once (P.owe), and handed over on the way home, or at the next visit if the computer was closed
+function payOwed() { if (!P || !P.owe || mode !== 'play' || !me) return; const n = P.owe; P.owe = 0; giveStars(n); checkAch(); }
 async function goMishna(what) {
   if (mode !== 'play' || cine || mwLoading) return; mwLoading = true; dropCarry(); swingDoors(1); moveTo = null; autoNav = false; sfx.whoosh(); fade.style.transition = 'opacity .4s'; fade.style.background = '#fff3d6'; fade.style.opacity = 1; const t0 = performance.now();
   try {
-    mw ||= (await import('./mishna.js')).makeMishna({ renderer, env: scene.environment, exposure: renderer.toneMappingExposure, sfx, esc, G, tier: () => TIER(), level: () => fx.level, setTheme, day: today, speak: (t, k) => speak(t, voiceOn(), k), say: (t, k) => speak(t, true, k), kidVoice: () => P.kind === 'girl' ? 'cf' : 'cm', save: () => savePlayer(P), coins: n => { P.coins = (P.coins || 0) + n; sfx.coin(); savePlayer(P); }, stars: n => { mwStars += n; }, best: id => (P.best || {})[id] || 0,
-      finish(id, score, stars) { P.best ||= {}; P.plays ||= {}; const top = familyBest(id), prev = P.best[id] || 0, n = P.plays[id + ':' + P.gday] = (P.plays[id + ':' + P.gday] || 0) + 1, family = players.length > 1 && (!top || score > top.v); if (score > prev) P.best[id] = score; let coins = stars * 2 + (score > prev && prev ? 3 : 0) + (family ? 5 : 0); if (n > 8) coins = Math.ceil(coins / 2); this.coins(coins); if (!P.done['g_' + id]) { P.done['g_' + id] = true; mwStars += stars; } report('event', 'cart end', `score=${score} stars=${stars}`); return { family, coins }; },
-      onExit() { mode = 'play'; { const q = W.spots.find(s => s.id === 'mishna'); me.root.position.set(q.x, 0, q.z + 0.6); me.heading = me.root.rotation.y = 0; camTarget.copy(me.root.position); if (curRoom !== 'street') enterRoom('street', true); swingDoors(0); } clock.getDelta(); hud(); setTheme('street'); fade.style.opacity = 0; setTimeout(() => { fade.style.background = '#fff'; fade.style.transition = ''; }, 500); setTimeout(() => { if (mwStars && P) giveStars(mwStars); mwStars = 0; checkAch(); }, 900); } });
+    mw ||= (await import('./mishna.js')).makeMishna({ renderer, env: scene.environment, exposure: renderer.toneMappingExposure, sfx, esc, G, tier: () => TIER(), level: () => fx.level, setTheme, day: today, speak: (t, k) => speak(t, voiceOn(), k), say: (t, k) => speak(t, true, k), kidVoice: () => P.kind === 'girl' ? 'cf' : 'cm', save: () => savePlayer(P), coins: n => { P.coins = (P.coins || 0) + n; sfx.coin(); savePlayer(P); }, stars: n => { P.owe = (P.owe || 0) + n; savePlayer(P); }, best: id => (P.best || {})[id] || 0,
+      finish(id, score, stars) { P.best ||= {}; P.plays ||= {}; const top = familyBest(id), prev = P.best[id] || 0, n = P.plays[id + ':' + P.gday] = (P.plays[id + ':' + P.gday] || 0) + 1, family = players.length > 1 && (!top || score > top.v); if (score > prev) P.best[id] = score; let coins = stars * 2 + (score > prev && prev ? 3 : 0) + (family ? 5 : 0); if (n > 8) coins = Math.ceil(coins / 2); this.coins(coins); if (!P.done['g_' + id]) { P.done['g_' + id] = true; P.owe = (P.owe || 0) + stars; savePlayer(P); } report('event', 'cart end', `score=${score} stars=${stars}`); return { family, coins }; },
+      onExit() { mode = 'play'; { const q = W.spots.find(s => s.id === 'mishna'); me.root.position.set(q.x, 0, q.z + 0.6); me.heading = me.root.rotation.y = 0; camTarget.copy(me.root.position); if (curRoom !== 'street') enterRoom('street', true); swingDoors(0); } clock.getDelta(); hud(); setTheme('street'); fade.style.opacity = 0; setTimeout(() => { fade.style.background = '#fff'; fade.style.transition = ''; }, 500); setTimeout(() => { payOwed(); if (P && mode === 'play') checkAch(); }, 900); } });
     await new Promise(r => setTimeout(r, Math.max(30, 750 - (performance.now() - t0)))); mode = 'dialog'; report('event', 'mishna', what || 'town'); mw.open(P, what); fade.style.opacity = 0;
   } catch (e) { report('error', 'mishna ' + e.message, (e.stack || '').slice(0, 400)); console.error(e); fade.style.opacity = 0; mode = 'play'; toast('השער נתקע רגע, אפשר לנסות שוב', 2600); } mwLoading = false;
 }
@@ -900,7 +903,7 @@ function startGame(p) {
   baby.sleepy = !!P.done.bottle;
   const first = !P.visited; P.visited = true; savePlayer(P);
   NPC.ima.present = false; NPC.abba.present = Math.random() < 0.5; enterRoom(curRoom, true); // Abba is sometimes home, Ima comes when she calls
-  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; ride = null; TR.cancel(); seq = null; lightNow();
+  story = { nextT: 25 + Math.random() * 10, call: null, leaveT: 0 }; ride = null; setTimeout(payOwed, 2600); TR.cancel(); seq = null; lightNow();
   lastPhase = phaseIdx(); if (lastPhase === 1) setTimeout(() => onPhase(1), 6000);
   const pay = P.allowDay !== P.gday; if (pay) { P.allowDay = P.gday; savePlayer(P); }
   setTimeout(() => { notify('both', `שלום ${P.name}! 💛 ${P.mode !== 'free' ? 'מעניין מה יקרה היום…' : `טוב ש${G('באת', 'באת')}!`}${pay ? ` דמי כיס: ${ALLOWANCE} מטבעות.` : ''}`, 8000); if (pay) for (let i = 0; i < ALLOWANCE; i++) setTimeout(() => { sfx.coin(); addCoins(1); }, 500 + i * 200); }, 700);
